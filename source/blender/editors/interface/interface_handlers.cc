@@ -75,6 +75,7 @@
 
 #include "buttons/interface_textbox.hh"
 #include "interface_intern.hh"
+#include "interface_tabs_ios.hh"
 #include "interface_tool_ios.hh"
 
 #include "RNA_access.hh"
@@ -5702,6 +5703,23 @@ static int do_but_SEARCH_UNLINK(
 
 static int do_but_TOG(bContext *C, Button *but, HandleButtonData *data, const wmEvent *event)
 {
+#if OS_IOS
+  /* Tab tiles are used when the finger is lifted, so a swipe can scroll them instead. */
+  if (tab_tile_is_ios(but) && event->type == LEFTMOUSE) {
+    if (data->state == BUTTON_STATE_HIGHLIGHT && ELEM(event->val, KM_PRESS, KM_DBL_CLICK)) {
+      data->dragchange = false;
+      button_activate_state(C, but, BUTTON_STATE_WAIT_RELEASE);
+      return WM_UI_HANDLER_BREAK;
+    }
+    if (data->state == BUTTON_STATE_WAIT_RELEASE && event->val == KM_RELEASE) {
+      /* Don't use the selected flag here, redrawing resets it while the tile is still pressed. */
+      data->cancel = data->dragchange || !button_contains_point_px(but, data->region, event->xy);
+      button_activate_state(C, but, BUTTON_STATE_EXIT);
+      return WM_UI_HANDLER_BREAK;
+    }
+  }
+#endif
+
 #ifdef USE_DRAG_TOGGLE
   {
     int retval;
@@ -10674,6 +10692,13 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
         break;
       }
       case MOUSEMOVE: {
+#if OS_IOS
+        if (tab_tile_is_ios(but) &&
+            tab_tile_swipe_ios(C, region, but, event, &data->dragchange, &data->draglasty))
+        {
+          break;
+        }
+#endif
         /* deselect the button when moving the mouse away */
         /* also de-activate for buttons that only show highlights */
         if (button_contains_point_px(but, region, event->xy)) {

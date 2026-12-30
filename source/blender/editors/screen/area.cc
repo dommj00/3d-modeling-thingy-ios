@@ -37,6 +37,7 @@
 
 #include "ED_asset_shelf.hh"
 #include "ED_buttons.hh"
+#include "ED_buttons_ios.hh"
 #include "ED_image.hh"
 #include "ED_ime.hh"
 #include "ED_screen.hh"
@@ -1784,6 +1785,18 @@ static void region_rect_recursive(
                 (region->sizey > 1 ? region->sizey + 0.5f : region->runtime->type->prefsizey);
   }
 
+#if OS_IOS
+  /* The tabs of the Properties editor may be a grid at the top. Only the placement changes, what
+   * is saved in the region stays as it is. */
+  const int tabs_grid_height = is_hidden ? 0 :
+                                           ED_buttons_tabs_grid_height_ios(area, region);
+  const short saved_size[2] = {region->sizex, region->sizey};
+  if (tabs_grid_height > 0) {
+    alignment = RGN_ALIGN_TOP;
+    prefsizey = tabs_grid_height;
+  }
+#endif
+
   if (is_hidden || (region->flag & RGN_FLAG_POLL_FAILED)) {
     /* hidden is user flag */
   }
@@ -2038,6 +2051,12 @@ static void region_rect_recursive(
   if (region->winy > 1) {
     region->sizey = (region->winy + 0.5f) / UI_SCALE_FAC;
   }
+#if OS_IOS
+  if (tabs_grid_height > 0) {
+    region->sizex = saved_size[0];
+    region->sizey = saved_size[1];
+  }
+#endif
 
   /* exception for multiple overlapping regions on same spot */
   if (region->overlap && (alignment != RGN_ALIGN_FLOAT)) {

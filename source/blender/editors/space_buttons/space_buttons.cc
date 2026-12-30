@@ -691,6 +691,12 @@ static void buttons_navigation_bar_region_draw(const bContext *C, ARegion *regio
   SpaceProperties *sbuts = CTX_wm_space_properties(C);
   buttons_context_compute(C, sbuts);
 
+#if OS_IOS
+  if (buttons_tabs_grid_draw_ios(C, region)) {
+    return;
+  }
+#endif
+
   for (PanelType &pt : region->runtime->type->paneltypes) {
     pt.flag |= PANEL_TYPE_LAYOUT_VERT_BAR;
   }
@@ -1182,6 +1188,9 @@ void ED_spacetype_buttons()
   art->keymapflag = ED_KEYMAP_UI | ED_KEYMAP_FRAMES | ED_KEYMAP_NAVBAR;
   art->init = buttons_navigation_bar_region_init;
   art->draw = buttons_navigation_bar_region_draw;
+#if OS_IOS
+  art->layout = buttons_tabs_region_layout_ios;
+#endif
   art->message_subscribe = buttons_navigation_bar_region_message_subscribe;
   BLI_addhead(&st->regiontypes, art);
 

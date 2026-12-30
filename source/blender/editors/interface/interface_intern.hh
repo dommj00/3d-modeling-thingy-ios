@@ -12,6 +12,7 @@
 #include <optional>
 #include <ranges>
 
+#include "BLI_build_config.hh"
 #include "BLI_compiler_attrs.hh"
 #include "BLI_enum_flags.hh"
 #include "BLI_math_vector_types.hh"
@@ -291,6 +292,10 @@ struct Button : NonMovable {
   BIFIconID icon = ICON_NONE;
   /** Configurable draw scale for the icon. */
   float icon_scale = 1.0f;
+#if OS_IOS
+  /** Text size of an iPad tab tile, zero for all other buttons. See `UI_tabs_ios.hh`. */
+  float tab_tile_text_scale_ios = 0.0f;
+#endif
 
   /** Affects the order if this Button is used in menu-search. */
   float search_weight = 0.0f;

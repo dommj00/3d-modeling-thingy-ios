@@ -44,6 +44,7 @@
 #include "buttons/interface_label_markdown.hh"
 #include "buttons/interface_textbox.hh"
 #include "interface_intern.hh"
+#include "interface_tabs_ios.hh"
 #include "interface_tool_ios.hh"
 
 #include "GPU_batch.hh"
@@ -1442,7 +1443,14 @@ static void widget_draw_icon(
     uchar color[4] = {mono_color[0], mono_color[1], mono_color[2], mono_color[3]};
     const bTheme *btheme = theme::theme_get();
     /* Only use theme colors if the button doesn't override the color. */
-    const bool has_theme = !but->col[3] && icon_get_theme_color(int(icon), color);
+    bool has_theme = !but->col[3] && icon_get_theme_color(int(icon), color);
+#if OS_IOS
+    /* The icon of the selected tab tile has the color of its name. */
+    if (has_theme && tab_tile_is_ios(but) && (but->flag & (UI_SELECT | UI_SELECT_DRAW))) {
+      copy_v4_v4_uchar(color, mono_color);
+      has_theme = false;
+    }
+#endif
     const bool outline = force_outline || (btheme->tui.icon_border_intensity > 0.0f && has_theme);
 
     /* to indicate draggable */
@@ -3075,6 +3083,7 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
 
   const uchar *icon_color = (but->col[3] != 0) ? but->col : wcol->text;
   const bool stacked_tool = tool_is_stacked_ios(but, rect);
+  const bool stacked_tab = tab_tile_is_ios(but);
   uiFontStyle stacked_fstyle;
 
   /* If there's an icon too (made with uiDefIconTextBut) then draw the icon
@@ -3111,8 +3120,8 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
     /* vertically centering text */
     rect->ymin += UI_UNIT_Y / 2;
   }
-  /* iPad tool buttons: icon on top, name centered below. */
-  else if (stacked_tool) {
+  /* iPad tool buttons and tab tiles: icon on top, name centered below. */
+  else if (stacked_tool || stacked_tab) {
     const float text_height = 0.8f * UI_UNIT_Y / but->block->aspect;
     const float icon_height = ICON_DEFAULT_HEIGHT / (but->block->aspect * UI_INV_SCALE_FAC);
     but->drawflag &= ~(BUT_TEXT_LEFT | BUT_TEXT_RIGHT | BUT_ICON_LEFT);
@@ -3120,14 +3129,20 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
     rcti icon_rect = *rect;
     icon_rect.ymin += round_fl_to_int(text_height);
     /* Tool icons draw at twice the size, growing to the right of their origin. */
-    BLI_rcti_translate(&icon_rect, -round_fl_to_int(icon_height / 2.0f), 0);
+    if (stacked_tool) {
+      BLI_rcti_translate(&icon_rect, -round_fl_to_int(icon_height / 2.0f), 0);
+    }
     widget_draw_icon(but, button_icon(but), alpha, &icon_rect, icon_color);
 
     rect->ymin += round_fl_to_int(2.0f * UI_SCALE_FAC / but->block->aspect);
     rect->ymax = rect->ymin + round_fl_to_int(text_height);
 
     stacked_fstyle = *fstyle;
-    stacked_fstyle.points *= 0.85f;
+    stacked_fstyle.points *= stacked_tab ? tab_tile_text_scale_ios(but) : 0.85f;
+    if (stacked_tab) {
+      /* The name is known to fit, so don't let the margin for clipping shorten it. */
+      BLI_rcti_pad(rect, round_fl_to_int(UI_TEXT_CLIP_MARGIN), 0);
+    }
     fstyle = &stacked_fstyle;
     no_left_padding = no_right_padding = true;
   }
@@ -5964,7 +5979,8 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
         }
         else {
           /* Popover button. */
-          wt = popover_widget_type(but, rect);
+          wt = tab_tile_is_ios(but) ? widget_type(WidgetStyle::Radio) :
+                                      popover_widget_type(but, rect);
         }
         break;
 

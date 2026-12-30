@@ -108,7 +108,9 @@ Small hooks into those files: `area.cc`, `screen_edit.cc`, `screen_ops.cc`, `ble
 
 ### Audit items
 
-- Code done, waiting for the iPad: A2, A3, A4, A5, A6, A7, A8, A15, A16.
+- Closed after the iPad test: A2, A4, A5, A6, A7, A8.
+- Code done, not confirmed on iPad: A3 (needs Scripting's extra Outliner), A15 (error cases cannot be tapped easily).
+- Closed without an iPad test: A16 (a comment).
 - Closed: A1. A11 for the panel, the guard and the tool names. The corner tap and tool grouping still have no tests.
 - Partly: A10 (opened files now keep the iPad toolbar; a file opened with Load UI on still brings its own), A14 (Rotate and Scale only).
 - Still open: A9, A12, A13, A17, and the settings grid (audit section C).
@@ -124,6 +126,73 @@ Small hooks into those files: `area.cc`, `screen_edit.cc`, `screen_ops.cc`, `ble
 
 - `source/blender/blenkernel/intern/appdir.cc:142` uses `defined(OS_IOS)`, which is always true. On a Mac the default folder is therefore Documents instead of the home folder. Left as it is, by Mani's decision. The guard test allows this one use.
 
+### iPad test, 2026-12-30
+
+Mani tested this step on the iPad and everything checked passed:
+- Panel on the full left edge at launch.
+- Hide and show five times, and with the arrow, keeping the tab and scroll position.
+- Rotating back and forth.
+- Panel and sidebar swapping in portrait.
+- Panel on the left in UV Editing, Shading and Animation, also after hide and show.
+- An opened file keeps the iPad layout, and File > New > General loads a fresh one.
+
 ### Not confirmed on iPad
 
-Everything in this step.
+Not asked to test: dragging the panel's width, dragging the sidebar open, Load UI ticked, Open Recent, the Files app, Scripting's extra Outliner, and Geometry Nodes.
+
+## 2026-12-30: step 3, settings tab grid
+
+Not built, installed or seen on an iPad yet. Audit option 1: the existing tab region is placed across the top and drawn as a grid.
+
+### What changed and why
+
+- **Grid.** On iPad the Properties tabs are tiles, four across, with the icon above the name. The settings below use the full width. The tabs come from the same live list as before, so the order, the names and the Data icon follow the selection.
+- **Placement.** `area.cc` places the tab region at the top while positioning regions. The side and size saved in the region are put back, so files stay the same for a desktop.
+- **Height.** A layout step before drawing works out the rows for the current selection. When the height changes, the regions are placed again and the settings are laid out in the same redraw. It compares with the last placed height, so it cannot keep refreshing.
+- **Tap and swipe.** A tile acts when the finger lifts. Moving more than about 12 points makes it a swipe, which scrolls and never opens a tab. Tabs acted on touch-down before, so a swipe would have opened one.
+- **Visible tabs menu.** The last tile, "Visibility" with an eye icon, opens `PROPERTIES_PT_visibility`. It is there even when all tabs are hidden.
+- **Too narrow or too short.** The column of icons is used, drawn by the same code as before.
+
+### Files
+
+- New: `editors/space_buttons/buttons_tabs_grid_ios.hh` (rules), `buttons_tabs_ios.cc`, `editors/interface/interface_tabs_ios.{hh,cc}`, `editors/include/UI_tabs_ios.hh`, `editors/include/ED_buttons_ios.hh`.
+- Small iPad hooks: `area.cc`, `space_buttons.cc`, `buttons_intern.hh`, `interface_handlers.cc`, `interface_widgets.cc`, `interface_intern.hh`, and two `CMakeLists.txt`.
+- No Python, RNA or DNA changes, so no generated files change. `interface_intern.hh` is used by all interface files, so those recompile.
+
+### Rules worth knowing
+
+- Tiles are 42 units high (about 52 points) and 3.2 units apart (about 4 points) at the default Resolution Scale. A smaller scale makes them smaller.
+- One text size is used for all tiles: 0.85 of normal, or less if the longest name needs it. Measured in Blender's font, "Bone Constraints" needs 0.80 in 11-inch portrait.
+- The longest name is taken from all 21 tabs, not only the visible ones. Selecting something else therefore never switches between grid and column.
+- The column is used when names would need less than 0.72. Going back to the grid needs 0.75.
+- The grid scrolls when it needs more than 55% of the editor's height. It is then at most 50%, with part of the next row showing.
+- "Compositor" is the only shortened name. Its tooltip is given the full name.
+- Redrawing resets the selected flag of a pressed tile. Don't use that flag to decide whether a tap counts.
+
+### Tests
+
+- New: `test_tabs_grid_runtime.py` with `tabs_grid_runtime.cc`, and `test_tabs_grid_ui.py`.
+- The runtime test runs the real rules for 0, 1, 4, 5, 14, 15 and 21 tabs, in portrait and landscape sizes, with separators and search numbers, and while the panel gets narrower, shorter and larger again.
+- The same cases run with `-fsanitize=address,undefined`. One alignment check is left out for one existing file, `guardedalloc/intern/memory_usage.cc`, which fails it on macOS without this change being involved.
+- `test_tabs_grid_ui.py` only reads the source to check the hooks.
+- `bl_ui` still loads through `bl_ui/__init__.py` (existing test). No Python changed in this step.
+- Full suite: 533 run, 533 passed, 0 failed, 33.3 seconds.
+- Changed C++ files and others that use the changed headers, 14 in all, compile for iPad and desktop without warnings. The functions the two new iPad files need were found in the existing iPad build's libraries or in these files, apart from system ones. Nothing was linked.
+- **Blender's own drawing was not rendered.** That needs the full interface and graphics code, so a full app build. A picture was made from the computed tile positions instead. It shows sizes and spacing, not that Blender draws them.
+
+### Audit items
+
+- Section C, settings grid: code done, not confirmed on iPad.
+- A11: the grid rules have tests. Drawing and touch do not.
+- Still open: A9, A12, A13, A17, and the open parts of A3, A10, A14 and A15.
+
+### Known limits
+
+- A swipe that starts on the "Visibility" tile opens its menu, because menus open on touch-down.
+- "Flip" in the right-click menu of the tabs has no visible effect while the grid is shown. It still sets the side of the column.
+- A language with a very long tab name can get the column at normal width.
+- By calculation, an 11-inch panel narrower than about 340 points gets the column, and so does an iPad mini in portrait at its normal width.
+
+### Not confirmed on iPad
+
+Everything in this step: drawing, colors, tapping, swiping, resizing, rotation, search, the Visibility menu and the narrow column.

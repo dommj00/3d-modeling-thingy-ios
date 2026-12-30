@@ -120,6 +120,8 @@ set(SRC
   eyedroppers/eyedropper_intern.hh
   templates/interface_templates_intern.hh
   interface_intern.hh
+  interface_tabs_ios.cc
+  interface_tabs_ios.hh
   interface_tool_ios.hh
   regions/interface_regions_intern.hh
   view2d/view2d_intern.hh
