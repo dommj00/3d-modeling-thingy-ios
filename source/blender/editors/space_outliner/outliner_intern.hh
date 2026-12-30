@@ -12,12 +12,17 @@
 
 #include "DNA_listBase.h"
 
+#include "BLI_build_config.hh"
 #include "BLI_function_ref.hh"
 
 #include "RNA_types.hh"
 
 /* Needed for `tree_element_cast()`. */
 #include "tree/tree_element.hh"
+
+#if OS_IOS
+#  include "outliner_rows_ios.hh"
+#endif
 
 namespace blender {
 
@@ -65,6 +70,13 @@ struct SpaceOutliner_Runtime {
   std::unique_ptr<treehash::TreeHash> tree_hash;
 
   ListBaseT<ed::outliner::TreeElement> tree = {nullptr, nullptr};
+
+#if OS_IOS
+  /** Width of the list when it was last drawn, the width of the columns depends on it. */
+  int region_width_ios = 0;
+  /** The header as it was last placed, see `outliner_header_ios.cc`. */
+  int header_rows_ios = 0;
+#endif
 
   SpaceOutliner_Runtime() = default;
   /** Used for copying runtime data to a duplicated space. */
@@ -199,7 +211,15 @@ enum eOLSetState {
 /* size constants */
 #define OL_Y_OFFSET 2
 
-#define OL_TOG_USER_BUTS_USERS (UI_UNIT_X * 1.2f + V2D_SCROLL_WIDTH)
+/** Height of a row. Icons and names keep their size, #OL_ROW_PAD centers them in taller rows. */
+#if OS_IOS
+#  define OL_ROW_HEIGHT row_height_ios(UI_SCALE_FAC)
+#else
+#  define OL_ROW_HEIGHT UI_UNIT_Y
+#endif
+#define OL_ROW_PAD ((OL_ROW_HEIGHT - UI_UNIT_Y) / 2)
+
+#define OL_TOG_USER_BUTS_USERS(column_width) ((column_width) * 1.2f + V2D_SCROLL_WIDTH)
 
 #define OL_RNA_COLX (UI_UNIT_X * 15)
 #define OL_RNA_COL_SIZEX (UI_UNIT_X * 7.5f)
@@ -661,6 +681,10 @@ bool outliner_tree_traverse(const SpaceOutliner *space_outliner,
                             TreeTraversalFunc func,
                             void *customdata);
 float outliner_right_columns_width(const SpaceOutliner *space_outliner);
+/** Number of columns in #outliner_right_columns_width, -1 for display modes without any. */
+int outliner_right_columns_num(const SpaceOutliner *space_outliner);
+/** Width of one toggle beside an item. */
+int outliner_column_width(const SpaceOutliner *space_outliner);
 /**
  * Find first tree element in tree with matching tree-store flag.
  */

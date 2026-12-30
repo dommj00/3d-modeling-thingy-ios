@@ -3085,6 +3085,14 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
   const bool stacked_tool = tool_is_stacked_ios(but, rect);
   const bool stacked_tab = tab_tile_is_ios(but);
   uiFontStyle stacked_fstyle;
+#if OS_IOS
+  uiFontStyle title_fstyle;
+  if (but->is_title_ios) {
+    title_fstyle = *fstyle;
+    title_fstyle.character_weight = 700;
+    fstyle = &title_fstyle;
+  }
+#endif
 
   /* If there's an icon too (made with uiDefIconTextBut) then draw the icon
    * and offset the text label to accommodate it */

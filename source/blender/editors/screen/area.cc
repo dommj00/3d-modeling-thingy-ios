@@ -40,6 +40,7 @@
 #include "ED_buttons_ios.hh"
 #include "ED_image.hh"
 #include "ED_ime.hh"
+#include "ED_outliner_ios.hh"
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
 #include "ED_space_api.hh"
@@ -1795,6 +1796,11 @@ static void region_rect_recursive(
     alignment = RGN_ALIGN_TOP;
     prefsizey = tabs_grid_height;
   }
+  /* The header of the Outliner may have more than one row. */
+  const int outliner_header_height = is_hidden ? 0 : ED_outliner_header_height_ios(area, region);
+  if (outliner_header_height > 0) {
+    prefsizey = outliner_header_height;
+  }
 #endif
 
   if (is_hidden || (region->flag & RGN_FLAG_POLL_FAILED)) {
@@ -2052,7 +2058,7 @@ static void region_rect_recursive(
     region->sizey = (region->winy + 0.5f) / UI_SCALE_FAC;
   }
 #if OS_IOS
-  if (tabs_grid_height > 0) {
+  if (tabs_grid_height > 0 || outliner_header_height > 0) {
     region->sizex = saved_size[0];
     region->sizey = saved_size[1];
   }

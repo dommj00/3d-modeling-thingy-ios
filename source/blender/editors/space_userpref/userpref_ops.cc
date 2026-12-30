@@ -29,6 +29,9 @@
 #include "BKE_main.hh"
 #include "BKE_preferences.h"
 #include "BKE_screen.hh"
+#include "BKE_theme_ios.hh"
+
+#include "BLO_userdef_default.h"
 
 #include "BKE_report.hh"
 
@@ -59,10 +62,20 @@ namespace blender {
 /** \name Reset Default Theme Operator
  * \{ */
 
-static wmOperatorStatus preferences_reset_default_theme_exec(bContext *C, wmOperator * /*op*/)
+static wmOperatorStatus preferences_reset_default_theme_exec(bContext *C,
+                                                             [[maybe_unused]] wmOperator *op)
 {
   Main *bmain = CTX_data_main(C);
   ui::theme::init_default();
+#if OS_IOS
+  /* Presets only store what differs from Blender's own default. */
+  if (RNA_boolean_get(op->ptr, "use_blender_colors")) {
+    bTheme *btheme = U.themes.first();
+    const int active_theme_area = btheme->active_theme_area;
+    MEMCPY_STRUCT_AFTER(btheme, &U_theme_default, name);
+    btheme->active_theme_area = active_theme_area;
+  }
+#endif
   ui::style_init_default();
   WM_reinit_gizmomap_all(bmain);
   WM_event_add_notifier(C, NC_WINDOW, nullptr);
@@ -83,6 +96,15 @@ static void PREFERENCES_OT_reset_default_theme(wmOperatorType *ot)
 
   /* flags */
   ot->flag = OPTYPE_REGISTER;
+
+#if OS_IOS
+  PropertyRNA *prop = RNA_def_boolean(ot->srna,
+                                      "use_blender_colors",
+                                      false,
+                                      "Use Blender Colors",
+                                      "Use Blender's own default colors instead of the iPad's");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+#endif
 }
 
 /** \} */

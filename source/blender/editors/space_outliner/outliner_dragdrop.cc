@@ -60,7 +60,7 @@ static TreeElement *outliner_dropzone_element(TreeElement *te,
                                               const float fmval[2],
                                               const bool children)
 {
-  if ((fmval[1] > te->ys) && (fmval[1] < (te->ys + UI_UNIT_Y))) {
+  if ((fmval[1] > te->ys) && (fmval[1] < (te->ys + OL_ROW_HEIGHT))) {
     /* name and first icon */
     if ((fmval[0] > te->xs + UI_UNIT_X) && (fmval[0] < te->xend)) {
       return te;
@@ -139,7 +139,7 @@ static TreeElement *outliner_drop_insert_find(bContext *C,
   if (te_hovered) {
     /* Mouse hovers an element (ignoring x-axis),
      * now find out how to insert the dragged item exactly. */
-    const float margin = UI_UNIT_Y * (1.0f / 4);
+    const float margin = OL_ROW_HEIGHT * (1.0f / 4);
 
     if (view_mval[1] < (te_hovered->ys + margin)) {
       if (TSELEM_OPEN(TREESTORE(te_hovered), space_outliner) && !te_hovered->subtree.is_empty()) {
@@ -171,7 +171,7 @@ static TreeElement *outliner_drop_insert_find(bContext *C,
     *r_insert_type = TE_INSERT_AFTER;
     return last;
   }
-  if (view_mval[1] > (first->ys + UI_UNIT_Y)) {
+  if (view_mval[1] > (first->ys + OL_ROW_HEIGHT)) {
     *r_insert_type = TE_INSERT_BEFORE;
     return first;
   }

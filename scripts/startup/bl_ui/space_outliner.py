@@ -9,6 +9,8 @@ from bpy.app.translations import (
     contexts as i18n_contexts,
 )
 
+from . import space_outliner_ios
+
 
 def has_selected_ids_in_context(context):
     if getattr(context, "id", None) is not None:
@@ -23,6 +25,10 @@ class OUTLINER_HT_header(Header):
     bl_space_type = 'OUTLINER'
 
     def draw(self, context):
+        if space_outliner_ios.IS_IOS:
+            space_outliner_ios.draw_header(self, context)
+            return
+
         layout = self.layout
 
         space = context.space_data
@@ -260,6 +266,7 @@ class OUTLINER_MT_collection(Menu):
 
         space = context.space_data
 
+        space_outliner_ios.draw_rename(layout)
         layout.operator("outliner.collection_new", text="New", text_ctxt=i18n_contexts.id_collection)
         layout.operator("outliner.collection_duplicate", text="Duplicate Collection", icon='DUPLICATE')
         layout.operator("outliner.collection_duplicate_linked", text="Duplicate Linked")
@@ -331,6 +338,7 @@ class OUTLINER_MT_object(Menu):
 
         space = context.space_data
 
+        space_outliner_ios.draw_rename(layout)
         layout.operator("outliner.id_copy", text="Copy", icon='COPYDOWN')
         layout.operator("outliner.id_paste", text="Paste", icon='PASTEDOWN')
 
@@ -413,8 +421,15 @@ class OUTLINER_PT_filter(Panel):
     bl_space_type = 'OUTLINER'
     bl_region_type = 'HEADER'
     bl_label = "Options"
+    if space_outliner_ios.IS_IOS:
+        bl_label = "Filter and Columns"
+        bl_ui_units_x = 18
 
     def draw(self, context):
+        if space_outliner_ios.IS_IOS:
+            space_outliner_ios.draw_filter(self, context)
+            return
+
         layout = self.layout
 
         space = context.space_data
@@ -482,6 +497,10 @@ class OUTLINER_PT_options_search(Panel):
 
     @classmethod
     def poll(cls, context):
+        # Part of `OUTLINER_PT_filter` on the iPad.
+        if space_outliner_ios.IS_IOS:
+            return False
+
         space = context.space_data
         display_mode = space.display_mode
 
@@ -509,6 +528,10 @@ class OUTLINER_PT_options_filter(Panel):
 
     @classmethod
     def poll(cls, context):
+        # Part of `OUTLINER_PT_filter` on the iPad.
+        if space_outliner_ios.IS_IOS:
+            return False
+
         space = context.space_data
         display_mode = space.display_mode
         return display_mode == 'VIEW_LAYER'

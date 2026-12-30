@@ -142,7 +142,7 @@ Not asked to test: dragging the panel's width, dragging the sidebar open, Load U
 
 ## 2026-12-30: step 3, settings tab grid
 
-Not built, installed or seen on an iPad yet. Audit option 1: the existing tab region is placed across the top and drawn as a grid.
+Built and tested on the iPad by Mani on 2026-12-30, results at the end of this entry. Audit option 1: the existing tab region is placed across the top and drawn as a grid.
 
 ### What changed and why
 
@@ -182,7 +182,7 @@ Not built, installed or seen on an iPad yet. Audit option 1: the existing tab re
 
 ### Audit items
 
-- Section C, settings grid: code done, not confirmed on iPad.
+- Closed after the iPad test: section C, settings grid.
 - A11: the grid rules have tests. Drawing and touch do not.
 - Still open: A9, A12, A13, A17, and the open parts of A3, A10, A14 and A15.
 
@@ -193,6 +193,91 @@ Not built, installed or seen on an iPad yet. Audit option 1: the existing tab re
 - A language with a very long tab name can get the column at normal width.
 - By calculation, an 11-inch panel narrower than about 340 points gets the column, and so does an iPad mini in portrait at its normal width.
 
+### iPad test, 2026-12-30
+
+Mani tested this step on the iPad and everything checked passed:
+- The grid at launch.
+- Tapping tabs, and tabs following the selected object.
+- Rotation.
+- The narrow column and back.
+- Dimming while searching "bevel".
+- Hiding a tab and restoring it.
+
 ### Not confirmed on iPad
 
-Everything in this step: drawing, colors, tapping, swiping, resizing, rotation, search, the Visibility menu and the narrow column.
+- Swiping a grid that scrolls.
+
+### Open problem
+
+- The "Visibility" tile's menu opens far below the tile, near the bottom of the screen, and its last entries are cut off behind a scroll arrow. It should open right next to the tile and stay on screen. Changed in step 4, Part C. Not confirmed on iPad yet.
+
+## 2026-12-30: step 4, layers list, colors and Visibility menu
+
+Plan for Part A approved by Mani with seven additions, all included below. Nothing here has been run on an iPad or in the simulator, and the app has not been built.
+
+### Correction to the step file
+
+The step file says a long press opens an item's menu. In this app that is a **two-finger hold** (0.30 seconds). There is no one-finger long press. Renaming is a double tap, or a triple tap in finger-cursor mode. Neither gesture was changed.
+
+### Part A: the list
+
+| Change | Main files |
+|---|---|
+| Rows are 36 units high, about 44 points, and never less than 40 points. Drawing, tapping, box select, dragging, scrolling and total height use one value, `OL_ROW_HEIGHT`. All Outliners on iPad have it | `space_outliner/outliner_rows_ios.hh` (rules), `outliner_intern.hh`, and the draw, utils, tree, select, dragdrop and edit files |
+| Columns are about 37 points wide. With many columns they shrink, at most to the desktop width, so the name keeps its room | `outliner_column_width` in `outliner_utils.cc` |
+| The active row is solid blue with white name and icon and rounder corners. Other selected rows are dark blue | `outliner_draw.cc`, `outliner_rows_draw_ios.{hh,cc}` |
+| Three-dot button on the active row, if that item has a menu. It acts on its own row, not on what is under the finger | `outliner_rows_draw_ios.cc`, `outliner_tools.cc` |
+| Header rows: title and buttons, then search, then the controls of some modes. A short editor gets one row with everything in it, which scrolls sideways | `outliner_header_ios.cc`, `include/ED_outliner_ios.hh`, hook in `area.cc` |
+| Menus: Layers, Filter, More, and Rename at the top of item menus | `scripts/startup/bl_ui/space_outliner_ios.py`, hooks in `space_outliner.py` |
+| Bold header title | `interface_header_ios.cc`, `include/UI_header_ios.hh`, hook in `interface_widgets.cc` |
+
+Rules worth knowing:
+- The header needs room for its rows and three list rows. Going back from one row to more needs 12 units extra, so it cannot flicker at the limit.
+- No new region and no new saved data, so existing layouts and files get the header and stay normal on desktop.
+- The header's menus now know the selected items. Before, that worked only inside the list.
+- Icons, the circle behind an icon, and the search field of a pop-up keep the usual height. `test_outliner_rows_runtime.py` lists each of these with its reason, and fails on any other use of `UI_UNIT_Y` in the Outliner.
+- `_has_mode_controls` (Python) and `has_mode_controls` (C++) must list the same display modes. A test checks that.
+
+Moved options, old place to new place:
+- Editor type menu: front of the header, to More > Change Editor. Only for the panel's Outliner.
+- Display mode: icon at the front, to the title, "Layers" for View Layer.
+- Search: middle of the first row, to the second row.
+- Override view mode, sync selection for the sequencer, filter by ID type, Purge, and the keying set tools with the Edit menu: first row, to a third row.
+- Filter, sub-panels "Search", "Filter" and "Object Contents": now headings and lists in one menu.
+- New Collection and Paste Data-Blocks, the View menu, asset and library override entries, and Area: still in the menu of the empty space below the list, and now also in More.
+
+Differences from the mockup, agreed in the plan: checkboxes instead of On/Off pills, the filter menu opens under its button, mode descriptions are a gray line below the name, and child icons, hierarchy lines and mode icons stay.
+
+### Part B: colors
+
+- The colors are in `blenkernel/BKE_theme_ios.hh`, applied on top of Blender's default theme in `blendfile.cc` and `resources.cc` (Reset). `userdef_default_theme.c` is unchanged.
+- **Once for saved preferences.** Only if every color still equals Blender's default and no preset was chosen. `USER_FLAG_IOS_THEME` (cleared bit 6, see `versioning_userdef.cc`) records it.
+- **Presets.** "Blender Dark" is an empty file: choosing it only resets the theme. On iPad, presets therefore reset to Blender's own colors first (`use_blender_colors`, a hidden option of the reset operator). The Reset button gives the iPad colors.
+- Buttons on panels have the lighter edge `#5a5e68`. Tiles and tool buttons are always on the darkest shade and have `#3d4047`.
+- Corners: about 10 points on tiles, tool buttons and menus, about 7 on buttons and fields.
+- Shades not in the table: selected rows `#24365e`, name of a selected object `#f58a35` (lighter orange, needed for contrast), and lights, cameras and empties in the 3D view `#8b909b` (black would be hard to see).
+- The toolbar and sidebar were see-through and are now solid.
+- Grid lines in the graph, dope sheet, nonlinear animation, sequencer, image, node and clip editors are lighter than their background now. They were darker, and would have disappeared.
+
+### Part C: Visibility menu
+
+- **Cause of the cut-off entries: found.** A menu opens above or below its button and is never moved to fit, only cut off. This menu is about 564 points tall. Running Blender's own placement code outside the app with that size cut it off for half of all tile heights on an 11-inch iPad in landscape, and for few in portrait.
+- **Cause of the gap: likely, not confirmed.** In the same runs the menu always opened touching the tile, also with a scrolled grid. An open menu keeps its place, though, while hiding tabs in it makes the grid shorter and moves the tile up.
+- **Change.** The menu opens beside the tile instead of above or below, and is moved to fit on screen (`interface_popup_fit_ios.hh`, `interface_region_popup.cc`, `interface_tabs_ios.cc`). Only for this tile.
+
+### Tests
+
+- New: `test_outliner_rows_runtime.py`, `test_theme_ios_runtime.py` (each with a `.cc` file), and `test_outliner_ui.py`.
+- Tapping: Blender's own function that finds the row is run on a list of 1,400 visible rows, at both edges and the middle of each row.
+- The runtime tests also run with `-fsanitize=address,undefined`.
+- Options: the desktop and iPad header and menus are drawn for every display mode with a stand-in for `bpy`, with and without a selection, in one row and in several. Both must hold the same options and commands. The desktop version differs from the file before this step only in lines that do nothing there.
+- Seen failing: the comparison, after removing one of four entries at a time, and the tap test, after a deliberate mistake in the row height.
+- Full suite: 559 run, 559 passed, 0 failed (baseline 533, 26 new).
+- Every changed C++ file, and four others that use the changed headers, compile for iPad and desktop without warnings. The functions the three new iPad files need were found in the existing iPad build's libraries or in these files, apart from system ones. Nothing was linked.
+- Not tested without an iPad: how it looks, touch, the three-dot button's tap, and scrolling speed.
+
+### Known limits
+
+- Black wireframes of unselected objects are harder to see on the darker 3D view. Their color was not changed, because it is also used on top of light surfaces.
+- A preset chosen by hand before this step, including "Blender Dark", is kept. Preferences > Themes > Reset gives the iPad colors.
+- The filter menu is long. In landscape it may need scrolling.

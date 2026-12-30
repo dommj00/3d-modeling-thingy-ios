@@ -121,6 +121,8 @@ set(SRC
   templates/interface_templates_intern.hh
   interface_intern.hh
   interface_tabs_ios.cc
+  interface_header_ios.cc
+  interface_popup_fit_ios.hh
   interface_tabs_ios.hh
   interface_tool_ios.hh
   regions/interface_regions_intern.hh

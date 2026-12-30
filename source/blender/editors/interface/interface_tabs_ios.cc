@@ -114,7 +114,10 @@ void tab_tiles_block_ios(const bContext *C,
                                 0,
                                 0,
                                 style_get_dpi());
-  layout.popover(C, popover_panel, popover_tile.name, popover_tile.icon);
+  /* Beside the tile: the menu is too tall to fit above or below it on most screens, and hiding
+   * tabs in the menu moves the tile up or down. */
+  layout.popover(
+      C, popover_panel, popover_tile.name, popover_tile.icon, PopupAttachDirection::Horizontal);
   block_layout_resolve(block);
   if (block->buttons_ptrs.size() > buttons_num) {
     tab_tile_init(block->buttons_ptrs.last().get(), popover_tile, text_scale);

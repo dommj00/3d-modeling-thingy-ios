@@ -31,6 +31,7 @@
 #include "UI_view2d.hh"
 
 #include "outliner_intern.hh"
+#include "outliner_rows_draw_ios.hh"
 #include "tree/tree_display.hh"
 #include "tree/tree_element_rna.hh"
 
@@ -91,7 +92,7 @@ TreeElement *outliner_find_item_at_y(const SpaceOutliner *space_outliner,
                                      float view_co_y)
 {
   for (TreeElement &te_iter : *tree) {
-    if (view_co_y < (te_iter.ys + UI_UNIT_Y)) {
+    if (view_co_y < (te_iter.ys + OL_ROW_HEIGHT)) {
       if (view_co_y >= te_iter.ys) {
         /* co_y is inside this element */
         return &te_iter;
@@ -105,7 +106,7 @@ TreeElement *outliner_find_item_at_y(const SpaceOutliner *space_outliner,
       /* If the coordinate is lower than the next element, we can continue with that one and skip
        * recursion too. */
       const TreeElement *te_next = te_iter.next;
-      if (te_next && (view_co_y < (te_next->ys + UI_UNIT_Y))) {
+      if (te_next && (view_co_y < (te_next->ys + OL_ROW_HEIGHT))) {
         continue;
       }
 
@@ -345,7 +346,7 @@ bool outliner_tree_traverse(const SpaceOutliner *space_outliner,
   return true;
 }
 
-float outliner_right_columns_width(const SpaceOutliner *space_outliner)
+int outliner_right_columns_num(const SpaceOutliner *space_outliner)
 {
   int num_columns = 0;
 
@@ -353,7 +354,7 @@ float outliner_right_columns_width(const SpaceOutliner *space_outliner)
     case SO_DATA_API:
     case SO_SEQUENCE:
     case SO_LIBRARIES:
-      return 0.0f;
+      return -1;
     case SO_OVERRIDES_LIBRARY:
       switch (eSpaceOutliner_LibOverrideViewMode(space_outliner->lib_override_view_mode)) {
         case SO_LIB_OVERRIDE_VIEW_PROPERTIES:
@@ -396,7 +397,32 @@ float outliner_right_columns_width(const SpaceOutliner *space_outliner)
       }
       break;
   }
-  return (num_columns * UI_UNIT_X + V2D_SCROLL_WIDTH);
+  return num_columns;
+}
+
+int outliner_column_width(const SpaceOutliner *space_outliner)
+{
+#if OS_IOS
+  return outliner_column_width_ios(space_outliner);
+#else
+  UNUSED_VARS(space_outliner);
+  return UI_UNIT_X;
+#endif
+}
+
+float outliner_right_columns_width(const SpaceOutliner *space_outliner)
+{
+  const int num_columns = outliner_right_columns_num(space_outliner);
+  if (num_columns < 0) {
+    return 0.0f;
+  }
+  /* These don't have a column of toggles for every counted column. */
+  const bool is_fixed_width = (space_outliner->outlinevis == SO_ID_ORPHANS) ||
+                              (space_outliner->outlinevis == SO_OVERRIDES_LIBRARY &&
+                               space_outliner->lib_override_view_mode ==
+                                   SO_LIB_OVERRIDE_VIEW_PROPERTIES);
+  const int column_width = is_fixed_width ? UI_UNIT_X : outliner_column_width(space_outliner);
+  return (num_columns * column_width + V2D_SCROLL_WIDTH);
 }
 
 TreeElement *outliner_find_element_with_flag(const ListBaseT<TreeElement> *lb, short flag)
@@ -431,7 +457,7 @@ bool outliner_is_element_visible(const TreeElement *te)
 
 bool outliner_is_element_in_view(const TreeElement *te, const View2D *v2d)
 {
-  return ((te->ys + UI_UNIT_Y) >= v2d->cur.ymin) && (te->ys <= v2d->cur.ymax);
+  return ((te->ys + OL_ROW_HEIGHT) >= v2d->cur.ymin) && (te->ys <= v2d->cur.ymax);
 }
 
 bool outliner_item_is_co_over_name_icons(const TreeElement *te, float view_co_x)
@@ -470,7 +496,7 @@ void outliner_scroll_view(SpaceOutliner *space_outliner, ARegion *region, int de
 
   /* Adjust view if delta placed view outside total area */
   int offset;
-  if (region->v2d.cur.ymax > -UI_UNIT_Y) {
+  if (region->v2d.cur.ymax > -OL_ROW_HEIGHT) {
     offset = region->v2d.cur.ymax;
     region->v2d.cur.ymax -= offset;
     region->v2d.cur.ymin -= offset;

@@ -295,6 +295,8 @@ struct Button : NonMovable {
 #if OS_IOS
   /** Text size of an iPad tab tile, zero for all other buttons. See `UI_tabs_ios.hh`. */
   float tab_tile_text_scale_ios = 0.0f;
+  /** The name is bold. See `UI_header_ios.hh`. */
+  bool is_title_ios = false;
 #endif
 
   /** Affects the order if this Button is used in menu-search. */

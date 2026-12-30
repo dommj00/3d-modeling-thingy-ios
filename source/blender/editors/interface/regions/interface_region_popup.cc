@@ -34,7 +34,9 @@
 #include "ED_screen.hh"
 
 #include "interface_intern.hh"
+#include "interface_popup_fit_ios.hh"
 #include "interface_regions_intern.hh"
+#include "interface_tabs_ios.hh"
 
 namespace blender::ui {
 
@@ -841,6 +843,16 @@ Block *popup_block_refresh(bContext *C, PopupBlockHandle *handle, ARegion *butre
 
       block_translate(block, 0, -unit_half);
     }
+
+#if OS_IOS
+    if (but && tab_tile_is_ios(but)) {
+      const float high = WM_window_native_pixel_size(window)[1] - UI_POPUP_MENU_TOP;
+      block_translate(
+          block,
+          0,
+          popup_fit_offset_ios(block->rect.ymin, block->rect.ymax, UI_SCREEN_MARGIN, high));
+    }
+#endif
 
     /* clip block with window boundary */
     popup_block_clip(window, block);

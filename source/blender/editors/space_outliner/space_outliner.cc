@@ -40,6 +40,7 @@
 #include "BLO_read_write.hh"
 
 #include "outliner_intern.hh"
+#include "outliner_rows_draw_ios.hh"
 #include "tree/tree_display.hh"
 
 namespace blender {
@@ -370,7 +371,11 @@ static void outliner_header_region_init(wmWindowManager * /*wm*/, ARegion *regio
 
 static void outliner_header_region_draw(const bContext *C, ARegion *region)
 {
+#if OS_IOS
+  outliner_header_region_draw_ios(C, region);
+#else
   ED_region_header(C, region);
+#endif
 }
 
 static void outliner_header_region_free(ARegion * /*region*/) {}
@@ -727,6 +732,11 @@ void ED_spacetype_outliner()
 
   art->init = outliner_header_region_init;
   art->draw = outliner_header_region_draw;
+#if OS_IOS
+  art->layout = outliner_header_region_layout_ios;
+  /* The menus of the header are about the selected items too. */
+  art->context = outliner_main_region_context;
+#endif
   art->free = outliner_header_region_free;
   art->listener = outliner_header_region_listener;
   BLI_addhead(&st->regiontypes, art);

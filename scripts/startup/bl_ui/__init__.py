@@ -82,6 +82,7 @@ _modules = [
     "space_nla",
     "space_node",
     "space_outliner",
+    "space_outliner_ios",
     "space_project",
     "space_properties",
     "space_sequencer",

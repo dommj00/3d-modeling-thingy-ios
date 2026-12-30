@@ -63,6 +63,7 @@
 #include "BKE_scene.hh"
 #include "BKE_screen.hh"
 #include "BKE_studiolight.h"
+#include "BKE_theme_ios.hh"
 #include "BKE_undo_system.hh"
 #include "BKE_workspace.hh"
 
@@ -1491,6 +1492,9 @@ static UserDef *blendfile_userdef_take_valid(BlendFileData *bfd)
     return nullptr;
   }
   userdef_load_ui_default_ios(userdef);
+#if OS_IOS
+  bke::theme_ios::apply_once(*userdef, userdef->themes.first(), U_theme_default);
+#endif
   return userdef;
 }
 
@@ -1575,6 +1579,9 @@ UserDef *BKE_blendfile_userdef_from_defaults()
     memcpy(btheme, &U_theme_default, sizeof(*btheme));
 
     BLI_addtail(&userdef->themes, btheme);
+#if OS_IOS
+    bke::theme_ios::apply_once(*userdef, btheme, U_theme_default);
+#endif
   }
 
 #ifdef WITH_PYTHON_SECURITY
