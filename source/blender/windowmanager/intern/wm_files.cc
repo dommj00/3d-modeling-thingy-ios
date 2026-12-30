@@ -154,6 +154,7 @@
 #include "wm.hh"
 #include "wm_event_system.hh"
 #include "wm_files.hh"
+#include "wm_files_ios.hh"
 #include "wm_window.hh"
 
 #include "CLG_log.h"
@@ -2999,6 +3000,7 @@ void WM_OT_read_history(wmOperatorType *ot)
 
 static wmOperatorStatus wm_homefile_read_exec(bContext *C, wmOperator *op)
 {
+  const LoadUIScopeIOS load_ui_scope(op);
   const bool use_factory_startup_and_userdef = STREQ(op->type->idname,
                                                      "WM_OT_read_factory_settings");
   const bool use_factory_settings = use_factory_startup_and_userdef ||
@@ -3378,6 +3380,7 @@ static wmOperatorStatus wm_open_mainfile__select_file_path_exec(bContext *C, wmO
 
 static wmOperatorStatus wm_open_mainfile__open(bContext *C, wmOperator *op)
 {
+  const LoadUIScopeIOS load_ui_scope(op);
   char filepath[FILE_MAX];
   bool success;
 

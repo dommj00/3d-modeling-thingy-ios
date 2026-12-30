@@ -27,8 +27,6 @@ _NAMES = {
     "builtin.select_box": "Select",
     "builtin.select_circle": "Circle Select",
     "builtin.select_lasso": "Lasso Select",
-    "builtin.rotate": "Turn",
-    "builtin.scale": "Resize",
     "builtin.annotate_line": "Line",
     "builtin.annotate_polygon": "Polygon",
     "builtin.annotate_eraser": "Eraser",

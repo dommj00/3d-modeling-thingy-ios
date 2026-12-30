@@ -65,6 +65,7 @@
 #include "UI_view2d.hh"
 
 #include "screen_intern.hh"
+#include "screen_layers_panel_ios.hh"
 
 namespace blender {
 
@@ -2342,7 +2343,7 @@ static void area_init_type_fallback(ScrArea *area, eSpace_Type space_type)
 
   SpaceLink *sl = nullptr;
   for (SpaceLink &sl_iter : area->spacedata) {
-    if (sl_iter.spacetype == space_type) {
+    if (sl_iter.spacetype == space_type && !screen_layers_panel_is_hidden_space_ios(&sl_iter)) {
       sl = &sl_iter;
       break;
     }
@@ -2601,6 +2602,7 @@ void ED_region_visibility_change_update(bContext *C, ScrArea *area, ARegion *reg
 {
   const bool is_hidden = region->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_POLL_FAILED);
   const bool do_init = true;
+  screen_layers_panel_region_shown_ios(C, area, region);
   ED_region_visibility_change_update_ex(C, area, region, is_hidden, do_init);
 }
 
@@ -2985,7 +2987,7 @@ void ED_area_newspace(bContext *C, ScrArea *area, int type, const bool skip_regi
     /* check previously stored space */
     SpaceLink *sl = nullptr;
     for (SpaceLink &sl_iter : area->spacedata) {
-      if (sl_iter.spacetype == type) {
+      if (sl_iter.spacetype == type && !screen_layers_panel_is_hidden_space_ios(&sl_iter)) {
         sl = &sl_iter;
         break;
       }
@@ -3106,7 +3108,7 @@ static SpaceLink *area_get_prevspace(ScrArea *area)
   }
 
   /* If neither is found, we can just return to the regular previous one. */
-  return sl->next;
+  return screen_layers_panel_next_space_ios(sl);
 }
 
 void ED_area_prevspace(bContext *C, ScrArea *area)

@@ -94,6 +94,7 @@
 #include "wm_window.hh"
 
 #include "screen_intern.hh" /* own module include */
+#include "screen_layers_panel_ios.hh"
 
 namespace blender {
 
@@ -1710,6 +1711,7 @@ static void area_dupli_fn(bScreen * /*screen*/, ScrArea *area, void *user_data)
 {
   ScrArea *area_src = static_cast<ScrArea *>(user_data);
   ED_area_data_copy(area, area_src, true);
+  screen_layers_panel_area_copied_ios(area);
   ED_area_tag_redraw(area);
 }
 
@@ -3630,6 +3632,7 @@ static wmOperatorStatus region_scale_modal(bContext *C, wmOperator *op, const wm
           rmd->region->runtime->type->prefsizex = int(float(rmd->region->sizex) * aspect);
         }
 
+        screen_layers_panel_region_shown_ios(C, rmd->area, rmd->region);
         region_scale_exit(op);
 
         return OPERATOR_FINISHED;
@@ -5691,6 +5694,7 @@ static wmOperatorStatus spacedata_cleanup_exec(bContext *C, wmOperator *op)
 
   for (bScreen &screen : bmain->screens) {
     for (ScrArea &area : screen.areabase) {
+      const ScreenLayersPanelKeepSpacesIOS keep_spaces(area);
       if (area.spacedata.first() != area.spacedata.last()) {
         SpaceLink *sl = area.spacedata.first_as<SpaceLink>();
 
@@ -7745,6 +7749,7 @@ void ED_region_visibility_change_update_animated(bContext *C, ScrArea *area, ARe
 
     region_blend_end(C, region, true);
   }
+  screen_layers_panel_region_shown_ios(C, area, region);
   RegionAlphaInfo *rgi = MEM_new_zeroed<RegionAlphaInfo>("RegionAlphaInfo");
 
   rgi->hidden = region->flag & RGN_FLAG_HIDDEN;
@@ -8058,6 +8063,7 @@ void ED_operatortypes_screen()
   WM_operatortype_append(SCREEN_OT_area_split);
   WM_operatortype_append(SCREEN_OT_area_join);
   WM_operatortype_append(SCREEN_OT_area_close);
+  screen_layers_panel_operatortypes_ios();
   WM_operatortype_append(SCREEN_OT_area_options);
   WM_operatortype_append(SCREEN_OT_area_dupli);
   WM_operatortype_append(SCREEN_OT_area_swap);

@@ -120,6 +120,7 @@ static void blo_update_defaults_screen(bScreen *screen,
   if (!blo_is_builtin_template(app_template)) {
     return;
   }
+  blo_update_defaults_layout_ios(screen);
 
   for (ScrArea &area : screen->areabase) {
     for (ARegion &region : area.regionbase) {

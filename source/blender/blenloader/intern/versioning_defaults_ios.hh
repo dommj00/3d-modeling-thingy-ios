@@ -19,12 +19,16 @@
 #include "UI_interface_c.hh"
 #include "UI_interface_icons.hh"
 
+#if OS_IOS
+#  include "BKE_layers_panel_ios.hh"
+#endif
+
 namespace blender {
 
 /** Tool bar on the right, wide enough to show tool names. No-op outside iOS. */
 inline void blo_update_defaults_region_ios(const ScrArea &area, ARegion &region)
 {
-#ifdef OS_IOS
+#if OS_IOS
   if (region.regiontype == RGN_TYPE_TOOLS &&
       ELEM(area.spacetype, SPACE_VIEW3D, SPACE_IMAGE, SPACE_NODE, SPACE_SEQ))
   {
@@ -34,6 +38,16 @@ inline void blo_update_defaults_region_ios(const ScrArea &area, ARegion &region)
   }
 #else
   UNUSED_VARS(area, region);
+#endif
+}
+
+/** Outliner and Properties editor as the layers panel on the left. No-op outside iOS. */
+inline void blo_update_defaults_layout_ios(bScreen *screen)
+{
+#if OS_IOS
+  layers_panel_ios::move_right_column_to_left(*screen);
+#else
+  UNUSED_VARS(screen);
 #endif
 }
 

@@ -71,6 +71,8 @@
 #include "BLO_userdef_default.h"
 #include "BLO_writefile.hh"
 
+#include "blendfile_ios.hh"
+
 #include "RE_pipeline.h"
 
 #ifdef WITH_PYTHON
@@ -1488,6 +1490,7 @@ static UserDef *blendfile_userdef_take_valid(BlendFileData *bfd)
     MEM_delete(userdef);
     return nullptr;
   }
+  userdef_load_ui_default_ios(userdef);
   return userdef;
 }
 
@@ -1545,6 +1548,7 @@ UserDef *BKE_blendfile_userdef_from_defaults()
 #ifdef BLENDER_PLATFORM_DEFAULT_UI_SCALE
   userdef->ui_scale = BLENDER_PLATFORM_DEFAULT_UI_SCALE;
 #endif
+  userdef_load_ui_default_ios(userdef);
 
   /* Add-ons. */
   {

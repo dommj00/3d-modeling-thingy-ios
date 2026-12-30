@@ -24,6 +24,7 @@ set(SRC
   screen_draw.cc
   screen_edit.cc
   screen_geometry.cc
+  screen_layers_panel_ios.cc
   screen_ops.cc
   screen_user_menu.cc
   screendump.cc
@@ -32,6 +33,7 @@ set(SRC
   workspace_listen.cc
 
   screen_intern.hh
+  screen_layers_panel_ios.hh
 )
 
 set(LIB

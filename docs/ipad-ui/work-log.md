@@ -67,3 +67,63 @@ Low
 ### Waiting on Mani
 
 The five decisions at the end of `audit.md`, and the next step file.
+
+## 2026-12-30: step 2, layers panel and platform guard
+
+Plan approved by Mani with five changes, all included below. Nothing here has been run on an iPad or in the simulator, and the app has not been built.
+
+### What changed and why
+
+| Change | Why | Main files |
+|---|---|---|
+| `#ifdef OS_IOS` is now `#if OS_IOS` | The iPad toolbar defaults also applied on desktop (A1) | `blenloader/intern/versioning_defaults_ios.hh` |
+| Showing the panel squeezes the whole workspace to the right and uses the full left edge. Hiding undoes exactly that. | It reopened in the middle of the screen (A2) | `blenkernel/BKE_layers_panel_ios.hh` (rules), `editors/screen/screen_layers_panel_ios.cc` (operator) |
+| Panel areas carry a mark (`AREA_FLAG_IOS_PANEL`, the cleared bit 6), and must also still show an Outliner or Properties editor | Hiding closed every Outliner and Properties editor (A3) | `makesdna/DNA_screen_types.h` |
+| Hidden editors are kept whole in the largest 3D view's list of stored editors, marked `SPACE_FLAG_IOS_PANEL_HIDDEN` | Hiding lost tabs, pin, filters and scroll position (A4) | `makesdna/DNA_space_enums.h` |
+| Built-in layouts with a 3D view and the usual right-hand column get the panel on the left when they load | Only the visible workspace was moved, by a timer (A5, A6) | `versioning_defaults_ios.hh`, `versioning_defaults.cc` |
+| After rotation the panel returns to its normal width, or the width the user dragged, up to 45% of the screen | Rotation changed the width (A8) | `BKE_layers_panel_ios.hh` |
+| Portrait: opening the sidebar hides the panel, and opening the panel hides the sidebar | Together they could cover the 3D view (A7) | `screen_layers_panel_ios.cc` |
+| Opened files keep the iPad layout. File > New loads the startup layout. A Load UI choice counts for one file only. | Files from other computers replaced the layout | `windowmanager/intern/wm_files_ios.hh`, `blenkernel/intern/blendfile_ios.hh` |
+| The operator `screen.ios_layers_panel` is C++, checks for room first, and reports success only when the layout changed | Errors were not handled (A15), width comment was wrong (A16) | `screen_layers_panel_ios.cc`, `space_layers_ios.py` (buttons only) |
+| Rotate and Scale keep Blender's names | Decided by Mani (part of A14) | `space_toolsystem_ios.py` |
+
+Small hooks into those files: `area.cc`, `screen_edit.cc`, `screen_ops.cc`, `blendfile.cc`, `wm_files.cc`, `DNA_userdef_types.h`, and the `CMakeLists.txt` of `blenkernel`, `windowmanager` and `editors/screen`.
+
+### Rules worth knowing
+
+- Hidden editors have one owner per screen. Splitting that 3D view, or duplicating it into a new window, strips them from the copy. Duplicating a workspace keeps its own copy. Closing that 3D view hands them to the largest other 3D view.
+- "Back to previous editor", changing editor type, and Clean Up Space Data skip hidden editors. Python's `area.spaces` still lists them.
+- Panel state (visible, width, split) is a custom property group on the screen, `ios_layers_panel`, saved with the layout.
+- Load UI in the preferences is switched off once. `USER_FLAG_IOS_LOAD_UI_DEFAULT` (cleared bit 4) records that. Turning it on again and saving preferences keeps it on.
+- No RNA properties were added, and the generated DNA files are byte-identical to the ones in the device build.
+
+### Tests
+
+- New: `test_ios_platform_guard.py`, `test_ios_tool_names.py`, `test_layers_panel_runtime.py`, `test_layers_panel_ui.py`, `test_ios_load_ui_runtime.py`, with `layers_panel_runtime.cc` and `ios_load_ui_runtime.cc`.
+- Seen failing first: the platform guard and the Rotate and Scale names. The other tests cover new code and were not run against the old version.
+- The runtime tests compile the real rules and run them on the Mac over the built-in layouts, in portrait and landscape. The code that needs a running window (operator, screen refresh, region hooks) is only compiled, and its hooks are checked by reading the source.
+- The button tests load all of `bl_ui` through `bl_ui/__init__.py`, with a stand-in for `bpy`.
+- Full suite: 516 run, 516 passed, 0 failed, 30.5 seconds. The new files were then reformatted, and the `test_ios_*` and `test_layers_panel*` tests passed again.
+- Every changed C++ file compiles alone for iPad and for desktop, without warnings. Nothing was linked.
+
+### Audit items
+
+- Code done, waiting for the iPad: A2, A3, A4, A5, A6, A7, A8, A15, A16.
+- Closed: A1. A11 for the panel, the guard and the tool names. The corner tap and tool grouping still have no tests.
+- Partly: A10 (opened files now keep the iPad toolbar; a file opened with Load UI on still brings its own), A14 (Rotate and Scale only).
+- Still open: A9, A12, A13, A17, and the settings grid (audit section C).
+
+### Known limits
+
+- A startup file saved earlier keeps its own arrangement. Its Outliner and Properties are not marked as the panel, so the button adds a panel beside them. Load Factory Settings gives the new layout.
+- "2D Full Canvas" starts with the panel hidden. Rendering, Compositing and Video Editing are unchanged.
+- The Properties search text is lost when the app closes. The panel's setup is lost if its 3D view is closed and no other exists on that screen.
+- If the panel was rearranged so that it is no longer one column, hiding it closes its areas the usual Blender way, and showing it again puts it back at the left.
+
+### Open desktop issue
+
+- `source/blender/blenkernel/intern/appdir.cc:142` uses `defined(OS_IOS)`, which is always true. On a Mac the default folder is therefore Documents instead of the home folder. Left as it is, by Mani's decision. The guard test allows this one use.
+
+### Not confirmed on iPad
+
+Everything in this step.

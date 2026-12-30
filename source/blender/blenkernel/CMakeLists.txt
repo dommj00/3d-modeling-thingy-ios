@@ -441,6 +441,7 @@ set(SRC
   BKE_keyconfig.h
   BKE_lattice.hh
   BKE_layer.hh
+  BKE_layers_panel_ios.hh
   BKE_lib_id.hh
   BKE_lib_override.hh
   BKE_lib_query.hh
@@ -562,6 +563,7 @@ set(SRC
   particle_private.h
 
   intern/attribute_storage_access.hh
+  intern/blendfile_ios.hh
   intern/data_transfer_intern.hh
   intern/image_intern.hh
   intern/lib_intern.hh

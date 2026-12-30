@@ -55,6 +55,7 @@
 #include "DEG_depsgraph_query.hh"
 
 #include "screen_intern.hh" /* own module include */
+#include "screen_layers_panel_ios.hh"
 
 namespace blender {
 
@@ -91,6 +92,7 @@ static ScrArea *screen_addarea(bScreen *screen,
 
 static void screen_delarea(bContext *C, bScreen *screen, ScrArea *area)
 {
+  screen_layers_panel_area_remove_ios(screen, area);
 
   ED_area_exit(C, area);
 
@@ -186,6 +188,7 @@ ScrArea *area_split(const wmWindow *win,
 
     ED_area_data_copy(newa, area, true);
   }
+  screen_layers_panel_area_copied_ios(newa);
 
   BKE_screen_remove_double_scredges(screen);
   BKE_screen_remove_unused_scredges(screen);
@@ -804,6 +807,7 @@ static void screen_refresh_if_needed(bContext *C, wmWindowManager *wm, wmWindow 
     ED_screen_global_areas_refresh(win);
 
     screen_geom_vertices_scale(win, screen);
+    screen_layers_panel_refresh_ios(C, win, screen);
 
     ED_screen_areas_iter (win, screen, area) {
       /* Set space-type and region callbacks, calls init() */
