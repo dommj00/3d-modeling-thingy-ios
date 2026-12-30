@@ -54,6 +54,7 @@
 #include "BLO_read_write.hh"
 
 #include "buttons_intern.hh" /* own include */
+#include "space_buttons_ios.hh"
 
 namespace blender {
 
@@ -1178,7 +1179,7 @@ void ED_spacetype_buttons()
   /* regions: navigation bar */
   art = MEM_new_zeroed<ARegionType>("spacetype nav buttons region");
   art->regionid = RGN_TYPE_NAV_BAR;
-  art->prefsizex = AREAMINX;
+  art->prefsizex = buttons_navigation_bar_width_ios(AREAMINX);
   art->keymapflag = ED_KEYMAP_UI | ED_KEYMAP_FRAMES | ED_KEYMAP_NAVBAR;
   art->init = buttons_navigation_bar_region_init;
   art->draw = buttons_navigation_bar_region_draw;

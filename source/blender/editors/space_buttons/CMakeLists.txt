@@ -20,6 +20,7 @@ set(SRC
   space_buttons.cc
 
   buttons_intern.hh
+  space_buttons_ios.hh
 )
 
 set(LIB

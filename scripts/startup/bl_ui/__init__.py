@@ -78,6 +78,7 @@ _modules = [
     "space_graph",
     "space_image",
     "space_info",
+    "space_layers_ios",
     "space_nla",
     "space_node",
     "space_outliner",

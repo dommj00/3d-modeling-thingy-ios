@@ -21,11 +21,12 @@
 
 namespace blender::ui {
 
-/** A named tool button tall enough to hold its icon above its name. */
+/** A named tool button or tab tall enough to hold its icon above its name. */
 inline bool tool_is_stacked_ios(const Button *but, const rcti *rect)
 {
 #if OS_IOS
-  return but->icon != ICON_NONE && but_is_tool(but) && !but->drawstr.empty() &&
+  return but->icon != ICON_NONE && (but_is_tool(but) || but->type == ButtonType::Tab) &&
+         !but->drawstr.empty() &&
          BLI_rcti_size_y(rect) >= 2.2f * UI_UNIT_Y / but->block->aspect;
 #else
   UNUSED_VARS(but, rect);
