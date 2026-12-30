@@ -310,7 +310,9 @@ void ShaderCache::load_kernel(DeviceKernel device_kernel,
        * limit. */
       int max_mtlcompiler_threads = 2;
 
-#  if defined(MAC_OS_VERSION_13_3)
+/* iOS SDKs from older Xcode releases (26.0) don't declare this query. */
+#  if defined(MAC_OS_VERSION_13_3) && \
+      (!TARGET_OS_IPHONE || __IPHONE_OS_VERSION_MAX_ALLOWED >= 260300)
       if (@available(macOS 13.3, iOS 26.0, *)) {
         /* Subtract one to avoid contention with the real-time GPU module. */
         max_mtlcompiler_threads = max(2,
