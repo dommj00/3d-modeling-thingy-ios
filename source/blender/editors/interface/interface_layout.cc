@@ -17,6 +17,7 @@
 #include "DNA_screen_types.h"
 #include "DNA_userdef_types.h"
 
+#include "BLI_build_config.hh"
 #include "BLI_array.hh"
 #include "BLI_dynstr.hh"
 #include "BLI_enum_flags.hh"
@@ -1499,7 +1500,8 @@ static void item_menu_hold(bContext *C, ARegion *butregion, Button *but)
   block->flag |= BLOCK_POPUP_HOLD;
 
   char direction = UI_DIR_DOWN;
-  if (but->drawstr.empty()) {
+  /* On iPad named tool bar buttons also open their menu away from the screen edge. */
+  if (but->drawstr.empty() || (OS_IOS && butregion->regiontype == RGN_TYPE_TOOLS)) {
     switch (RGN_ALIGN_ENUM_FROM_MASK(butregion->alignment)) {
       case RGN_ALIGN_LEFT:
         direction = UI_DIR_RIGHT;

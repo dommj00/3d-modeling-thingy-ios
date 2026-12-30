@@ -44,6 +44,7 @@
 #include "buttons/interface_label_markdown.hh"
 #include "buttons/interface_textbox.hh"
 #include "interface_intern.hh"
+#include "interface_tool_ios.hh"
 
 #include "GPU_batch.hh"
 #include "GPU_batch_presets.hh"
@@ -3073,6 +3074,8 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
   }
 
   const uchar *icon_color = (but->col[3] != 0) ? but->col : wcol->text;
+  const bool stacked_tool = tool_is_stacked_ios(but, rect);
+  uiFontStyle stacked_fstyle;
 
   /* If there's an icon too (made with uiDefIconTextBut) then draw the icon
    * and offset the text label to accommodate it */
@@ -3107,6 +3110,26 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
 
     /* vertically centering text */
     rect->ymin += UI_UNIT_Y / 2;
+  }
+  /* iPad tool buttons: icon on top, name centered below. */
+  else if (stacked_tool) {
+    const float text_height = 0.8f * UI_UNIT_Y / but->block->aspect;
+    const float icon_height = ICON_DEFAULT_HEIGHT / (but->block->aspect * UI_INV_SCALE_FAC);
+    but->drawflag &= ~(BUT_TEXT_LEFT | BUT_TEXT_RIGHT | BUT_ICON_LEFT);
+
+    rcti icon_rect = *rect;
+    icon_rect.ymin += round_fl_to_int(text_height);
+    /* Tool icons draw at twice the size, growing to the right of their origin. */
+    BLI_rcti_translate(&icon_rect, -round_fl_to_int(icon_height / 2.0f), 0);
+    widget_draw_icon(but, button_icon(but), alpha, &icon_rect, icon_color);
+
+    rect->ymin += round_fl_to_int(2.0f * UI_SCALE_FAC / but->block->aspect);
+    rect->ymax = rect->ymin + round_fl_to_int(text_height);
+
+    stacked_fstyle = *fstyle;
+    stacked_fstyle.points *= 0.85f;
+    fstyle = &stacked_fstyle;
+    no_left_padding = no_right_padding = true;
   }
   /* Icons on the left with optional text label on the right */
   else if (but->flag & UI_HAS_ICON || show_menu_icon) {

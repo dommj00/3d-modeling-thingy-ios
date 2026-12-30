@@ -26,6 +26,7 @@ from bpy.app.translations import (
     contexts as i18n_contexts,
 )
 
+from bl_ui import space_toolsystem_ios
 from bl_ui.space_toolsystem_common import (
     ToolSelectPanelHelper,
     ToolDef,
@@ -3817,12 +3818,16 @@ class VIEW3D_PT_tools_active(ToolSelectPanelHelper, Panel):
     def tools_from_context(cls, context, mode=None):
         if mode is None:
             mode = context.mode
-        for tools in (cls._tools[None], cls._tools.get(mode, ())):
-            for item in tools:
-                if not (type(item) is ToolDef) and callable(item):
-                    yield from item(context)
-                else:
-                    yield item
+        def items():
+            for tools in (cls._tools[None], cls._tools.get(mode, ())):
+                for item in tools:
+                    if not (type(item) is ToolDef) and callable(item):
+                        yield from item(context)
+                    else:
+                        yield item
+
+        # On iPad some neighboring tools share a button, see `space_toolsystem_ios`.
+        yield from space_toolsystem_ios.regroup(items())
 
     @classmethod
     def tools_all(cls):

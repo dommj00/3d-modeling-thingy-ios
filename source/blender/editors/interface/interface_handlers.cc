@@ -75,6 +75,7 @@
 
 #include "buttons/interface_textbox.hh"
 #include "interface_intern.hh"
+#include "interface_tool_ios.hh"
 
 #include "RNA_access.hh"
 #include "RNA_prototypes.hh"
@@ -5238,6 +5239,18 @@ static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wm
     if (event->type == LEFTMOUSE && event->val == KM_RELEASE) {
       if (!(but->flag & UI_SELECT)) {
         data->cancel = true;
+      }
+      else if (but->hold_func) {
+        /* A tap on the corner arrow opens the tool group instead of picking the tool. */
+        float x = event->xy[0], y = event->xy[1];
+        window_to_block_fl(data->region, but->block, &x, &y);
+        if (tool_group_corner_hit_ios(but, x, y)) {
+          ARegion *region = data->region;
+          data->cancel = true;
+          button_activate_state(C, but, BUTTON_STATE_EXIT);
+          but->hold_func(C, region, but);
+          return WM_UI_HANDLER_BREAK;
+        }
       }
       button_activate_state(C, but, BUTTON_STATE_EXIT);
       return WM_UI_HANDLER_BREAK;

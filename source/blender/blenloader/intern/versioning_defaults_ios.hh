@@ -29,8 +29,8 @@ inline void blo_update_defaults_region_ios(const ScrArea &area, ARegion &region)
       ELEM(area.spacetype, SPACE_VIEW3D, SPACE_IMAGE, SPACE_NODE, SPACE_SEQ))
   {
     region.alignment = RGN_ALIGN_RIGHT;
-    /* The widest tool bar snap step, past the width at which names are drawn. */
-    region.sizex = int(2.7f * UI_TOOLBAR_COLUMN + UI_TOOLBAR_MARGIN);
+    /* The middle tool bar snap step: room for an icon with its name below. */
+    region.sizex = int(2.0f * UI_TOOLBAR_COLUMN + UI_TOOLBAR_MARGIN);
   }
 #else
   UNUSED_VARS(area, region);
