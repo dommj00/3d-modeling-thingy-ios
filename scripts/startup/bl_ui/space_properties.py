@@ -5,7 +5,6 @@
 from bpy.types import Header, Panel
 from rna_prop_ui import PropertyPanel
 from bl_ui import anim
-from bl_ui.space_layers_ios import tab_bar_args
 from bpy.app.translations import (
     pgettext_iface as iface_,
 )
@@ -85,16 +84,15 @@ class PROPERTIES_PT_navigation_bar(Panel):
 
         view = context.space_data
 
-        scale_y, icon_only = tab_bar_args()
         layout.scale_x = 1.4
-        layout.scale_y = scale_y
+        layout.scale_y = 1.4
         if view.search_filter:
             layout.prop_tabs_enum(
                 view, "context", data_highlight=view,
-                property_highlight="tab_search_results", icon_only=icon_only,
+                property_highlight="tab_search_results", icon_only=True,
             )
         else:
-            layout.prop_tabs_enum(view, "context", icon_only=icon_only)
+            layout.prop_tabs_enum(view, "context", icon_only=True)
 
         # Scale sub layout to make the popover button smaller and use separator to
         # offset it, such that it is centered.
@@ -102,7 +100,7 @@ class PROPERTIES_PT_navigation_bar(Panel):
         sub.alignment = 'CENTER'
         sub.emboss = 'NONE'
         sub.scale_x = 0.8
-        sub.scale_y = 0.8 / scale_y * 1.4
+        sub.scale_y = 0.8
         sub.separator(factor=0.7)
         sub.popover(panel="PROPERTIES_PT_visibility", text="", direction='HORIZONTAL')
         sub.active = has_hidden_tabs(view)

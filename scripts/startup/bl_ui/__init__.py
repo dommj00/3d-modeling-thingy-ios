@@ -127,6 +127,7 @@ def register():
 
     space_filebrowser.register_props()
     properties_paint_common.register()
+    space_layers_ios.register()
 
     from bpy.props import (
         EnumProperty,
@@ -184,6 +185,7 @@ def register():
 def unregister():
     from bpy.utils import unregister_class
 
+    space_layers_ios.unregister()
     properties_paint_common.unregister()
 
     for mod in reversed(_modules_loaded):

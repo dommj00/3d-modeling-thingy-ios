@@ -124,11 +124,6 @@ def _draw_outliner_close(self, _context):
     self.layout.operator(SCREEN_OT_ios_layers_panel.bl_idname, text="", icon='TRIA_LEFT')
 
 
-def tab_bar_args():
-    """Settings tabs: names under the icons on iPad, icons only elsewhere."""
-    return (2.4, False) if IS_IOS else (1.4, True)
-
-
 def _move_panel_left():
     """Factory layouts have the panel on the right: move it to the left."""
     window_manager = bpy.context.window_manager
@@ -151,11 +146,10 @@ classes = (
 )
 
 
+# `bl_ui` registers `classes`, then calls this to hook up the button.
 def register():
     if not IS_IOS:
         return
-    for cls in classes:
-        bpy.utils.register_class(cls)
     bpy.types.TOPBAR_HT_upper_bar.prepend(_draw_topbar_button)
     bpy.types.OUTLINER_HT_header.append(_draw_outliner_close)
     bpy.app.handlers.load_factory_startup_post.append(_on_factory_startup)
@@ -167,5 +161,3 @@ def unregister():
     bpy.app.handlers.load_factory_startup_post.remove(_on_factory_startup)
     bpy.types.OUTLINER_HT_header.remove(_draw_outliner_close)
     bpy.types.TOPBAR_HT_upper_bar.remove(_draw_topbar_button)
-    for cls in reversed(classes):
-        bpy.utils.unregister_class(cls)
