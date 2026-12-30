@@ -69,19 +69,18 @@ def panel_open(window):
 
     ui_scale = bpy.context.preferences.system.ui_scale
     factor = min(PANEL_WIDTH * ui_scale / max(view.width, 1), PANEL_FACTOR_MAX)
-    left_edge = view.x
-    old, new = _split(window, view, 'VERTICAL', factor)
-    if new is None:
-        return False
 
-    # The narrow piece on the left becomes the panel, the other stays the view.
-    panel = min((old, new), key=lambda area: (area.x != left_edge, area.width))
+    # A new area has no size until the next redraw, so tell the halves apart by
+    # how `screen.area_split` makes them: the new one is on the left (or at the
+    # bottom) for a factor up to a half, and on the right (or top) above that.
+    _view, panel = _split(window, view, 'VERTICAL', factor)
+    if panel is None:
+        return False
     panel.ui_type = 'OUTLINER'
 
-    old, new = _split(window, panel, 'HORIZONTAL', PROPERTIES_FACTOR)
-    if new is None:
+    lower, upper = _split(window, panel, 'HORIZONTAL', PROPERTIES_FACTOR)
+    if upper is None:
         return True
-    lower, upper = sorted((old, new), key=lambda area: area.y)
     upper.ui_type = 'OUTLINER'
     lower.ui_type = 'PROPERTIES'
     return True
@@ -132,6 +131,14 @@ def _move_panel_left():
         areas = _panel_areas(window.screen)
         if view and areas and all(area.x > view.x for area in areas):
             panel_close(window)
+            # Open on a later tick, once the viewport has its new width.
+            bpy.app.timers.register(_open_pending, first_interval=0.1)
+    return None
+
+
+def _open_pending():
+    for window in bpy.context.window_manager.windows:
+        if not _panel_areas(window.screen):
             panel_open(window)
     return None
 
