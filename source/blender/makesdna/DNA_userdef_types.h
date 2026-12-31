@@ -43,6 +43,8 @@ enum eUserPref_Flag : int {
   /** The iPad colors were applied to the saved theme, see `BKE_theme_ios.hh`. */
   USER_FLAG_IOS_THEME = USER_FLAG_UNUSED_6,
   USER_FLAG_UNUSED_7 = (1 << 7), /* cleared */
+  /** The iPad text sizes were applied to the saved style, see `interface_text_ios.hh`. */
+  USER_FLAG_IOS_TEXT = USER_FLAG_UNUSED_7,
   USER_MAT_ON_OB = (1 << 8),
   USER_INTERNET_ALLOW = (1 << 9),
   USER_DEVELOPER_UI = (1 << 10),

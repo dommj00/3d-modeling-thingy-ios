@@ -37,6 +37,7 @@
 #include "UI_abstract_view.hh"
 #include "UI_interface_layout.hh"
 
+#include "interface_dropdown_button_ios.hh"
 #include "interface_intern.hh"
 
 #include "RNA_access.hh"
@@ -1431,6 +1432,11 @@ int popup_context_menu_for_panel(bContext *C, ARegion *region, Panel *panel)
     char tmpstr[80];
     SNPRINTF_UTF8(
         tmpstr, "%s" UI_SEP_CHAR_S "%s", IFACE_("Pin Panel"), IFACE_("Shift Left Mouse"));
+#if OS_IOS
+    if (!dropdown_shows_shortcuts_ios(layout.block())) {
+      STRNCPY_UTF8(tmpstr, IFACE_("Pin Panel"));
+    }
+#endif
     layout.prop(&ptr, "use_pin", UI_ITEM_NONE, tmpstr, ICON_NONE);
 
     /* evil, force shortcut flag */

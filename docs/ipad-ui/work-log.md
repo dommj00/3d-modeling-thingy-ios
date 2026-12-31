@@ -207,13 +207,13 @@ Mani tested this step on the iPad and everything checked passed:
 
 - Swiping a grid that scrolls.
 
-### Open problem
+### Open problem (closed in step 4)
 
-- The "Visibility" tile's menu opens far below the tile, near the bottom of the screen, and its last entries are cut off behind a scroll arrow. It should open right next to the tile and stay on screen. Changed in step 4, Part C. Not confirmed on iPad yet.
+- The "Visibility" tile's menu opens far below the tile, near the bottom of the screen, and its last entries are cut off behind a scroll arrow. It should open right next to the tile and stay on screen. Fixed in step 4, Part C. Confirmed on the iPad in both orientations on 2026-12-30.
 
 ## 2026-12-30: step 4, layers list, colors and Visibility menu
 
-Plan for Part A approved by Mani with seven additions, all included below. Nothing here has been run on an iPad or in the simulator, and the app has not been built.
+Plan for Part A approved by Mani with seven additions, all included below. Built and tested on the iPad by Mani on 2026-12-30, results at the end of this entry.
 
 ### Correction to the step file
 
@@ -281,3 +281,96 @@ Differences from the mockup, agreed in the plan: checkboxes instead of On/Off pi
 - Black wireframes of unselected objects are harder to see on the darker 3D view. Their color was not changed, because it is also used on top of light surfaces.
 - A preset chosen by hand before this step, including "Blender Dark", is kept. Preferences > Themes > Reset gives the iPad colors.
 - The filter menu is long. In landscape it may need scrolling.
+
+### iPad test, 2026-12-30
+
+Mani tested this step on the iPad and reported "all good":
+- The new colors.
+- Tapping rows in a long list.
+- The three-dot menu and rename.
+- Dragging between collections.
+- The eye and camera.
+- Every view in the Layers menu.
+- Search and filter.
+- The Visibility menu in both orientations.
+- Wireframe view.
+
+### Not confirmed on iPad
+
+Not asked to test: the very short header, choosing Blender Dark and restarting, and several eyes in one drag.
+
+## 2026-12-30: step 5, top bar, menus and text
+
+Plan approved by Mani with seven additions, all included below. Built in the approved order: text, dropdowns, bar, with the full suite after each. **Not built for the iPad and not tested on it yet.**
+
+### Part A: one icon bar
+
+| Change | Main files |
+|---|---|
+| One bar, about 60 points high: Layers, then 18 icons in four groups with thin lines. Icons are at least 43 and at most 72 points wide. In a narrower bar they scroll sideways | `include/UI_icon_bar_ios.hh` (rule), `interface_icon_bar_ios.{hh,cc}`, `screen/screen_icon_bar_ios.cc`, `include/ED_icon_bar_ios.hh` |
+| What is in the bar, its menus, and what moved into pop-overs | `scripts/startup/bl_ui/space_topbar_ios.py`, hooks in `space_topbar.py`, `space_view3d.py`, `space_layers_ios.py` |
+| List of workspaces in a menu, in the order of the desktop's tabs | `space_topbar/topbar_workspaces_ios.{hh,cc}` |
+| Hooks: heights and hidden rows, touches, undo, outline | `area.cc`, `screen_edit.cc`, `space_topbar.cc`, `space_view3d.cc`, `view3d_draw.cc`, `ed_undo.cc`, `wm_event_system.cc` |
+
+Which 3D view it works on:
+- The one touched last. A blue line is around it if there is more than one. In quad view, a quarter counts as a view of its own.
+- Menus and pop-overs remember their view by a number that is never used again (`BKE_region_id_ios.hh`, `BKE_view_target_ios.hh`). It is looked up right before every step of an action. **If it is gone, nothing happens.** No other view is ever used instead (`interface_target_ios.{hh,cc}`, `interface_handlers.cc`).
+- The old place is only restored if it still exists.
+- Actions that go on after the menu closes start in the view, never in the bar.
+
+Moved options, old place to new place:
+- Project menu: top bar, to File > Project Settings.
+- Window and Help: to "Window and Help".
+- Workspace tabs, add and edit workspace: to "Workspace and Scene". Renaming the open workspace: "Workspace and Scene" > "Scene and View Layer".
+- Scene and view layer: to "Workspace and Scene" > "Scene and View Layer".
+- Back to Previous: in place of the Layers button while an editor is maximized.
+- Messages and running jobs, when the status bar is hidden: right end of the bar.
+- Editor type: front of the 3D view's header, to View > Change Editor.
+- Mode, View, Select, Add: own icons, dimmed where a mode has none.
+- Object, Mesh, Vertex, Edge, Face, UV and the like, asset menus, add-on menus: the Object icon.
+- Orientation and pivot point: one pop-over.
+- The switches for snapping, proportional editing, overlays, gizmos and X-ray, the shading types, pause render, object types, and the overlays of a mode: top of the pop-over with their options. Two taps instead of one.
+- Vertex/edge/face, masks, selection modes, color attributes, vertex groups, texture slots, automasking, Grease Pencil layers, placement, plane and guides, and add-on buttons of the header: start of the 3D view's second row. Still one tap.
+- If an add-on adds to the top bar's own menus, that is at the end of the Blender menu.
+
+Rules worth knowing:
+- The 3D view's header is there, but not shown (its `poll` fails). Its saved size and visibility don't change, so files stay normal on desktop. Child windows, and an editor that fills the whole screen, have the normal header.
+- The second row stays when View > Tool Header is off. Then only the tool settings are hidden.
+- `_ICONS` in Python must have the order of `UI_icons_ios.hh`. A test checks that.
+- A new menu or pop-over that the bar opens for the 3D view needs `context_pointer_set("ios_target_area", …)`.
+
+Actions and the finger's position:
+- **Wait for a tap in the 3D view:** Extrude to Cursor, Rip and Extend Vertices, Transfer Mode, sampling a color, weight or group, weight gradients, lasso and polyline selecting, hiding, masking and trimming, expand, changing or extracting a face set, mask by color, mesh filters, Set Pivot Position, Dolly View.
+- **Start at once, moving from the finger's last position, brought inside the view:** Move, Rotate, Scale and all other transforms, duplicate and extrude, bevel, inset, edge and vertex slide, color filter, pose tools, fly and walk.
+- **Start at once, then point or draw in the view:** Loop Cut and Slide, knife, bisect, Point to Target, box, circle and line actions, polyline trim, and the borders for clipping, rendering and zooming.
+- **Use the position only to place something:** adding a collection instance or an image.
+
+### Part B: dropdowns
+
+- Touch rows of 44 points, icons, separators, blue for the row that is on, red for actions that delete. Submenus open in place with a Back row, pop-overs have a title. Files: `interface_dropdown_ios.{hh,cc}`, `interface_dropdown_button_ios.hh`, `interface_dropdown_icons_ios.hh`, 222 new icons in `release/ios/icons_svg/`.
+- Shortcuts are hidden without a hardware keyboard (`GHOST_IOSModifierBelt.mm`).
+- Turning the iPad closes open menus. The first time a finger is lifted after a menu opened never picks a row.
+- 478 rows have no icon because none was a good match: `step-05-rows-without-icon.md`.
+
+### Part C: text
+
+- One size for normal text, bold titles, the settings tab's name above its settings. Rules in `interface_text_ios.{hh,cc}`.
+- Different on purpose: names on tab tiles can go down to about 10.9 points or less in portrait ("Bone Constraints"), node editor text scales with the zoom, the text editor and console keep their fixed-width font, text boxes with several lines stay at 14, and the Tool tab has no name above its settings.
+
+### Tests
+
+- New for the bar: `test_topbar_inventory.py`, `test_view_target_runtime.py`, `test_icon_bar_runtime.py`, `test_icon_bar_ui.py`.
+- Inventory: every entry of the desktop's top bar and 3D view header is looked for on the iPad, for 38 combinations of mode and object type, with every condition on and off. Without a bar, the 3D view must equal the desktop's.
+- Target rule: view closed while the menu is open, screen changed, file loaded, quad view, two views, two windows.
+- Back rows: three levels deep, closing from any level, turning with a submenu open.
+- Seen failing: the inventory, after removing pause render, Change Editor and the mode buttons one at a time.
+- Runtime tests also run with `-fsanitize=address,undefined`. The one for the target rule leaves out the alignment check, because Blender's own memory code fails it.
+- Full suite: 618 run, 618 passed (559 before this step, 569 after text, 583 after dropdowns).
+- The changed C++ files compile for iPad and desktop without warnings. The Blender functions that the main changed files need were found in the existing iPad build's libraries or in the new files. Nothing was linked.
+- Not tested without an iPad: how it looks, touch, speed, and Blender's real Python with these files.
+
+### Known limits
+
+- The bar is about as high as the two rows it replaces (60 instead of about 64 points), so the 3D view gets only about 4 points. All other editors that touch the bar get about 28 points less.
+- Simulator tests that tap at fixed places near the top, such as `BANNER` in `simulator_quick_setup.py`, may need new positions. Not checked.
+- The names in "Workspace and Scene" can't be double-tapped to rename, or dragged. Renaming and ordering are in the menus.

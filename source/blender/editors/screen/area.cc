@@ -38,6 +38,7 @@
 #include "ED_asset_shelf.hh"
 #include "ED_buttons.hh"
 #include "ED_buttons_ios.hh"
+#include "ED_icon_bar_ios.hh"
 #include "ED_image.hh"
 #include "ED_ime.hh"
 #include "ED_outliner_ios.hh"
@@ -327,7 +328,7 @@ static void region_draw_azones(ScrArea *area, ARegion *region)
       else if (az.type == AZONE_REGION) {
         if (az.region && !(az.region->flag & RGN_FLAG_POLL_FAILED)) {
           /* only display tab or icons when the region is hidden */
-          if (az.region->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL)) {
+          if (ED_region_flag_ios(az.region) & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL)) {
             region_draw_azone_tab_arrow(area, region, &az);
           }
         }
@@ -1405,7 +1406,7 @@ static bool region_azone_edge_poll(const ScrArea *area,
     return false;
   }
 
-  const bool is_hidden = (region->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL));
+  const bool is_hidden = (ED_region_flag_ios(region) & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL));
 
   if (is_hidden && is_fullscreen) {
     return false;
@@ -1434,7 +1435,7 @@ static void region_azone_edge_init(ScrArea *area,
                                    AZEdge edge,
                                    const bool is_fullscreen)
 {
-  const bool is_hidden = (region->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL));
+  const bool is_hidden = (ED_region_flag_ios(region) & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL));
 
   if (!region_azone_edge_poll(area, region, is_fullscreen)) {
     return;
@@ -1562,7 +1563,7 @@ static int rct_fits(const rcti *rect, const eScreenAxis dir_axis, int size)
  * updated. */
 static bool region_is_hidden(const ARegion *region)
 {
-  if (region->flag & RGN_FLAG_HIDDEN) {
+  if (ED_region_flag_ios(region) & RGN_FLAG_HIDDEN) {
     return true;
   }
   if (region->alignment & RGN_ALIGN_HIDE_WITH_PREV) {
@@ -1800,6 +1801,10 @@ static void region_rect_recursive(
   const int outliner_header_height = is_hidden ? 0 : ED_outliner_header_height_ios(area, region);
   if (outliner_header_height > 0) {
     prefsizey = outliner_header_height;
+  }
+  const int icon_bar_height = ED_icon_bar_region_height_ios(area);
+  if (icon_bar_height > 0) {
+    prefsizey = icon_bar_height;
   }
 #endif
 
@@ -2062,6 +2067,9 @@ static void region_rect_recursive(
     region->sizex = saved_size[0];
     region->sizey = saved_size[1];
   }
+  if (icon_bar_height > 0) {
+    region->sizey = saved_size[1];
+  }
 #endif
 
   /* exception for multiple overlapping regions on same spot */
@@ -2184,8 +2192,8 @@ static void area_calc_totrct(const bScreen *screen, ScrArea *area, const rcti *w
  */
 static void region_evaluate_visibility(ARegion *region)
 {
-  bool hidden = (region->flag & (RGN_FLAG_POLL_FAILED | RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL)) !=
-                0;
+  bool hidden = (ED_region_flag_ios(region) &
+                 (RGN_FLAG_POLL_FAILED | RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL)) != 0;
 
   if ((region->alignment & (RGN_SPLIT_PREV | RGN_ALIGN_HIDE_WITH_PREV)) && region->prev) {
     hidden = hidden || (region->prev->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL));

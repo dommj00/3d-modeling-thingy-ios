@@ -31,6 +31,13 @@
 
 #include "buttons/interface_label_markdown.hh"
 
+#include "interface_target_ios.hh"
+
+#if OS_IOS
+#  include "interface_dropdown_ios.hh"
+#  include "interface_text_ios.hh"
+#endif
+
 struct IconTextOverlay;
 namespace blender {
 
@@ -295,8 +302,11 @@ struct Button : NonMovable {
 #if OS_IOS
   /** Text size of an iPad tab tile, zero for all other buttons. See `UI_tabs_ios.hh`. */
   float tab_tile_text_scale_ios = 0.0f;
-  /** The name is bold. See `UI_header_ios.hh`. */
-  bool is_title_ios = false;
+  /** What the text is for, when it isn't clear from the type. See `interface_text_ios.hh`. */
+  text_ios::Role text_role_ios = text_ios::Role::Normal;
+  bool is_menu_back_ios = false;
+  bool is_menu_title_ios = false;
+  bool is_icon_bar_ios = false;
 #endif
 
   /** Affects the order if this Button is used in menu-search. */
@@ -779,6 +789,11 @@ struct Block {
   char theme_style = 0;
   /** Copied to #Button.emboss */
   EmbossType emboss = EmbossType::Emboss;
+#if OS_IOS
+  /** The rows of a menu, not a pop-over or a dialog. */
+  bool is_dropdown_ios = false;
+  bool is_statusbar_ios = false;
+#endif
   bool auto_open = false;
   double auto_open_last = 0.0;
 
@@ -1134,6 +1149,14 @@ struct PopupBlockHandle {
   /** Short period of time that prevents closing the current menu with ongoing actions like middle
    * mouse panning.  */
   wmTimer *keep_open_timer = nullptr;
+#if OS_IOS
+  dropdown_ios::Touch touch_ios;
+  /** A submenu is drawn over this menu. */
+  bool is_covered_ios = false;
+  int window_size_ios[2] = {0, 0};
+  /** The viewport that a menu of the icon bar works on. */
+  ViewTargetIOS target_ios;
+#endif
 };
 
 /* -------------------------------------------------------------------- */

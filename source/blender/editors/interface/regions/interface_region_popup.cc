@@ -33,6 +33,7 @@
 
 #include "ED_screen.hh"
 
+#include "interface_dropdown_button_ios.hh"
 #include "interface_intern.hh"
 #include "interface_popup_fit_ios.hh"
 #include "interface_regions_intern.hh"
@@ -425,6 +426,13 @@ static void block_region_refresh(const bContext *C, ARegion *region)
     region->runtime->do_draw &= ~RGN_REFRESH_UI;
     for (Block &block : region->runtime->uiblocks.items_mutable()) {
       PopupBlockHandle *handle = block.handle;
+#if OS_IOS
+      if (view_target_is_gone_ios(C, handle)) {
+        /* It closes at the next event. */
+        WM_event_add_mousemove(CTX_wm_window(C));
+        continue;
+      }
+#endif
 
       if (handle->can_refresh) {
         handle_ctx_area = handle->ctx_area;
@@ -446,10 +454,18 @@ static void block_region_refresh(const bContext *C, ARegion *region)
 
   CTX_wm_area_set(const_cast<bContext *>(C), ctx_area);
   CTX_wm_region_set(const_cast<bContext *>(C), ctx_region);
+#if OS_IOS
+  dropdown_window_check_ios(C, region);
+#endif
 }
 
 static void block_region_draw(const bContext *C, ARegion *region)
 {
+#if OS_IOS
+  if (dropdown_is_covered_ios(region)) {
+    return;
+  }
+#endif
   for (Block &block : region->runtime->uiblocks) {
     block_draw(C, &block);
   }
@@ -852,6 +868,7 @@ Block *popup_block_refresh(bContext *C, PopupBlockHandle *handle, ARegion *butre
           0,
           popup_fit_offset_ios(block->rect.ymin, block->rect.ymax, UI_SCREEN_MARGIN, high));
     }
+    dropdown_place_ios(window, butregion, but, block);
 #endif
 
     /* clip block with window boundary */
@@ -966,6 +983,14 @@ PopupBlockHandle *popup_block_create(bContext *C,
   handle->ctx_region = CTX_wm_region(C);
   handle->ctx_region_popup = CTX_wm_region_popup(C);
   handle->can_refresh = can_refresh;
+#if OS_IOS
+  handle->target_ios = view_target_for_popup_ios(C, but);
+  ViewTargetScopeIOS target(C, handle->target_ios);
+  if (target.enter()) {
+    handle->ctx_area = CTX_wm_area(C);
+    handle->ctx_region = CTX_wm_region(C);
+  }
+#endif
 
   /* store vars to refresh popup (RGN_REFRESH_UI) */
   handle->popup_create_vars.create_func = create_func;
@@ -1051,6 +1076,10 @@ void popup_block_free(bContext *C, PopupBlockHandle *handle)
       }
     }
   }
+
+#if OS_IOS
+  dropdown_closed_ios(handle);
+#endif
 
   /* Clear the status bar text that is set when opening a menu. */
   if (!is_submenu) {

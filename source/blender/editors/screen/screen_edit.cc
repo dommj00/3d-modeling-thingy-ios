@@ -40,6 +40,7 @@
 
 #include "ED_clip.hh"
 #include "ED_node.hh"
+#include "ED_icon_bar_ios.hh"
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
 #include "ED_sequencer.hh"
@@ -1286,16 +1287,21 @@ static int screen_global_header_size()
 static void screen_global_topbar_area_refresh(wmWindow *win, bScreen *screen)
 {
   const short size = screen_global_header_size();
+#if OS_IOS
+  const short size_cur = ED_icon_bar_size_ios();
+#else
+  const short size_cur = size;
+#endif
   rcti rect;
 
   /* Use content rect to account for CSD, converted to inclusive bounds for area geometry. */
   WM_window_rect_calc(win, &rect);
   rect.xmax -= 1;
-  rect.ymin = (rect.ymax - 1) - size;
+  rect.ymin = (rect.ymax - 1) - size_cur;
   rect.ymax -= 1;
 
   screen_global_area_refresh(
-      win, screen, SPACE_TOPBAR, GLOBAL_AREA_ALIGN_TOP, &rect, size, size, size);
+      win, screen, SPACE_TOPBAR, GLOBAL_AREA_ALIGN_TOP, &rect, size_cur, size, size);
 }
 
 static void screen_global_statusbar_area_refresh(wmWindow *win, bScreen *screen)

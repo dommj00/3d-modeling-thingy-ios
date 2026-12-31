@@ -1027,6 +1027,15 @@ if(WITH_BLENDER)
       cursor_zoom_out
     )
 
+    # Icons that only exist on this platform, listed in `UI_icons_ios.hh`.
+    if(BLENDER_PLATFORM_ICONS_SVG_DIR)
+      file(GLOB _platform_svgs RELATIVE "${BLENDER_PLATFORM_ICONS_SVG_DIR}"
+        "${BLENDER_PLATFORM_ICONS_SVG_DIR}/ios_*.svg")
+      list(TRANSFORM _platform_svgs REPLACE "\\.svg$" "")
+      list(APPEND SVG_FILENAMES_NOEXT ${_platform_svgs})
+      unset(_platform_svgs)
+    endif()
+
     set(SVG_CONTENTS_H "")
     set(SVG_CONTENTS_C "")
     foreach(svg ${SVG_FILENAMES_NOEXT})

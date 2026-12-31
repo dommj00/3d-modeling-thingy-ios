@@ -32,8 +32,8 @@ void _BLI_assert_print_backtrace() {}
 
 /* Default iPad scale. Two pixels are one point. */
 constexpr float SCALE = 2.475f;
-/* "Bone Constraints" in Blender's font at normal text size, measured. */
-constexpr int LONGEST_NAME = 209;
+/* "Bone Constraints" in Blender's font at normal text size: measured at 11, now 11.31. */
+constexpr int LONGEST_NAME = 215;
 constexpr int HEADER = 64;
 constexpr int SEPARATOR = -1;
 
@@ -100,7 +100,8 @@ static void test_sizes()
       CHECK(grid.tile_height == 104 && grid.tile_height >= 88 && grid.gap == 8);
       /* Everything is visible at normal sizes. */
       CHECK(grid.region_height == grid.content_height);
-      CHECK(grid.text_scale >= 0.79f);
+      /* 11 points, or almost: a bit less in portrait, so the longest name fits. */
+      CHECK(grid.text_scale * 14.0f <= 11.001f && grid.text_scale * 14.0f >= 10.8f);
     }
   }
 }

@@ -126,6 +126,25 @@ void tab_tiles_block_ios(const bContext *C,
   block_end(C, block);
 }
 
+void tab_title_ios(Layout &above, Layout &beside, const char *name)
+{
+  Block *block = above.block();
+  float used_width = 0.0f;
+  for (const Button &but : block->buttons()) {
+    used_width += BLI_rctf_size_x(&but.rect);
+  }
+  const float scale = role_scale(text_ios::Role::SectionTitle);
+  /* Bold letters are a bit wider. The pin is on the right. */
+  const float title_width = tab_tile_name_width_ios(name) * scale * 1.1f + 0.75f * UI_UNIT_X;
+  const float available = block->panel ? block->panel->sizex : 0.0f;
+  Layout &layout = used_width + title_width + 2.5f * UI_UNIT_X <= available ? beside : above;
+
+  layout.label(name, ICON_NONE);
+  Button *but = block->buttons_ptrs.last().get();
+  but->text_role_ios = text_ios::Role::SectionTitle;
+  BLI_rctf_resize_x(&but->rect, title_width);
+}
+
 bool tab_tile_swipe_ios(const bContext *C,
                         ARegion *region,
                         Button *but,

@@ -124,6 +124,8 @@ void BUTTONS_OT_context_menu(wmOperatorType *ot);
 void buttons_tabs_region_layout_ios(const bContext *C, ARegion *region);
 /** Draw the tabs as a grid. Returns false when the usual column of icons has to be drawn. */
 bool buttons_tabs_grid_draw_ios(const bContext *C, ARegion *region);
+/** Add the name of the open tab to the row with the path, or above it when there is no room. */
+void buttons_tab_title_ios(const bContext *C, ui::Layout &above, ui::Layout &beside);
 #endif
 
 }  // namespace blender

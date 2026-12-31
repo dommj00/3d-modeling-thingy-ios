@@ -60,6 +60,7 @@
 #include "ED_info.hh"
 #include "ED_markers.hh"
 #include "ED_render.hh"
+#include "ED_icon_bar_ios.hh"
 #include "ED_screen.hh"
 #include "ED_undo.hh"
 #include "ED_util.hh"
@@ -4413,6 +4414,8 @@ void wm_event_do_handlers(bContext *C)
           win.addmousemove = true;
         }
 #endif
+
+        ED_view_target_event_ios(C, &win, event);
 
         ED_screen_areas_iter (&win, screen, area) {
           /* After restoring a screen from SCREENMAXIMIZED we have to wait

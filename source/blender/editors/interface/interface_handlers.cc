@@ -75,6 +75,9 @@
 
 #include "buttons/interface_textbox.hh"
 #include "interface_intern.hh"
+#include "interface_dropdown_button_ios.hh"
+#include "interface_icon_bar_ios.hh"
+#include "interface_text_button_ios.hh"
 #include "interface_tabs_ios.hh"
 #include "interface_tool_ios.hh"
 
@@ -562,6 +565,7 @@ struct AfterFunc {
   std::optional<bContextStore> context;
   /** See #PopupBlockHandle::ctx_region_popup. */
   ARegion *region_popup;
+  ViewTargetIOS target_ios;
 
   char undostr[BKE_UNDO_STR_MAX];
   std::string drawstr;
@@ -913,6 +917,7 @@ static void handle_afterfunc_add_operator_ex(wmOperatorType *ot,
   }
   if (context_but && context_but->block->handle) {
     after->region_popup = context_but->block->handle->ctx_region_popup;
+    after->target_ios = view_target_of_block_ios(context_but->block);
   }
 
   if (context_but) {
@@ -1040,6 +1045,7 @@ static void apply_but_func(bContext *C, Button *but)
   }
   if (but->block->handle) {
     after->region_popup = but->block->handle->ctx_region_popup;
+    after->target_ios = view_target_of_block_ios(but->block);
   }
 
   after->drawstr = button_drawstr_without_sep_char(but);
@@ -1119,6 +1125,7 @@ static void apply_but_undo(Button *but, bool use_undo_grouped = false)
   str->copy_utf8_truncated(after->undostr, min_zz(str_len_clip + 1, sizeof(after->undostr)));
   after->use_undo_grouped = use_undo_grouped;
   after->undo_hints = undo_hints_or_none.value_or(UndoEncodeHints::None);
+  after->target_ios = view_target_of_block_ios(but->block);
 }
 
 static void apply_but_autokey(bContext *C, Button *but)
@@ -1146,6 +1153,13 @@ static void apply_but_autokey(bContext *C, Button *but)
   WM_event_add_notifier(C, NC_SPACE | ND_SPACE_INFO_REPORT, nullptr);
 }
 
+#if OS_IOS
+bool button_has_open_menu_ios(const Button *but)
+{
+  return but->active && but->active->menu;
+}
+#endif
+
 static void apply_but_funcs_after(bContext *C)
 {
   /* Copy to avoid recursive calls. */
@@ -1156,6 +1170,9 @@ static void apply_but_funcs_after(bContext *C)
     AfterFunc after = afterf; /* Copy to avoid memory leak on exit(). */
     BLI_remlink(&funcs, &afterf);
     MEM_delete(&afterf);
+
+    /* Any step can remove the target, so it's looked up before each. */
+    ViewTargetScopeIOS target(C, after.target_ios);
 
     if (after.context) {
       CTX_store_set(C, &after.context.value());
@@ -1175,7 +1192,7 @@ static void apply_but_funcs_after(bContext *C)
       }
     }
 
-    if (after.popup_op) {
+    if (after.popup_op && target.enter()) {
       popup_check(C, after.popup_op);
     }
 
@@ -1186,7 +1203,8 @@ static void apply_but_funcs_after(bContext *C)
       MEM_delete(after.opptr);
     }
 
-    if (after.optype) {
+    if (after.optype && target.enter()) {
+      const StartInViewIOS start_in_view(C, after.target_ios);
       WM_operator_name_call_ptr_with_depends_on_cursor(C,
                                                        after.optype,
                                                        after.opcontext,
@@ -1199,7 +1217,7 @@ static void apply_but_funcs_after(bContext *C)
       WM_operator_properties_free(&opptr);
     }
 
-    if (after.rnapoin) {
+    if (after.rnapoin && target.enter()) {
       RNA_property_update(C, &after.rnapoin, after.rnaprop);
     }
 
@@ -1218,29 +1236,29 @@ static void apply_but_funcs_after(bContext *C)
       CTX_wm_region_popup_set(C, region_popup_prev);
     }
 
-    if (after.rename_full_func) {
+    if (after.rename_full_func && target.enter()) {
       BLI_assert(!after.rename_func);
       after.rename_full_func(after.rename_full_new);
     }
 
-    if (after.func) {
+    if (after.func && target.enter()) {
       after.func(C, after.func_arg1, after.func_arg2);
     }
-    if (after.apply_func) {
+    if (after.apply_func && target.enter()) {
       after.apply_func(*C);
     }
-    if (after.funcN) {
+    if (after.funcN && target.enter()) {
       after.funcN(C, after.func_argN, after.func_arg2);
     }
     if (after.func_argN) {
       after.func_argN_free_fn(after.func_argN);
     }
 
-    if (after.handle_func) {
+    if (after.handle_func && target.enter()) {
       after.handle_func(C, after.handle_func_arg, after.retval);
     }
 
-    if (after.rename_func) {
+    if (after.rename_func && target.enter()) {
       after.rename_func(*C, after.rename_orig);
     }
     if (after.rename_orig) {
@@ -1251,8 +1269,11 @@ static void apply_but_funcs_after(bContext *C)
       after.custom_interaction_handle->user_count--;
       BLI_assert(after.custom_interaction_handle->user_count >= 0);
       if (after.custom_interaction_handle->user_count == 0) {
-        block_interaction_update(
-            C, &after.custom_interaction_callbacks, after.custom_interaction_handle);
+        if (target.enter()) {
+          block_interaction_update(
+              C, &after.custom_interaction_callbacks, after.custom_interaction_handle);
+        }
+        /* Only frees what the interaction used. */
         block_interaction_end(
             C, &after.custom_interaction_callbacks, after.custom_interaction_handle);
       }
@@ -1262,6 +1283,8 @@ static void apply_but_funcs_after(bContext *C)
     afterfunc_update_preferences_dirty(&after);
 
     if (after.undostr[0]) {
+      /* The change is made already, so it can always be undone. */
+      target.enter();
       /* Remove "Adjust Last Operation" HUD. Using it would revert this undo push which isn't
        * obvious, see #78171. */
       WM_operator_stack_clear(CTX_wm_manager(C));
@@ -3360,6 +3383,9 @@ static void textedit_set_cursor_pos(Button *but, const ARegion *region, const fl
   block_to_window_fl(region, but->block, &endx, &starty_dummy);
 
   fontscale(&fstyle.points, aspect);
+#if OS_IOS
+  fstyle.points *= button_text_scale_ios(but);
+#endif
 
   fontstyle_set(&fstyle);
 
@@ -7142,7 +7168,10 @@ static int do_but_BLOCK(bContext *C, Button *but, HandleButtonData *data, const 
     }
 #endif
     /* regular open menu */
-    if (ELEM(event->type, LEFTMOUSE, EVT_PADENTER, EVT_RETKEY) && event->val == KM_PRESS) {
+    const bool open_on_release = event->type == LEFTMOUSE && dropdown_is_touch_ios(but->block);
+    if (ELEM(event->type, LEFTMOUSE, EVT_PADENTER, EVT_RETKEY) &&
+        event->val == (open_on_release ? KM_RELEASE : KM_PRESS))
+    {
       button_activate_state(C, but, BUTTON_STATE_MENU_OPEN);
       return WM_UI_HANDLER_BREAK;
     }
@@ -9546,7 +9575,7 @@ static void button_activate_state(bContext *C, Button *but, HandleButtonState st
         ((but->type == ButtonType::Menu) &&
          (button_paneltype_get(but) || button_menu_draw_as_popover(but))))
     {
-      if (data->used_mouse && !data->autoopentimer) {
+      if (data->used_mouse && !data->autoopentimer && !dropdown_is_touch_ios(but->block)) {
         int time;
 
         if (but->block->auto_open == true) { /* test for toolbox */
@@ -9912,6 +9941,11 @@ static void button_activate_exit(
 
       menu = block->handle;
       menu->menuretval = (data->cancel) ? RETURN_CANCEL : RETURN_OK;
+#if OS_IOS
+      if (but->is_menu_back_ios && !data->cancel) {
+        menu->menuretval = RETURN_OUT;
+      }
+#endif
     }
   }
 
@@ -11498,6 +11532,10 @@ static int handle_menu_button(bContext *C, const wmEvent *event, PopupBlockHandl
   }
 
   int retval;
+#if OS_IOS
+  ViewTargetScopeIOS target(C, menu->target_ios);
+  target.enter();
+#endif
   if (but) {
     ScrArea *ctx_area = CTX_wm_area(C);
     ARegion *ctx_region = CTX_wm_region(C);
@@ -11760,6 +11798,26 @@ static int handle_menu_event(bContext *C,
   if (retval == WM_UI_HANDLER_CONTINUE) {
     retval = handle_menu_mmb_event(C, event, menu, level, is_parent_menu);
   }
+#if OS_IOS
+  if (int scroll; retval == WM_UI_HANDLER_CONTINUE &&
+                  dropdown_event_ios(CTX_wm_window(C),
+                                     event,
+                                     menu,
+                                     but && button_modal_state(but->active->state),
+                                     inside,
+                                     &scroll))
+  {
+    if (menu->touch_ios.is_drag && but) {
+      but->active->cancel = true;
+      button_activate_exit(C, but, but->active, false, false);
+      but = nullptr;
+    }
+    if (scroll != 0) {
+      menu_scroll_apply_offset_y(region, block, scroll);
+    }
+    retval = WM_UI_HANDLER_BREAK;
+  }
+#endif
   if (retval != WM_UI_HANDLER_CONTINUE) {
   }
   else if (but && button_modal_state(but->active->state)) {
@@ -11788,7 +11846,7 @@ static int handle_menu_event(bContext *C,
       }
 
       /* add menu scroll timer, if needed */
-      if (menu_scroll_test(block, {mx, my})) {
+      if (menu_scroll_test(block, {mx, my}) && !dropdown_is_touch_ios(block)) {
         if (menu->scrolltimer == nullptr) {
           menu->scrolltimer = WM_event_timer_add(
               CTX_wm_manager(C), CTX_wm_window(C), TIMER, MENU_SCROLL_INTERVAL);
@@ -12340,7 +12398,7 @@ static int handle_menu_event(bContext *C,
 
           /* strict check, and include the parent rect */
           if (!menu->dotowards && !saferct && ((U.flag & USER_MENU_CLOSE_LEAVE) || level > 0) &&
-              !(menu->mmb_panning || menu->keep_open_timer))
+              !(menu->mmb_panning || menu->keep_open_timer) && !dropdown_is_touch_ios(block))
           {
             if (block->flag & BLOCK_OUT_1) {
               menu->menuretval = RETURN_OK;
@@ -12788,6 +12846,14 @@ static int handle_menus_recursive(bContext *C,
 {
   int retval = WM_UI_HANDLER_CONTINUE;
   bool do_towards_reinit = false;
+
+#if OS_IOS
+  if (level == 0 && view_target_is_gone_ios(C, menu)) {
+    /* Closes all menus, before anything in them can use the viewport. */
+    menu->menuretval = RETURN_CANCEL;
+    return retval;
+  }
+#endif
 
   /* check if we have a submenu, and handle events for it first */
   Button *but = region_find_active_but(menu->region);
@@ -13257,7 +13323,12 @@ static int popup_handler(bContext *C, const wmEvent *event, void *userdata)
     }
 #endif
 
-    if ((temp.menuretval & RETURN_OK) || (temp.menuretval & RETURN_POPUP_OK)) {
+    bool is_confirmed = (temp.menuretval & RETURN_OK) || (temp.menuretval & RETURN_POPUP_OK);
+#if OS_IOS
+    ViewTargetScopeIOS target(C, temp.target_ios);
+    is_confirmed = target.enter() && is_confirmed;
+#endif
+    if (is_confirmed) {
       if (temp.popup_func) {
         temp.popup_func(C, temp.popup_arg, temp.retvalue);
       }

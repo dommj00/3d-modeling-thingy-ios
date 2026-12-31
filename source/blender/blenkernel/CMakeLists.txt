@@ -442,6 +442,8 @@ set(SRC
   BKE_lattice.hh
   BKE_layer.hh
   BKE_layers_panel_ios.hh
+  BKE_region_id_ios.hh
+  BKE_view_target_ios.hh
   BKE_theme_ios.hh
   BKE_lib_id.hh
   BKE_lib_override.hh

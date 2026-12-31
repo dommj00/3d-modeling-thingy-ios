@@ -156,6 +156,7 @@ def _screen(visible, xs=(0, 500, 1500)):
 
     class Screen(dict):
         areas = [SimpleNamespace(x=x) for x in xs]
+        show_fullscreen = False
     return Screen(screen)
 
 
@@ -182,6 +183,10 @@ def child_ios():
         (idname, options), = _draw(top[0], _screen(visible))
         assert idname == 'screen.ios_layers_panel' and options['depress'] is pressed
     assert _draw(top[0], _screen(1), alignment='RIGHT') == []
+    # A maximized editor has the way back in its place.
+    screen = _screen(1)
+    type(screen).show_fullscreen = True
+    assert [name for name, _options in _draw(top[0], screen)] == ['screen.back_to_previous']
 
     # Only the panel's own Outliner has the arrow that hides it.
     assert len(_draw(outliner[-1], _screen(1), 0)) == 1

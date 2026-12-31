@@ -53,6 +53,7 @@
 #include "ED_object.hh"
 #include "ED_outliner.hh"
 #include "ED_render.hh"
+#include "ED_icon_bar_ios.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 #include "ED_transform.hh"
@@ -1751,6 +1752,9 @@ void ED_spacetype_view3d()
   art->message_subscribe = ED_area_do_mgs_subscribe_for_tool_header;
   art->init = view3d_header_region_init;
   art->draw = view3d_tools_header_region_draw;
+#if OS_IOS
+  art->on_poll_success = ED_view3d_tool_header_polled_ios;
+#endif
   BLI_addhead(&st->regiontypes, art);
 
   /* regions: header */
@@ -1762,6 +1766,9 @@ void ED_spacetype_view3d()
   art->message_subscribe = view3d_header_region_message_subscribe;
   art->init = view3d_header_region_init;
   art->draw = view3d_header_region_draw;
+#if OS_IOS
+  art->poll = ED_view3d_header_poll_ios;
+#endif
   BLI_addhead(&st->regiontypes, art);
 
   /* regions: asset shelf */

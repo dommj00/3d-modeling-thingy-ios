@@ -261,6 +261,19 @@ bool buttons_tabs_grid_draw_ios(const bContext *C, ARegion *region)
   return true;
 }
 
+void buttons_tab_title_ios(const bContext *C, ui::Layout &above, ui::Layout &beside)
+{
+  SpaceProperties *sbuts = CTX_wm_space_properties(C);
+  PointerRNA ptr;
+  PropertyRNA *prop = tabs_property(sbuts, &ptr, &CTX_wm_screen(C)->id);
+  const char *name = nullptr;
+  if (RNA_property_enum_name_gettexted(
+          const_cast<bContext *>(C), &ptr, prop, sbuts->mainb, &name))
+  {
+    ui::tab_title_ios(above, beside, name);
+  }
+}
+
 }  // namespace blender
 
 #endif /* OS_IOS */

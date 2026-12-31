@@ -25,6 +25,8 @@ struct bContext;
 
 namespace ui {
 
+struct Layout;
+
 struct TabTile {
   /** Value of the enum property that is set by this tile. */
   int value = 0;
@@ -52,6 +54,12 @@ void tab_tiles_block_ios(const bContext *C,
                          float text_scale,
                          const char *popover_panel,
                          const TabTile &popover_tile);
+
+/**
+ * Add the name of the open tab as a title: to `beside` when everything that is in the block so far
+ * still fits next to it, or else to `above`.
+ */
+void tab_title_ios(Layout &above, Layout &beside, const char *name);
 
 }  // namespace ui
 }  // namespace blender

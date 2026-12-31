@@ -15,6 +15,9 @@ set(INC_SYS
 
 set(SRC
   space_topbar.cc
+  topbar_workspaces_ios.cc
+
+  topbar_workspaces_ios.hh
 )
 
 set(LIB

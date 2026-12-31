@@ -32,11 +32,11 @@ constexpr float TABS_GRID_GAP_UNITS = 3.2f;
 constexpr float TABS_GRID_NAME_PADDING_UNITS = 2.0f;
 
 /** Size of the names relative to normal interface text. The largest one that fits is used. */
-constexpr float TABS_GRID_TEXT_SCALE_MAX = 0.85f;
+constexpr float TABS_GRID_TEXT_SCALE_MAX = 11.0f / 14.0f;
 /** Below this size the names are too small to read, so the column of icons is used. */
-constexpr float TABS_GRID_TEXT_SCALE_MIN = 0.72f;
+constexpr float TABS_GRID_TEXT_SCALE_MIN = 0.70f;
 /** Going back to the grid needs a bit more room than staying in it, so it can't flicker. */
-constexpr float TABS_GRID_TEXT_SCALE_RETURN = 0.75f;
+constexpr float TABS_GRID_TEXT_SCALE_RETURN = 0.73f;
 
 /** Part of the editor's height the grid may use before it scrolls. */
 constexpr float TABS_GRID_HEIGHT_FACTOR = 0.5f;

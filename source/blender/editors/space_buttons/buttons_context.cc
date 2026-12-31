@@ -1311,8 +1311,15 @@ static void buttons_panel_context_draw(const bContext *C, Panel *panel)
     return;
   }
 
+#if OS_IOS
+  ui::Layout &title_above = panel->layout->row(true);
+#endif
   ui::Layout &row = panel->layout->row(true);
   row.alignment_set(ui::LayoutAlign::Left);
+
+#if OS_IOS
+  ui::Layout &title_beside = row.row(true);
+#endif
 
   bool first = true;
   for (int i = 0; i < path->len; i++) {
@@ -1370,6 +1377,10 @@ static void buttons_panel_context_draw(const bContext *C, Panel *panel)
 
     first = false;
   }
+
+#if OS_IOS
+  buttons_tab_title_ios(C, title_above, title_beside);
+#endif
 
   ui::Layout &pin_row = row.row(false);
   pin_row.alignment_set(ui::LayoutAlign::Right);

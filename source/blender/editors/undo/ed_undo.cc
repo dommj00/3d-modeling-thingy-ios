@@ -41,6 +41,7 @@
 #include "ED_object.hh"
 #include "ED_outliner.hh"
 #include "ED_render.hh"
+#include "ED_icon_bar_ios.hh"
 #include "ED_screen.hh"
 #include "ED_sculpt.hh"
 #include "ED_undo.hh"
@@ -142,6 +143,7 @@ void ED_undo_push(bContext *C, const char *str, UndoEncodeHints hints)
   }
 
   push_retval = BKE_undosys_step_push(wm->runtime->undo_stack, C, str, hints);
+  ED_icon_bar_undo_pushed_ios();
 
   if (U.undomemory != 0) {
     const size_t memory_limit = size_t(U.undomemory) * 1024 * 1024;

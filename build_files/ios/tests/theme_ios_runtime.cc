@@ -94,6 +94,8 @@ static void case_table()
   CHECK(rgb(t.space_outliner.active) == 0x3563c9);
   CHECK(rgb(ui.wcol_menu_item.inner_sel) == 0x3563c9);
   CHECK(rgb(ui.wcol_menu_back.text) == 0xc4c7ce);
+  CHECK(rgb(ui.wcol_tab.text) == 0xf2f3f5 && rgb(ui.wcol_radio.text) == 0xf2f3f5);
+  CHECK(rgb(ui.wcol_tab.text_sel) == 0xffffff && rgb(ui.wcol_toolbar_item.text_sel) == 0xffffff);
   CHECK(rgb(ui.panel_outline) == 0x3d4047 && rgb(ui.editor_border) == 0x3d4047);
   CHECK(rgb(ui.wcol_menu_back.outline) == 0x5a5e68 && rgb(ui.wcol_tooltip.outline) == 0x5a5e68);
 }
@@ -211,6 +213,7 @@ static void case_corners()
   const float height = 25.0f;
   CHECK(std::abs(t.tui.wcol_tab.roundness * height - 10.0f) < 0.5f);
   CHECK(std::abs(t.tui.wcol_toolbar_item.roundness * height - 10.0f) < 0.5f);
+  CHECK(std::abs(t.tui.wcol_menu_back.roundness * 24.75f - 12.0f) < 0.1f);
   for (const uiWidgetColors *wcol : {&t.tui.wcol_text, &t.tui.wcol_num, &t.tui.wcol_numslider}) {
     CHECK(wcol->roundness > U_theme_default.tui.wcol_text.roundness && wcol->roundness < 0.35f);
   }
@@ -254,6 +257,19 @@ static void case_once()
   theme.filepath[0] = '/';
   theme_ios::apply_once(*user, &theme, U_theme_default);
   CHECK(same_colors(theme, U_theme_default));
+
+  /* Saved with the first version of the iPad's colors: updated, unless something was changed. */
+  user->flag = USER_FLAG_IOS_THEME;
+  theme = U_theme_default;
+  theme_ios::apply_first_version(theme);
+  CHECK(!same_colors(theme, ipad));
+  bTheme changed = theme;
+  changed.tui.wcol_num.inner[0] ^= 1;
+  const bTheme changed_before = changed;
+  theme_ios::apply_once(*user, &theme, U_theme_default);
+  CHECK(same_colors(theme, ipad));
+  theme_ios::apply_once(*user, &changed, U_theme_default);
+  CHECK(same_colors(changed, changed_before));
 
   user->flag = eUserPref_Flag(0);
   theme_ios::apply_once(*user, nullptr, U_theme_default);

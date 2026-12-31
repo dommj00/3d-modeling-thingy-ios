@@ -1190,6 +1190,8 @@ DEF_ICON_VECTOR(NODE_SOCKET_INT_VECTOR)
 
 /* add as needed. */
 
+#include "UI_icons_ios.hh"
+
 /* Undefine all types. */
 
 #undef DEF_ICON

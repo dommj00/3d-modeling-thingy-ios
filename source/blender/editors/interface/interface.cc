@@ -77,6 +77,8 @@
 #include "buttons/interface_label.hh"
 #include "buttons/interface_label_markdown.hh"
 #include "interface_intern.hh"
+#include "interface_dropdown_button_ios.hh"
+#include "interface_text_button_ios.hh"
 
 namespace blender::ui {
 static CLG_LogRef LOG = {"ui"};
@@ -435,7 +437,8 @@ static void block_bounds_calc_text(Block *block, float offset)
   std::unique_ptr<Button> *init_col_bt = block->buttons_ptrs.begin();
   for (std::unique_ptr<Button> *bt = init_col_bt; bt < end; bt++) {
     if (!ELEM((*bt)->type, ButtonType::Sepr, ButtonType::SeprLine, ButtonType::SeprSpacer)) {
-      j = BLF_width(style->widget.uifont_id, (*bt)->drawstr.c_str(), (*bt)->drawstr.size());
+      j = BLF_width(style->widget.uifont_id, (*bt)->drawstr.c_str(), (*bt)->drawstr.size()) *
+          dropdown_text_scale_ios(block);
 
       i = std::max(j, i);
     }
@@ -1439,6 +1442,11 @@ void button_add_shortcut(Button *but, const char *shortcut_str, const bool do_st
   if (shortcut_str == nullptr) {
     return;
   }
+#if OS_IOS
+  if (!dropdown_shows_shortcuts_ios(but->block)) {
+    return;
+  }
+#endif
 
   but->str = fmt::format("{}" UI_SEP_CHAR_S "{}", but->str, shortcut_str);
   but->flag |= BUT_HAS_SEP_CHAR;
@@ -4105,6 +4113,10 @@ Block *block_begin(const bContext *C,
   if (region) {
     block_region_set(block, region);
   }
+#if OS_IOS
+  const ScrArea *area = CTX_wm_area(C);
+  block->is_statusbar_ios = region && area && area->spacetype == SPACE_STATUSBAR;
+#endif
 
   /* Prevent reallocations on redraw, most of the time blocks layout will be the same. */
   if (block->oldblock) {

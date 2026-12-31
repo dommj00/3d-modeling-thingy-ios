@@ -30,6 +30,10 @@ def _panel_visible(screen):
 def _draw_topbar_button(self, context):
     if context.region.alignment == 'RIGHT':
         return
+    if context.screen.show_fullscreen:
+        # An editor is maximized: the panel isn't there, this is the way back.
+        self.layout.operator("screen.back_to_previous", icon='SCREEN_BACK', text="")
+        return
     self.layout.operator(
         _OPERATOR,
         text="",

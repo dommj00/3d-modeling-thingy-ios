@@ -40,6 +40,7 @@
 
 #include "ED_screen.hh"
 
+#include "interface_dropdown_button_ios.hh"
 #include "interface_intern.hh"
 #include "interface_regions_intern.hh"
 
@@ -232,9 +233,20 @@ static Block *block_func_POPUP(bContext *C, PopupBlockHandle *handle, void *arg_
   if (!pup->layout) {
     popup_menu_create_block(C, pup, pup->title, __func__);
 
+#if OS_IOS
+    if (view_target_is_gone_ios(C, handle)) {
+      pup->menu_func = nullptr;
+    }
+#endif
     if (pup->menu_func) {
       pup->block->handle = handle;
+#if OS_IOS
+      dropdown_header_ios(pup->block, pup->but, pup->slideout);
+#endif
       pup->menu_func(C, pup->layout);
+#if OS_IOS
+      dropdown_header_finish_ios(pup->block);
+#endif
       pup->block->handle = nullptr;
     }
 
@@ -263,6 +275,10 @@ static Block *block_func_POPUP(bContext *C, PopupBlockHandle *handle, void *arg_
   else {
     minwidth = UI_MENU_WIDTH_MIN;
   }
+
+#if OS_IOS
+  minwidth = dropdown_min_width_ios(pup->block, pup->but, minwidth);
+#endif
 
   /* Find block direction. */
   char direction;

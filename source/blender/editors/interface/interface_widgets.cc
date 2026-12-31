@@ -45,6 +45,9 @@
 #include "buttons/interface_textbox.hh"
 #include "interface_intern.hh"
 #include "interface_tabs_ios.hh"
+#include "interface_dropdown_button_ios.hh"
+#include "interface_icon_bar_ios.hh"
+#include "interface_text_button_ios.hh"
 #include "interface_tool_ios.hh"
 
 #include "GPU_batch.hh"
@@ -2883,7 +2886,11 @@ static void widget_draw_text(const uiFontStyle *fstyle,
       style.shadow = 0;
       uchar col[4];
       copy_v4_v4_uchar(col, wcol->text);
+#if OS_IOS
+      placeholder_color_ios(col);
+#else
       col[3] *= UI_INPUT_HINT_ALPHA;
+#endif
       fontstyle_draw_ex(
           &style, rect, placeholder, strlen(placeholder), col, &params, nullptr, nullptr, nullptr);
     }
@@ -3084,14 +3091,11 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
   const uchar *icon_color = (but->col[3] != 0) ? but->col : wcol->text;
   const bool stacked_tool = tool_is_stacked_ios(but, rect);
   const bool stacked_tab = tab_tile_is_ios(but);
-  uiFontStyle stacked_fstyle;
 #if OS_IOS
-  uiFontStyle title_fstyle;
-  if (but->is_title_ios) {
-    title_fstyle = *fstyle;
-    title_fstyle.character_weight = 700;
-    fstyle = &title_fstyle;
-  }
+  uiFontStyle fstyle_ios = *fstyle;
+  const rcti button_rect = *rect;
+  button_text_style_ios(but, rect, &fstyle_ios);
+  fstyle = &fstyle_ios;
 #endif
 
   /* If there's an icon too (made with uiDefIconTextBut) then draw the icon
@@ -3145,13 +3149,10 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
     rect->ymin += round_fl_to_int(2.0f * UI_SCALE_FAC / but->block->aspect);
     rect->ymax = rect->ymin + round_fl_to_int(text_height);
 
-    stacked_fstyle = *fstyle;
-    stacked_fstyle.points *= stacked_tab ? tab_tile_text_scale_ios(but) : 0.85f;
     if (stacked_tab) {
       /* The name is known to fit, so don't let the margin for clipping shorten it. */
       BLI_rcti_pad(rect, round_fl_to_int(UI_TEXT_CLIP_MARGIN), 0);
     }
-    fstyle = &stacked_fstyle;
     no_left_padding = no_right_padding = true;
   }
   /* Icons on the left with optional text label on the right */
@@ -3253,6 +3254,11 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
       }
     }
   }
+
+#if OS_IOS
+  button_text_fit_ios(
+      but, &button_rect, BLI_rcti_size_x(rect), int(UI_TEXT_CLIP_MARGIN) + 1, &fstyle_ios);
+#endif
 
   /* Text-box wraps content in lines, skip clipping text.  */
   if (but->type == ButtonType::TextBox) {
@@ -3719,6 +3725,10 @@ static void widget_menu_back(uiWidgetColors *wcol,
       roundboxalign |= (CNR_TOP_LEFT | CNR_BOTTOM_LEFT);
     }
   }
+
+#if OS_IOS
+  roundboxalign = CNR_ALL;
+#endif
 
   GPU_blend(GPU_BLEND_ALPHA);
   const float radius = widget_radius_from_zoom(zoom, wcol);
@@ -5229,12 +5239,17 @@ static void widget_optionbut(uiWidgetColors *wcol,
                              rcti *rect,
                              const WidgetStateInfo *state,
                              int /*roundboxalign*/,
-                             const float /*zoom*/)
+                             const float zoom)
 {
   /* For a right aligned layout (signified by #BUT_TEXT_RIGHT), draw the text on the left of the
    * checkbox. */
   const bool text_before_widget = (state->but_drawflag & BUT_TEXT_RIGHT);
   rcti recttemp = *rect;
+#if OS_IOS
+  checkbox_rect_ios(&recttemp, zoom);
+#else
+  UNUSED_VARS(zoom);
+#endif
 
   WidgetBase wtb;
   widget_init(&wtb);
@@ -5811,6 +5826,11 @@ static WidgetType *popover_widget_type(Button *but, rcti *rect)
 
 void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but, rcti *rect)
 {
+#if OS_IOS
+  if (icon_bar_button_draw_ios(but, rect)) {
+    return;
+  }
+#endif
   const bTheme *btheme = theme::theme_get();
   const ThemeUI *tui = &btheme->tui;
   const uiFontStyle *fstyle = &style->widget;
@@ -6151,6 +6171,12 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
   if (state.but_drawflag & BUT_INDETERMINATE) {
     state.but_flag &= ~UI_SELECT;
   }
+#if OS_IOS
+  const bool has_tick = dropdown_has_tick_ios(but);
+  if (has_tick) {
+    state.but_flag &= ~UI_SELECT;
+  }
+#endif
 
   const float zoom = 1.0f / but->block->aspect;
   wt->state(wt, &state, but->emboss);
@@ -6171,6 +6197,13 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
        * For example, ensuring that the Splash version text is always white. */
       copy_v4_v4_uchar(wt->wcol.text, but->col);
     }
+
+#if OS_IOS
+    button_text_color_ios(but, wt->wcol.text);
+    if (has_tick) {
+      dropdown_tick_draw_ios(but, wt->wcol.text, rect);
+    }
+#endif
 
     wt->text(fstyle, &wt->wcol, but, rect);
     if (use_alpha_blend) {

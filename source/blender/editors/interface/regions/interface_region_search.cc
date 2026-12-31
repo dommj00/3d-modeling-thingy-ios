@@ -42,6 +42,7 @@
 #include "BLF_api.hh"
 
 #include "GPU_state.hh"
+#include "interface_dropdown_button_ios.hh"
 #include "interface_intern.hh"
 #include "interface_regions_intern.hh"
 
@@ -99,7 +100,12 @@ struct uiSearchboxData {
   ButtonSearchListenFn search_listener;
 };
 
-#define SEARCH_ITEMS 10
+#if OS_IOS
+/* Higher rows, and room for the keyboard. */
+#  define SEARCH_ITEMS 7
+#else
+#  define SEARCH_ITEMS 10
+#endif
 
 bool search_item_add(SearchItems *items,
                      const StringRef name,
@@ -170,7 +176,7 @@ bool search_item_add(SearchItems *items,
 
 int searchbox_size_y()
 {
-  return SEARCH_ITEMS * UI_UNIT_Y + 2 * UI_SEARCHBOX_TRIA_H;
+  return SEARCH_ITEMS * dropdown_row_height_ios() + 2 * UI_SEARCHBOX_TRIA_H;
 }
 
 int searchbox_size_x()
@@ -1013,6 +1019,9 @@ static ARegion *searchbox_create_generic_ex(bContext *C,
 
   /* Set font, get the bounding-box. */
   data->fstyle = style->widget; /* copy struct */
+#if OS_IOS
+  data->fstyle.points *= role_scale(text_ios::Role::MenuRow);
+#endif
   fontscale(&data->fstyle.points, aspect);
   fontstyle_set(&data->fstyle);
 

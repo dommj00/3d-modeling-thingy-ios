@@ -31,7 +31,7 @@ void header_title_button_ios(Block *block, const char *menu_idname)
       if (but.type == ButtonType::Pulldown) {
         button_type_set_menu_from_pulldown(&but);
       }
-      but.is_title_ios = true;
+      but.text_role_ios = text_ios::Role::PanelTitle;
     }
   }
 }

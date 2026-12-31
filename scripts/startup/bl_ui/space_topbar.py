@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+import sys
+
 import bpy
 from bpy.types import Header, Menu, Panel
 
@@ -15,6 +17,11 @@ class TOPBAR_HT_upper_bar(Header):
     bl_space_type = 'TOPBAR'
 
     def draw(self, context):
+        if sys.platform == "ios":
+            from .space_topbar_ios import draw_bar
+            draw_bar(self, context)
+            return
+
         region = context.region
 
         if region.alignment == 'RIGHT':

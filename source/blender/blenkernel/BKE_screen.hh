@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 
+#include "BLI_build_config.hh"
 #include "BLI_compiler_attrs.hh"
 #include "BLI_enum_flags.hh"
 #include "BLI_map.hh"
@@ -27,6 +28,10 @@
 #include "RNA_types.hh"
 
 #include "BKE_context.hh"
+
+#if OS_IOS
+#  include "BKE_region_id_ios.hh"
+#endif
 
 namespace blender {
 namespace bke::id {
@@ -630,6 +635,13 @@ ENUM_OPERATORS(ARegionRuntimeFlag)
 struct ARegionRuntime {
   /** Callbacks for this region type. */
   struct ARegionType *type;
+
+#if OS_IOS
+  /** Never used again for another region, see `BKE_view_target_ios.hh`. */
+  uint64_t id_ios = region_id_new_ios();
+  /** Shown even though it's hidden, see `ED_icon_bar_ios.hh`. */
+  bool is_kept_ios = false;
+#endif
 
   /** Runtime for partial redraw, same or smaller than #ARegion::winrct. */
   rcti drawrct = {};

@@ -50,6 +50,8 @@ constexpr uint32_t OBJECT_LINES = 0x8b909b;
 /** Fraction of the height of a button at the usual size, which is about 25 points. */
 constexpr float ROUNDNESS_TILE = 0.4f;
 constexpr float ROUNDNESS_FIELD = 0.28f;
+/** About 12 points. */
+constexpr float ROUNDNESS_MENU = 0.485f;
 
 /** Set red, green and blue, alpha is kept. */
 inline void set_rgb(unsigned char color[4], const uint32_t rgb)
@@ -95,7 +97,6 @@ inline void apply_widgets(ThemeUI &tui)
   set_widget(tui.wcol_toolbar_item, SURFACE, ACTIVE, OUTLINE, ROUNDNESS_TILE);
   set_widget(tui.wcol_tab, SURFACE, ACTIVE, OUTLINE, ROUNDNESS_TILE);
   set_rgb(tui.wcol_tab.item, BACKGROUND);
-  set_rgb(tui.wcol_tab.text, TEXT_SECONDARY);
 
   set_widget(tui.wcol_num, RAISED, BACKGROUND, OUTLINE, ROUNDNESS_FIELD);
   set_rgb(tui.wcol_num.item, ACTIVE);
@@ -108,7 +109,7 @@ inline void apply_widgets(ThemeUI &tui)
   set_widget(tui.wcol_pulldown, BACKGROUND, RAISED, OUTLINE, ROUNDNESS_FIELD);
   tui.wcol_pulldown.inner_sel[3] = 0xff;
   set_widget(tui.wcol_menu_item, BACKGROUND, ACTIVE, OUTLINE, ROUNDNESS_FIELD);
-  set_widget(tui.wcol_menu_back, BACKGROUND, ACTIVE, OUTLINE_STRONG, ROUNDNESS_TILE);
+  set_widget(tui.wcol_menu_back, BACKGROUND, ACTIVE, OUTLINE_STRONG, ROUNDNESS_MENU);
   set_rgb(tui.wcol_menu_back.text, TEXT_SECONDARY);
   set_widget(tui.wcol_tooltip, BACKGROUND, ACTIVE, OUTLINE_STRONG, ROUNDNESS_FIELD);
   set_widget(tui.wcol_pie_menu, BACKGROUND, ACTIVE, OUTLINE_STRONG, ROUNDNESS_FIELD);
@@ -229,14 +230,22 @@ inline void apply(bTheme &btheme)
   apply_editors(btheme);
 }
 
-/** Every color is Blender's default, and no preset was chosen. */
-inline bool is_blender_default(const bTheme &btheme, const bTheme &blender_default)
+/** The first version of these colors. It can't be chosen, so a theme like that is an old default. */
+inline void apply_first_version(bTheme &btheme)
+{
+  apply(btheme);
+  set_rgb(btheme.tui.wcol_tab.text, TEXT_SECONDARY);
+  btheme.tui.wcol_menu_back.roundness = ROUNDNESS_TILE;
+}
+
+/** Every color is the default, and no preset was chosen. */
+inline bool is_default(const bTheme &btheme, const bTheme &default_theme)
 {
   constexpr size_t start = offsetof(bTheme, tui);
   constexpr size_t end = offsetof(bTheme, active_theme_area);
   return btheme.filepath[0] == '\0' &&
          std::memcmp(reinterpret_cast<const char *>(&btheme) + start,
-                     reinterpret_cast<const char *>(&blender_default) + start,
+                     reinterpret_cast<const char *>(&default_theme) + start,
                      end - start) == 0;
 }
 
@@ -249,10 +258,17 @@ inline bool is_blender_default(const bTheme &btheme, const bTheme &blender_defau
 inline void apply_once(UserDef &userdef, bTheme *btheme, const bTheme &blender_default)
 {
   if (userdef.flag & USER_FLAG_IOS_THEME) {
+    if (btheme) {
+      bTheme first_version = blender_default;
+      apply_first_version(first_version);
+      if (is_default(*btheme, first_version)) {
+        apply(*btheme);
+      }
+    }
     return;
   }
   userdef.flag |= USER_FLAG_IOS_THEME;
-  if (btheme && is_blender_default(*btheme, blender_default)) {
+  if (btheme && is_default(*btheme, blender_default)) {
     apply(*btheme);
   }
 }
