@@ -12,9 +12,13 @@
 
 #if OS_IOS
 
+#  include <CoreFoundation/CoreFoundation.h>
+
 #  include "BLI_rect.hh"
 
 #  include "BKE_context.hh"
+#  include "BKE_global.hh"
+#  include "BKE_main.hh"
 #  include "BKE_screen.hh"
 #  include "BKE_theme_ios.hh"
 #  include "BKE_view_target_ios.hh"
@@ -77,8 +81,37 @@ int ED_icon_bar_region_height_ios(const ScrArea *area)
 
 bool ED_icon_bar_region_poll_ios(const RegionPollParams *params)
 {
-  return RGN_ALIGN_ENUM_FROM_MASK(params->region->alignment) != RGN_ALIGN_RIGHT ||
-         (params->screen->flag & SCREEN_COLLAPSE_STATUSBAR);
+  /* Messages and jobs are shown by the floating strip while the bottom bar is hidden. */
+  return RGN_ALIGN_ENUM_FROM_MASK(params->region->alignment) != RGN_ALIGN_RIGHT;
+}
+
+#  define STATUSBAR_SETTING CFSTR("BlenderIOSStatusBar")
+
+/* Read once: this is asked for every time the layout is placed. */
+static bool &statusbar_shown_cache()
+{
+  static bool shown = CFPreferencesGetAppBooleanValue(
+                          STATUSBAR_SETTING, kCFPreferencesCurrentApplication, nullptr) != 0;
+  return shown;
+}
+
+bool ED_statusbar_shown_ios()
+{
+  return statusbar_shown_cache();
+}
+
+void ED_statusbar_set_shown_ios(const bool shown)
+{
+  statusbar_shown_cache() = shown;
+  CFPreferencesSetAppValue(STATUSBAR_SETTING,
+                           shown ? kCFBooleanTrue : kCFBooleanFalse,
+                           kCFPreferencesCurrentApplication);
+  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
+  if (wmWindowManager *wm = static_cast<wmWindowManager *>(G_MAIN->wm.first())) {
+    for (wmWindow &win : wm->windows) {
+      WM_window_get_active_screen(&win)->do_refresh = true;
+    }
+  }
 }
 
 void ED_icon_bar_region_layout_ios(const bContext *C, ARegion *region)

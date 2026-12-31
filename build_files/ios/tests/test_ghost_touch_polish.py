@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 from pathlib import Path
+import re
 import unittest
 
 
@@ -35,7 +36,9 @@ class GhostTouchPolishTests(unittest.TestCase):
         ]
 
         self.assertIn("gestureRecognizer == pan2f_gesture_recognizer", delegate)
-        self.assertNotIn("gestureRecognizer == pan_gesture_recognizer", delegate)
+        # Apart from the pinch, only the resting finger runs beside another gesture.
+        partners = {"zoom_gesture_recognizer", "finger_hold_gesture_recognizer"}
+        self.assertEqual(set(re.findall(r"otherGestureRecognizer == (\w+)", delegate)) - {"tap_gesture_recognizer", "pan_gesture_recognizer"}, partners)
 
     def test_double_tap_hold_is_an_explicit_relative_left_drag(self) -> None:
         source = WINDOW_SOURCE.read_text()
@@ -52,8 +55,8 @@ class GhostTouchPolishTests(unittest.TestCase):
         self.assertIn("[self beginLeftDragFrom:press_point", handler)
         self.assertIn("virtual_pointer->beginRelative", handler)
         self.assertIn("virtual_pointer->moveRelative", handler)
-        self.assertIn("virtual_pointer->button(GHOST_kButtonMaskLeft, true)", handler)
-        self.assertIn("virtual_pointer->button(GHOST_kButtonMaskLeft, false)", handler)
+        self.assertIn("virtual_pointer->button(GHOST_kButtonMaskLeft,\n                          true,", handler)
+        self.assertRegex(handler, r"virtual_pointer->button\(GHOST_kButtonMaskLeft,\s+false")
 
     def test_quick_tap_then_drag_does_not_turn_into_cursor_movement(self) -> None:
         # The behavior is covered by simulator_hardware_input.py --case touch-fast-drag.

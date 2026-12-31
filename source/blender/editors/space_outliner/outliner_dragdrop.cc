@@ -12,6 +12,8 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "BLI_build_config.hh"
+
 #include "DNA_collection_types.h"
 #include "DNA_material_types.h"
 #include "DNA_object_types.h"
@@ -1232,10 +1234,16 @@ static bool collection_drop_init(bContext *C, wmDrag *drag, const int xy[2], Col
     return false;
   }
 
+  bool custom_order = space_outliner->sort_method == SO_SORT_CUSTOM;
+#if OS_IOS
+  /* Dropping a row makes the order custom. */
+  custom_order = custom_order || outliner_reorder_allowed_ios(space_outliner);
+#endif
+
   /* If dragging an object and custom sort is off, only allow dropping INTO the collection.
    * If dragging a collection, block dropping it onto itself. */
   if (GS(id->name) == ID_OB) {
-    if (space_outliner->sort_method != SO_SORT_CUSTOM) {
+    if (!custom_order) {
       insert_type = TE_INSERT_INTO;
     }
     else if (te && is_object_element(te)) {
@@ -1244,7 +1252,7 @@ static bool collection_drop_init(bContext *C, wmDrag *drag, const int xy[2], Col
       }
     }
 
-    if (te == collection_te && space_outliner->sort_method != SO_SORT_CUSTOM) {
+    if (te == collection_te && !custom_order) {
       insert_type = TE_INSERT_INTO;
     }
   }
@@ -1501,6 +1509,15 @@ static wmOperatorStatus collection_drop_invoke(bContext *C,
 
   Vector<std::variant<Object *, Collection *>> items;
   Vector<std::variant<Object *, Collection *>> dragged_items;
+#if OS_IOS
+  /* Dropped on itself, nothing moves and the sorting stays. */
+  if (space_outliner->sort_method != SO_SORT_CUSTOM &&
+      outliner_reorder_allowed_ios(space_outliner) &&
+      !(data.te && TREESTORE(data.te)->id == drag->ids.first()->id))
+  {
+    outliner_sort_record_ios(bmain, scene, space_outliner);
+  }
+#endif
   const bool is_custom_sort_move = space_outliner->sort_method == SO_SORT_CUSTOM;
 
   /* Use custom sort for both objects and collections. */

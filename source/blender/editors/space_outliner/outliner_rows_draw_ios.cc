@@ -55,7 +55,7 @@ int outliner_column_width_ios(const SpaceOutliner *space_outliner)
   const bool is_single = ELEM(space_outliner->outlinevis, SO_ID_ORPHANS, SO_LIBRARIES);
   return column_width_ios(space_outliner->runtime->region_width_ios,
                           is_single ? 1 : outliner_right_columns_num(space_outliner),
-                          int(V2D_SCROLL_WIDTH),
+                          int(OUTLINER_SCROLLBAR_SPACE),
                           UI_UNIT_X,
                           UI_SCALE_FAC);
 }
@@ -66,7 +66,7 @@ static int row_menu_button_offset(const SpaceOutliner *space_outliner)
   if (space_outliner->outlinevis == SO_LIBRARIES) {
     return int(OL_TOG_USER_BUTS_USERS(outliner_column_width(space_outliner)));
   }
-  return int(std::max(outliner_right_columns_width(space_outliner), float(V2D_SCROLL_WIDTH)));
+  return int(std::max(outliner_right_columns_width(space_outliner), float(OUTLINER_SCROLLBAR_SPACE)));
 }
 
 int row_menu_button_width_ios(const TreeElement *te)

@@ -6,6 +6,7 @@
  * \ingroup edmesh
  */
 
+#include "BLI_build_config.hh"
 #include "MEM_guardedalloc.h"
 
 #include "DNA_mesh_types.h"
@@ -36,6 +37,7 @@
 #include "ED_mesh.hh"
 #include "ED_numinput.hh"
 #include "ED_screen.hh"
+#include "ED_tool_values_ios.hh"
 #include "ED_space_api.hh"
 #include "ED_transform.hh"
 #include "ED_util.hh"
@@ -107,7 +109,17 @@ static void edbm_inset_update_header(wmOperator *op, bContext *C)
                   IFACE_("Thickness: %s, Depth: %s"),
                   flts_str,
                   BLI_string_pad_number_sign(flts_str + NUM_STR_REP_LEN).c_str());
+#if OS_IOS
+    std::string choices = msg;
+    ED_tool_choice_add_ios(choices, IFACE_("Depth"), opdata->modify_depth);
+    ED_tool_choice_add_ios(choices, IFACE_("Outset"), RNA_boolean_get(op->ptr, "use_outset"));
+    ED_tool_choice_add_ios(choices, IFACE_("Boundary"), RNA_boolean_get(op->ptr, "use_boundary"));
+    ED_tool_choice_add_ios(
+        choices, IFACE_("Individual"), RNA_boolean_get(op->ptr, "use_individual"));
+    ED_area_status_text(area, choices.c_str());
+#else
     ED_area_status_text(area, msg);
+#endif
   }
 
   WorkspaceStatus status(C);

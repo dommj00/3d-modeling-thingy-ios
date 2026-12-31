@@ -23,6 +23,7 @@ set(SRC
   outliner_ops.cc
   outliner_query.cc
   outliner_rows_draw_ios.cc
+  outliner_sort_ios.cc
   outliner_select.cc
   outliner_sync.cc
   outliner_tools.cc

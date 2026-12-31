@@ -17,6 +17,9 @@ list(APPEND SRC
   intern/GHOST_IOSModifierBelt.hh
   intern/GHOST_IOSModifierBelt.mm
   intern/GHOST_IOSModifierLatch.hh
+  GHOST_IOSFinger.hh
+  GHOST_IOSStrip.hh
+  intern/GHOST_IOSStrip.mm
   intern/GHOST_IOSPencilContact.hh
   intern/GHOST_IOSSettingsLocation.hh
   intern/GHOST_IOSSettingsLocation.mm

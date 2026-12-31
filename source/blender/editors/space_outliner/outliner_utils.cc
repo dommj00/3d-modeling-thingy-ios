@@ -410,6 +410,32 @@ int outliner_column_width(const SpaceOutliner *space_outliner)
 #endif
 }
 
+}  // namespace ed::outliner
+
+#if OS_IOS
+bool ED_outliner_row_at_ios(const ScrArea *area,
+                            const ARegion *region,
+                            const int region_y,
+                            rctf *r_rect)
+{
+  using namespace ed::outliner;
+  const SpaceOutliner *space_outliner = reinterpret_cast<const SpaceOutliner *>(
+      area->spacedata.first());
+  const float view_y = ui::view2d_region_to_view_y(&region->v2d, region_y);
+  const TreeElement *te = outliner_find_item_at_y(space_outliner, &space_outliner->runtime->tree, view_y);
+  if (te == nullptr) {
+    return false;
+  }
+  r_rect->xmin = 2.0f * UI_SCALE_FAC;
+  r_rect->xmax = region->winx - 2.0f * UI_SCALE_FAC;
+  r_rect->ymin = ui::view2d_view_to_region_y(&region->v2d, te->ys);
+  r_rect->ymax = ui::view2d_view_to_region_y(&region->v2d, te->ys + OL_ROW_HEIGHT);
+  return true;
+}
+#endif
+
+namespace ed::outliner {
+
 float outliner_right_columns_width(const SpaceOutliner *space_outliner)
 {
   const int num_columns = outliner_right_columns_num(space_outliner);
@@ -422,7 +448,7 @@ float outliner_right_columns_width(const SpaceOutliner *space_outliner)
                                space_outliner->lib_override_view_mode ==
                                    SO_LIB_OVERRIDE_VIEW_PROPERTIES);
   const int column_width = is_fixed_width ? UI_UNIT_X : outliner_column_width(space_outliner);
-  return (num_columns * column_width + V2D_SCROLL_WIDTH);
+  return (num_columns * column_width + OUTLINER_SCROLLBAR_SPACE);
 }
 
 TreeElement *outliner_find_element_with_flag(const ListBaseT<TreeElement> *lb, short flag)
@@ -482,7 +508,11 @@ bool outliner_item_is_co_over_name(const TreeElement *te, float view_co_x)
 
 bool outliner_item_is_co_within_close_toggle(const TreeElement *te, float view_co_x)
 {
+#if OS_IOS
+  return close_toggle_hit_ios(view_co_x, te->xs, UI_UNIT_X, UI_SCALE_FAC);
+#else
   return (view_co_x > te->xs) && (view_co_x < te->xs + UI_UNIT_X);
+#endif
 }
 
 void outliner_scroll_view(SpaceOutliner *space_outliner, ARegion *region, int delta_y)

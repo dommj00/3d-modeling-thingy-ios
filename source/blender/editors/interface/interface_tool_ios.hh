@@ -118,6 +118,13 @@ inline Stack stack(const float height, const int lines_num, const float point)
 }  // namespace tool_ios
 
 #if OS_IOS
+/**
+ * The lists beside the toolbar keep the width their buttons were laid out with. The usual rule for
+ * menus makes every button as wide as the longest name in the text size of menu rows.
+ *
+ * \return false for every other menu.
+ */
+bool tool_list_bounds_ios(Block *block);
 /** Whether a button of the toolbar does something at once, and is no tool that stays active. */
 bool tool_is_action_ios(const Button *but);
 /** Draws the icon with the name below, both in the middle, and the tick of the current tool. */

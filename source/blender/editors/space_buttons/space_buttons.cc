@@ -15,6 +15,7 @@
 #include "DNA_space_types.h"
 #include "DNA_view2d_types.h"
 
+#include "BLI_build_config.hh"
 #include "BLI_bitmap.hh"
 #include "BLI_listbase.hh"
 #include "BLI_span.hh"
@@ -591,6 +592,11 @@ static void buttons_main_region_layout(const bContext *C, ARegion *region)
   if (region->flag & RGN_FLAG_SEARCH_FILTER_ACTIVE) {
     buttons_main_region_property_search(C, sbuts, region);
   }
+
+#if OS_IOS
+  /* The panel layout turns the scroll bar on every time. A finger scrolls the settings. */
+  region->v2d.scroll &= ~(V2D_SCROLL_VERTICAL | V2D_SCROLL_HORIZONTAL);
+#endif
 
   sbuts->mainbo = sbuts->mainb;
 }

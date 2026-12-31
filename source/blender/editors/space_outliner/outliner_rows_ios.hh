@@ -31,9 +31,9 @@ inline int units_to_pixels_ios(const float units, const float ui_scale)
 /** \name Rows
  * \{ */
 
-/** About 44 points at the default scale, and never less than 40 points at a smaller one. */
-constexpr float ROW_HEIGHT_UNITS_IOS = 36.0f;
-constexpr float ROW_HEIGHT_POINTS_MIN_IOS = 40.0f;
+/** 36 points at the default scale, and never less at a smaller one. */
+constexpr float ROW_HEIGHT_UNITS_IOS = 36.0f / 1.2375f;
+constexpr float ROW_HEIGHT_POINTS_MIN_IOS = 36.0f;
 
 inline int row_height_ios(const float ui_scale)
 {
@@ -42,6 +42,13 @@ inline int row_height_ios(const float ui_scale)
 }
 
 /** \} */
+
+/** The arrow that opens and closes a row, a unit wide on desktop, takes 36 points here. */
+inline bool close_toggle_hit_ios(const float x, const float start, const float unit_x, const float ui_scale)
+{
+  const float extra = std::max(0.0f, (36.0f * PIXELS_PER_POINT_IOS - unit_x) / 2.0f);
+  return x > start - extra && x < start + unit_x + std::min(extra, 4.5f * ui_scale);
+}
 
 /* -------------------------------------------------------------------- */
 /** \name Columns
@@ -52,7 +59,7 @@ constexpr float COLUMN_WIDTH_POINTS_MIN_IOS = 36.0f;
 /** Kept free for the name while the columns are wider than on the desktop. */
 constexpr float NAME_WIDTH_UNITS_IOS = 90.0f;
 /** The three dots on the active row. */
-constexpr float MENU_BUTTON_WIDTH_UNITS_IOS = 29.0f;
+constexpr float MENU_BUTTON_WIDTH_UNITS_IOS = 30.0f;
 
 /**
  * Width of each column of buttons beside the items. With many columns they get narrower, down to
@@ -85,7 +92,7 @@ inline int column_width_ios(const int region_width,
 /** About 40 points. */
 constexpr float HEADER_ROW_UNITS_IOS = 32.0f;
 /** The list must keep this height, otherwise the header is a single row that scrolls sideways. */
-constexpr float HEADER_LIST_UNITS_MIN_IOS = 3.0f * ROW_HEIGHT_UNITS_IOS;
+constexpr float HEADER_LIST_UNITS_MIN_IOS = 108.0f;
 /** Extra height needed for going back to more rows, so it can't flicker at the limit. */
 constexpr float HEADER_RETURN_MARGIN_UNITS_IOS = 12.0f;
 

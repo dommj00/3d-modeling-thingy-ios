@@ -690,7 +690,11 @@ class TOPBAR_MT_window(Menu):
 
         layout.separator()
 
-        layout.prop(context.screen, "show_statusbar")
+        if sys.platform == "ios":
+            from .space_topbar_ios import draw_statusbar_toggle
+            draw_statusbar_toggle(layout)
+        else:
+            layout.prop(context.screen, "show_statusbar")
 
         layout.separator()
 

@@ -7,8 +7,14 @@
 /* `GHOST_IOSTouchMode.hh`, which is private to GHOST. */
 bool GHOST_IOSTouchMode_enabled();
 void GHOST_IOSTouchMode_setEnabled(bool enabled);
+bool GHOST_IOSKeys_shown();
+void GHOST_IOSKeys_setShown(bool shown);
 
 namespace blender {
+
+/* `ED_icon_bar_ios.hh`, the editors' headers are not available here. */
+bool ED_statusbar_shown_ios();
+void ED_statusbar_set_shown_ios(bool shown);
 
 /** `_ios_touch_mode`: the stored finger control choice, for `ios_splash.py`. */
 inline PyObject *BPY_ios_touch_mode_module_init()
@@ -31,6 +37,40 @@ inline PyObject *BPY_ios_touch_mode_module_init()
        },
        METH_O,
        "Store the choice and apply it to every window."},
+      {"keys_shown",
+       [](PyObject * /*self*/, PyObject * /*args*/) -> PyObject * {
+         return PyBool_FromLong(GHOST_IOSKeys_shown());
+       },
+       METH_NOARGS,
+       "True when the button for the on-screen keys is shown."},
+      {"set_keys_shown",
+       [](PyObject * /*self*/, PyObject *arg) -> PyObject * {
+         const int shown = PyObject_IsTrue(arg);
+         if (shown == -1) {
+           return nullptr;
+         }
+         GHOST_IOSKeys_setShown(shown != 0);
+         Py_RETURN_NONE;
+       },
+       METH_O,
+       "Show or hide that button in every window, and remember it."},
+      {"status_bar_shown",
+       [](PyObject * /*self*/, PyObject * /*args*/) -> PyObject * {
+         return PyBool_FromLong(ED_statusbar_shown_ios());
+       },
+       METH_NOARGS,
+       "True when the bar at the bottom of the screen is shown."},
+      {"set_status_bar_shown",
+       [](PyObject * /*self*/, PyObject *arg) -> PyObject * {
+         const int shown = PyObject_IsTrue(arg);
+         if (shown == -1) {
+           return nullptr;
+         }
+         ED_statusbar_set_shown_ios(shown != 0);
+         Py_RETURN_NONE;
+       },
+       METH_O,
+       "Show or hide that bar in every window, and remember it. Files are not changed."},
       {nullptr, nullptr, 0, nullptr},
   };
   static PyModuleDef module = {

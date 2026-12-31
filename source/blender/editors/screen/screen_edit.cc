@@ -1331,7 +1331,11 @@ static void screen_global_statusbar_area_refresh(wmWindow *win, bScreen *screen)
 {
   const short size_min = 1;
   const short size_max = 0.85f * screen_global_header_size();
+#if OS_IOS
+  const short size = ED_statusbar_shown_ios() ? size_max : size_min;
+#else
   const short size = (screen->flag & SCREEN_COLLAPSE_STATUSBAR) ? size_min : size_max;
+#endif
   rcti rect;
 
   /* Use content rect to account for CSD, converted to inclusive bounds for area geometry. */
@@ -1348,6 +1352,11 @@ void ED_screen_global_areas_sync(wmWindow *win)
   /* Update screen flags from height in window, this is weak and perhaps
    * global areas should just become part of the screen instead. */
   bScreen *screen = BKE_workspace_active_screen_get(win->workspace_hook);
+
+#if OS_IOS
+  /* The bar's height here comes from an app setting, the file keeps what it says. */
+  return;
+#endif
 
   screen->flag &= ~SCREEN_COLLAPSE_STATUSBAR;
 

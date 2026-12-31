@@ -54,9 +54,9 @@ static float scale = SCALE;
 
 static void case_rows()
 {
-  CHECK(row_height_ios(SCALE) == 89);
+  CHECK(row_height_ios(SCALE) == int(std::lround(36.0f / 1.2375f * SCALE)));
   for (float s = 0.5f; s < 5.0f; s += 0.01f) {
-    CHECK(row_height_ios(s) >= 80);
+    CHECK(row_height_ios(s) >= 72);
     /* Whole pixels, and never lower than the interface's own row. */
     CHECK(row_height_ios(s) >= int(20 * s));
   }

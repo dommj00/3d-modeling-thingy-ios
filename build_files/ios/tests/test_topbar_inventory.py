@@ -25,6 +25,8 @@ IOS_HEADERS = (
 SAME = {
     'prop ui_type': 'change_editor',
     'operator workspace.ios_activate': 'template_ID_tabs workspace',
+    # An app setting on iPad, so that files aren't changed.
+    'operator wm.ios_status_bar_toggle': 'prop show_statusbar',
 }
 
 # Must stay one tap away, never in a menu. The first column is where the desktop has them.
@@ -63,7 +65,7 @@ def reach(types, case, condition, headers, **options):
         context = inventory.make_context(case, condition, in_topbar=name.startswith('TOPBAR'), **options)
         for entry in inventory.draw_header(types, context, name, alignment):
             entry.name = SAME.get(entry.name, entry.name)
-            if entry.name.startswith('template_ID_tabs'):
+            if entry.name.startswith('template_ID_tabs') or entry.name == 'prop show_statusbar':
                 entry.options = {}
             found.setdefault(entry.key(), []).append(entry)
     return found

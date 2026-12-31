@@ -41,6 +41,10 @@ bool ED_icon_bar_region_poll_ios(const RegionPollParams *params);
 /** After an undo step was added: undo may have been dimmed. */
 void ED_icon_bar_undo_pushed_ios();
 
+/** The bar at the bottom: an app setting, hidden unless turned on. Files are not changed. */
+bool ED_statusbar_shown_ios();
+void ED_statusbar_set_shown_ios(bool shown);
+
 /** Poll of the viewport's header: it isn't there when the bar has everything. */
 bool ED_view3d_header_poll_ios(const RegionPollParams *params);
 /** Poll success of the row below: buttons of the mode stay when the tool settings are hidden. */

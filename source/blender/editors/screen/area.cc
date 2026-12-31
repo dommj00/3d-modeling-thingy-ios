@@ -64,6 +64,7 @@
 #include "UI_interface.hh"
 #include "UI_interface_c.hh"
 #include "UI_interface_icons.hh"
+#include "UI_swipe_ios.hh"
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
 #include "UI_view2d.hh"
@@ -585,6 +586,9 @@ void ED_region_do_draw(bContext *C, ARegion *region)
 #endif
 
   ED_region_draw_cb_draw(C, region, REGION_DRAW_POST_PIXEL);
+#if OS_IOS
+  ui::swipe_region_draw_ios(region);
+#endif
 
   region_draw_azones(area, region);
 

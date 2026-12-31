@@ -407,6 +407,16 @@ bool outliner_item_is_co_over_name(const TreeElement *te, float view_co_x);
 /**
  * Find if x coordinate is over element disclosure toggle.
  */
+/** Kept free beside the columns of buttons. The iPad has no scroll bar there. */
+#define OUTLINER_SCROLLBAR_SPACE (OS_IOS ? 0 : int(V2D_SCROLL_WIDTH))
+
+#if OS_IOS
+/** Whether rows of this list can be dragged into a new order, however it is sorted now. */
+bool outliner_reorder_allowed_ios(const SpaceOutliner *space_outliner);
+/** Keep the order on screen as the "Custom" order. */
+void outliner_sort_record_ios(Main *bmain, Scene *scene, SpaceOutliner *space_outliner);
+#endif
+
 bool outliner_item_is_co_within_close_toggle(const TreeElement *te, float view_co_x);
 bool outliner_is_co_within_mode_column(SpaceOutliner *space_outliner, const float view_mval[2]);
 

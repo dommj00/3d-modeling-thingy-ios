@@ -19,8 +19,8 @@ You're using the cursor, which works like a trackpad. Drag one finger to move it
 onto the button, then tap anywhere. It's the default unless you picked **Touch** in
 Quick Setup.
 
-To tap things directly, tap the wrench button in a corner of the screen, then tap
-**Cursor** so it changes to **Touch**. See [touch mode](/3d-modeling-thingy-ios/controls/touch/#touch-mode).
+To tap things directly, tap the **Window and Help** button in the top bar, then
+**Touch** under **Finger Control**. See [touch mode](/3d-modeling-thingy-ios/controls/touch/#touch-mode).
 
 ### How do I drag a slider, a gizmo, or a selection box?
 
@@ -45,13 +45,12 @@ your fingers. Move the cursor there first, or use touch mode.
 
 ### The wrench button is gone
 
-It hides while a hardware keyboard is connected, including a keyboard case.
-Disconnect the keyboard and the button comes back. You need it to switch touch
-mode.
+It is off unless you turn it on: tap the **Window and Help** button in the top bar, then **On-Screen Keys**. It also hides while a
+hardware keyboard is connected, including a keyboard case.
 
 ### How do I finish the Knife tool without a keyboard?
 
-Tap the wrench button, then **Return** to finish or **Esc** to cancel.
+Tap **Done** at the top of the 3D view to finish, or **Cancel** to stop.
 The same goes for Grease Pencil's Line, Arc, and Curve tools.
 
 ## Windows and files

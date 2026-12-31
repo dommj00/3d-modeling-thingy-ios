@@ -142,6 +142,8 @@ static void toolbar_layout(const bContext *C, ARegion *region)
   if (!ED_toolbar_is_bar_ios(region)) {
     return;
   }
+  /* The panel layout turns the scroll bar on every time. A finger scrolls the bar. */
+  region->v2d.scroll &= ~V2D_SCROLL_VERTICAL;
   /* Not `v2d.tot`, that is larger while it is scrolled. */
   int bottom = 0;
   for (const Panel &panel : region->panels) {

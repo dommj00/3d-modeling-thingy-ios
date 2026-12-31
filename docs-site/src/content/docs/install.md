@@ -81,7 +81,7 @@ cursor that you aim, then tap to click, and you can switch to tapping things dir
 know Blender's shortcuts, see [what to tap instead](/3d-modeling-thingy-ios/what-is-different/).
 Then try moving the startup cube, saving the project, and reopening it.
 
-Stuck? Tap the wrench button in a corner of the screen, then **Help**, to come
+Stuck? Tap the **Window and Help** button in the top bar, then **User Guide**, to come
 back to this guide. [Common questions](/3d-modeling-thingy-ios/faq/) covers what trips most people up.
 
 Keep a copy of your projects outside the app before replacing an installation.

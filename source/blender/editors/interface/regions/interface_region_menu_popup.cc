@@ -397,6 +397,9 @@ static Block *block_func_POPUP(bContext *C, PopupBlockHandle *handle, void *arg_
 
     block->minbounds = minwidth;
     block_bounds_set_text(block, 3.0f * UI_UNIT_X);
+#if OS_IOS
+    tool_list_bounds_ios(block);
+#endif
   }
 
   /* if menu slides out of other menu, override direction */

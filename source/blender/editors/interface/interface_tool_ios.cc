@@ -34,6 +34,16 @@ namespace blender::ui {
 
 using namespace tool_ios;
 
+bool tool_list_bounds_ios(Block *block)
+{
+  if (!(block->flag & BLOCK_POPUP_HOLD)) {
+    return false;
+  }
+  block->minbounds = 0;
+  block_bounds_set_normal(block, 0);
+  return true;
+}
+
 bool tool_is_action_ios(const Button *but)
 {
   return but->optype && STRPREFIX(but->optype->idname, "VIEW3D_OT_ios_tool_");

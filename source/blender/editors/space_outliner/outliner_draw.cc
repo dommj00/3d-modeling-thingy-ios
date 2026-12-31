@@ -1232,31 +1232,31 @@ static void outliner_draw_restrictbuts(ui::Block *block,
   if (space_outliner->outlinevis == SO_VIEW_LAYER) {
     if (space_outliner->show_restrict_flags & SO_RESTRICT_INDIRECT_ONLY) {
       restrict_offsets.indirect_only = (++restrict_column_offset) * column_width +
-                                       V2D_SCROLL_WIDTH;
+                                       OUTLINER_SCROLLBAR_SPACE;
     }
     if (space_outliner->show_restrict_flags & SO_RESTRICT_HOLDOUT) {
-      restrict_offsets.holdout = (++restrict_column_offset) * column_width + V2D_SCROLL_WIDTH;
+      restrict_offsets.holdout = (++restrict_column_offset) * column_width + OUTLINER_SCROLLBAR_SPACE;
     }
   }
   if (space_outliner->show_restrict_flags & SO_RESTRICT_RENDER) {
-    restrict_offsets.render = (++restrict_column_offset) * column_width + V2D_SCROLL_WIDTH;
+    restrict_offsets.render = (++restrict_column_offset) * column_width + OUTLINER_SCROLLBAR_SPACE;
   }
   if (space_outliner->show_restrict_flags & SO_RESTRICT_VIEWPORT) {
-    restrict_offsets.viewport = (++restrict_column_offset) * column_width + V2D_SCROLL_WIDTH;
+    restrict_offsets.viewport = (++restrict_column_offset) * column_width + OUTLINER_SCROLLBAR_SPACE;
   }
   if (space_outliner->show_restrict_flags & SO_RESTRICT_HIDE) {
-    restrict_offsets.hide = (++restrict_column_offset) * column_width + V2D_SCROLL_WIDTH;
+    restrict_offsets.hide = (++restrict_column_offset) * column_width + OUTLINER_SCROLLBAR_SPACE;
   }
   if (space_outliner->show_restrict_flags & SO_RESTRICT_SELECT) {
-    restrict_offsets.select = (++restrict_column_offset) * column_width + V2D_SCROLL_WIDTH;
+    restrict_offsets.select = (++restrict_column_offset) * column_width + OUTLINER_SCROLLBAR_SPACE;
   }
   if (space_outliner->outlinevis == SO_VIEW_LAYER &&
       space_outliner->show_restrict_flags & SO_RESTRICT_ENABLE)
   {
-    restrict_offsets.enable = (++restrict_column_offset) * column_width + V2D_SCROLL_WIDTH;
+    restrict_offsets.enable = (++restrict_column_offset) * column_width + OUTLINER_SCROLLBAR_SPACE;
   }
 
-  BLI_assert((restrict_column_offset * column_width + V2D_SCROLL_WIDTH) ==
+  BLI_assert((restrict_column_offset * column_width + OUTLINER_SCROLLBAR_SPACE) ==
              outliner_right_columns_width(space_outliner));
 
   /* Create buttons. */
@@ -1950,7 +1950,7 @@ static void outliner_draw_userbuts(ui::Block *block,
 {
   const int column_width = outliner_column_width(space_outliner);
   const int xmax_offset = ELEM(space_outliner->outlinevis, SO_VIEW_LAYER, SO_SCENES) ?
-                              int(column_width + V2D_SCROLL_WIDTH) :
+                              int(column_width + OUTLINER_SCROLLBAR_SPACE) :
                               int(OL_TOG_USER_BUTS_USERS(column_width));
 
   tree_iterator::all_open(*space_outliner, [&](const TreeElement *te) {

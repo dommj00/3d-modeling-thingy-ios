@@ -24,7 +24,8 @@ import sys
 from types import SimpleNamespace
 
 import bpy
-from bpy.types import Menu, Panel
+from bpy.props import BoolProperty
+from bpy.types import Menu, Operator, Panel
 
 IS_IOS = sys.platform == "ios"
 
@@ -243,12 +244,95 @@ class VIEW3D_MT_ios_object(Menu):
             func(self, context)
 
 
+USER_GUIDE_URL = "https://shlok-bhakta.github.io/3d-modeling-thingy-ios/"
+
+
+def _check(value):
+    return 'CHECKBOX_HLT' if value else 'CHECKBOX_DEHLT'
+
+
+def _ios_setting(name):
+    """An app setting; off where the iPad app's module isn't there, such as in tests on a computer."""
+    try:
+        import _ios_touch_mode
+    except ImportError:
+        return False
+    return getattr(_ios_touch_mode, name)()
+
+
+def draw_statusbar_toggle(layout):
+    """"Show Status Bar" is an app setting on iPad, so that files aren't changed."""
+    layout.operator(
+        "wm.ios_status_bar_toggle",
+        text="Show Status Bar",
+        icon=_check(_ios_setting("status_bar_shown")),
+    )
+
+
+def _draw_finger_settings(layout):
+    """What the round button with the wrench did that has no other place."""
+    touch = _ios_setting("enabled")
+    layout.label(text="Finger Control")
+    for text, is_touch in (("Touch", True), ("Cursor", False)):
+        layout.operator(
+            "wm.ios_finger_control",
+            text=text,
+            icon='RADIOBUT_ON' if touch == is_touch else 'RADIOBUT_OFF',
+        ).touch = is_touch
+    layout.operator(
+        "wm.ios_on_screen_keys_toggle",
+        text="On-Screen Keys",
+        icon=_check(_ios_setting("keys_shown")),
+    )
+    layout.operator("wm.url_open", text="User Guide", icon='URL').url = USER_GUIDE_URL
+
+
+class WM_OT_ios_finger_control(Operator):
+    bl_idname = "wm.ios_finger_control"
+    bl_label = "Finger Control"
+    bl_description = "Whether a finger acts where it lands, or moves the cursor"
+    bl_options = {'INTERNAL'}
+
+    touch: BoolProperty(name="Touch")
+
+    def execute(self, _context):
+        import _ios_touch_mode
+        _ios_touch_mode.set_enabled(self.touch)
+        return {'FINISHED'}
+
+
+class WM_OT_ios_on_screen_keys_toggle(Operator):
+    bl_idname = "wm.ios_on_screen_keys_toggle"
+    bl_label = "On-Screen Keys"
+    bl_description = "Show the round button with Shift, Ctrl, Alt, Cmd, Esc and Return"
+    bl_options = {'INTERNAL'}
+
+    def execute(self, _context):
+        import _ios_touch_mode
+        _ios_touch_mode.set_keys_shown(not _ios_touch_mode.keys_shown())
+        return {'FINISHED'}
+
+
+class WM_OT_ios_status_bar_toggle(Operator):
+    bl_idname = "wm.ios_status_bar_toggle"
+    bl_label = "Show Status Bar"
+    bl_description = "Show the bar at the bottom of the screen"
+    bl_options = {'INTERNAL'}
+
+    def execute(self, _context):
+        import _ios_touch_mode
+        _ios_touch_mode.set_status_bar_shown(not _ios_touch_mode.status_bar_shown())
+        return {'FINISHED'}
+
+
 class TOPBAR_MT_ios_window(Menu):
     bl_label = "Window and Help"
 
     def draw(self, _context):
         layout = self.layout
         layout.menu_contents("TOPBAR_MT_window")
+        layout.separator()
+        _draw_finger_settings(layout)
         layout.separator()
         layout.menu("TOPBAR_MT_help")
 
@@ -573,6 +657,9 @@ classes = (
     TOPBAR_MT_ios_window,
     TOPBAR_MT_ios_workspace_scene,
     TOPBAR_PT_ios_scene,
+    WM_OT_ios_finger_control,
+    WM_OT_ios_on_screen_keys_toggle,
+    WM_OT_ios_status_bar_toggle,
 ) if IS_IOS else ()
 
 _BEFORE = (

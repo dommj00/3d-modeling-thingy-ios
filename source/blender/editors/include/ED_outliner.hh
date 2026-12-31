@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "BLI_build_config.hh"
 #include "DNA_listBase.h"
 
 namespace blender {
@@ -64,5 +65,19 @@ void ED_outliner_select_sync_flag_outliners(const bContext *C);
 int ED_outliner_icon_from_id(const ID &id);
 
 bool ED_outliner_support_searching(const SpaceOutliner *space_outliner);
+
+#if OS_IOS
+struct ARegion;
+struct ScrArea;
+struct rctf;
+/**
+ * iPad: the row of the object list at a height in the region, if there is one.
+ * \param r_rect: Where the row is, in region pixels.
+ */
+bool ED_outliner_row_at_ios(const ScrArea *area,
+                            const ARegion *region,
+                            int region_y,
+                            rctf *r_rect);
+#endif
 
 }  // namespace blender

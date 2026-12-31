@@ -569,3 +569,78 @@ New files that the build needs: `BKE_character_mode_ios.hh`, `character_mode_ios
 ### Not confirmed on iPad
 
 All of step 8.
+
+## Step 9: finger scrolling and more room
+
+### iPad test of step 8, 2026-12-31 (portrait)
+
+- OK: Character Mode works well, and the toolbar has the right size. A screenshot shows the three new buttons dimmed without a selection, the small tick, and no see-through strip.
+- Broken: the list beside the toolbar is still too wide, and a scroll bar covers the right side of the toolbar.
+- Not mentioned, so still unconfirmed: Duplicate, Mirror, Delete with undo, Edit Mode, landscape.
+
+### Status
+
+Parts A to F are written, with the five changes from the plan approval. Desktop tests pass (733) and the
+changed C++ and Objective-C++ files compile for iPad and Mac. Nothing was linked, no iPad build was made,
+and nothing of step 9 is confirmed on iPad.
+
+### Not as approved: the lowest 20 points
+
+The approved plan said that editors reach the screen edge but nothing tappable sits in the lowest 20 points,
+where the home indicator is. The first half is built. The second is not: a list row or button at the very
+bottom can sit under the indicator. Open until the user decides.
+
+### What was built
+
+- A: the list beside the toolbar is 78 points wide whatever the names are. A test runs the real width code.
+- B: the toolbar, object list and settings have no scroll bars. A thin line shows while scrolling.
+- C: a finger swipe scrolls these three, goes on after a quick swipe and stops at a touch. Sideways changes
+  numbers and sliders. A resting finger drags. GHOST marks finger, taken-away and resting events, and one
+  handler (`interface_swipe_ios.cc`) gets every window event before menus, running tools and editors. It
+  does nothing over pop-ups or while a tool is running.
+- Reordering: dropping a row in the object list keeps the order on screen, moves the row and switches the
+  list to "Custom". A file saved as "Alphabetical" or "No Sorting" stays so until a row is dropped.
+- D: rows are 36 points; eye, camera, arrow and three-dot areas at least 36 wide (narrower only with many
+  extra filter columns, as before).
+- E: the bottom bar is hidden by an app setting, so files are not changed. Messages and job progress show in
+  a small native strip under the 3D view's header, or over the largest editor. Window and Help > Show Status
+  Bar brings the bar back.
+- F: the wrench button is off unless Window and Help > On-Screen Keys is ticked. Finger Control and User
+  Guide are in that menu. Cancel and Done show in the strip while a tool waits, never during renders or
+  other jobs, and not with a hardware keyboard. Done only where Return finishes.
+- Help pages in `docs-site` updated. Their videos were not re-recorded and still show the wrench.
+
+### Values that were only in the bottom bar
+
+| Tool | Already in the header | Added |
+| --- | --- | --- |
+| Loop cut | cuts, smoothness | nothing |
+| Bevel | width and its type, segments, profile | affect, outer and inner miter, profile type, intersection, clamp, harden, seam, sharp |
+| Inset | thickness, depth | depth mode, outset, boundary, individual |
+| Knife | nothing | snap choices, cut through, measure, X-ray, axis, angle constraint and its angle |
+| Adding shapes | nothing | fixed aspect, centre pivot, snap |
+
+A narrow header may cut long lines; unchecked on iPad.
+
+### Still needs Shift, Ctrl or Alt with a finger (nothing built)
+
+From Blender's usual keys, not tried on iPad.
+
+| Task | Key | Another way, or an idea |
+| --- | --- | --- |
+| Sculpt: smooth while brushing | Shift | Pick the Smooth brush. Idea: a hold-to-smooth button. |
+| Sculpt: invert the brush | Ctrl | The brush's direction setting. Idea: a toggle beside the brush. |
+| Add to a selection by tapping | Shift | Box select set to Extend. Idea: a "keep adding" toggle. |
+| Select an edge loop | Alt | Select > Select Loops > Edge Loops. |
+| Select the shortest path | Ctrl | Select > Select Linked > Shortest Path. |
+| Knife: midpoint or ignore snap | Shift, Ctrl | None without the on-screen keys. Idea: buttons in the strip. |
+| Snap or fine control while moving | Ctrl, Shift | The magnet button; type the value afterwards. |
+| Bevel and inset choices | letter keys | The box that appears after confirming. |
+
+### Found and fixed while testing
+
+- A Pencil tap on empty space in a scrolling editor did nothing.
+- The new bevel header line read a name before it was set, which crashed the test run of the real code.
+- The iPad settings file no longer built on a Mac, which one test does.
+
+

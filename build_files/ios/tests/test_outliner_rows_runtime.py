@@ -77,7 +77,7 @@ class OutlinerRowsRuntimeTests(unittest.TestCase):
         self.assertIn('PASS:', result.stdout)
         self.assertEqual(result.stderr, '')
 
-    def test_rows_are_never_lower_than_40_points(self):
+    def test_rows_are_never_lower_than_36_points(self):
         self.run_case('rows')
 
     def test_tap_finds_the_row_at_the_top_middle_and_end_of_the_list(self):

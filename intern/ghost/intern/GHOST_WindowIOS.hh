@@ -332,6 +332,9 @@ class GHOST_WindowIOS : public GHOST_Window {
   }
   CGPoint scalePointToWindow(CGPoint &point);
 
+  /** A tap on the Cancel or Done button of #GHOST_IOSStrip.hh: Esc or Return. */
+  void sendStripKey(bool done);
+
   void beginFrame();
   void endFrame();
   void noteActivity();

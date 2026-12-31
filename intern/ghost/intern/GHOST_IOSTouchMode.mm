@@ -9,6 +9,10 @@
 #include "GHOST_IOSTouchMode.hh"
 
 #import <Foundation/Foundation.h>
+/* Not there where only the settings are compiled, such as in tests on a Mac. */
+#if __has_include(<UIKit/UIKit.h>)
+#  import <UIKit/UIKit.h>
+#endif
 
 NSString *const GHOST_IOSTouchModeChanged = @"GHOST_IOSTouchModeChanged";
 
@@ -24,6 +28,32 @@ void GHOST_IOSTouchMode_setEnabled(const bool enabled)
 {
   [NSUserDefaults.standardUserDefaults setBool:enabled forKey:GHOST_IOSTouchModeKey];
   [NSNotificationCenter.defaultCenter postNotificationName:GHOST_IOSTouchModeChanged object:nil];
+}
+
+static NSString *const GHOST_IOSKeysKey = @"GHOST_IOSOnScreenKeys";
+
+bool GHOST_IOSKeys_shown()
+{
+  return [NSUserDefaults.standardUserDefaults boolForKey:GHOST_IOSKeysKey];
+}
+
+void GHOST_IOSKeys_setShown(const bool shown)
+{
+  [NSUserDefaults.standardUserDefaults setBool:shown forKey:GHOST_IOSKeysKey];
+#if __has_include(<UIKit/UIKit.h>)
+  /* Every window adds or removes its button. */
+  const SEL update = NSSelectorFromString(@"updateModifierBelt");
+  for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+    if (![scene isKindOfClass:UIWindowScene.class]) {
+      continue;
+    }
+    for (UIWindow *window in static_cast<UIWindowScene *>(scene).windows) {
+      if ([window respondsToSelector:update]) {
+        [window performSelector:update];
+      }
+    }
+  }
+#endif
 }
 
 void GHOST_IOSTouchMode_setDuringSetup(const bool during_setup)
