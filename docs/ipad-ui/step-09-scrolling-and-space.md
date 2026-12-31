@@ -8,7 +8,7 @@ Read this whole file, then `docs/ipad-ui/work-log.md`. The roles, rules and envi
 2. Write one plan for all parts, and **stop for approval**. Part C needs the most care.
 3. After approval, build all parts. Mani wants one iPad build.
 
-These are the last changes for now. **Nothing gets removed**, except that the scroll bars and the bottom bar are not shown.
+These are the last changes for now. **Nothing gets removed**, except that the scroll bars, the bottom bar and the round wrench button are not shown.
 
 ## Update the work log first
 
@@ -48,7 +48,7 @@ What one finger does today must stay possible:
 | Number fields and sliders | Scrolls | Swipe left or right changes the value |
 | Buttons, checkboxes, menus, section titles | Scrolls, and uses nothing | Tap |
 | Section titles, dragging to reorder | Scrolls | Drag the dotted handle at the right |
-| Objects and collections, dragging to move them | Scrolls | Hold still for a moment, then drag |
+| Objects and collections, dragging to move or reorder them | Scrolls | Hold still for a moment, then drag |
 | Eyes, cameras and checkboxes, several in one drag | Scrolls | Hold still for a moment, then drag |
 | Box select in the list | Scrolls | Hold still for a moment on an empty spot, then drag |
 | Lists inside the settings, such as materials | Scrolls the settings. The list itself if it is longer than its box | Tap |
@@ -57,6 +57,7 @@ What one finger does today must stay possible:
 
 - What happens is decided by the first movement and doesn't change until the finger is lifted.
 - Holding shows clearly that something was picked up.
+- **Reordering:** Mani wants to hold a row and drag it to another place in the list. Objects can only be reordered when the list's sorting is "Custom" (`sort_method`, `collection_drop_init()` in `outliner_dragdrop.cc`), and collections have their own rule. Propose how holding and dragging reorders both without looking for a setting first, for example "Custom" as the iPad's default. Say what happens to files that are saved with "Alphabetical", and to the order that is shown before the first drag. A line shows where the row will land. The list scrolls when the row is held near its top or bottom.
 - A tap must feel as quick as now. Nothing may happen on touch-down that a swipe would have to take back, such as opening a menu or a section.
 - Double tap to rename, the two-finger hold and the three-dot button keep working.
 - **The finger must never get lost.** Steps 5 and 6 had a freeze from a handler that kept all events. Say in the plan which handler gets each event, and what happens when the panel is closed, the iPad is turned, a file is opened, a second finger lands, or the app goes to the background in the middle of a swipe.
@@ -77,11 +78,22 @@ What one finger does today must stay possible:
 - Tools that show their keys or values there while they run, such as moving or the knife, still show the values that matter, in the header of the 3D view as Blender does.
 - Way back: "Show Status Bar" stays in the Window and Help menu and brings it back until it is turned off again. Hidden is the default for everyone, also with saved settings.
 
+## Part F: No wrench button
+
+The round button with the wrench and screwdriver (`GHOST_IOSModifierBelt.mm`) isn't shown any more. It opens Help, Touch or Cursor, Shift, Ctrl, Alt, Cmd, Esc and Return. For some of these it is the only way without a keyboard, so they need another place:
+
+- **Window and Help menu:** a "Finger Control" choice, Touch or Cursor (Python already has `_ios_touch_mode`), the user guide if it isn't there yet, and "On-Screen Keys", off by default, which brings the button back with everything it does today. The app remembers the choice, not the file. The remembered corner stays.
+- **Esc and Return:** some tools run until they are confirmed, such as the Knife, and without these keys Mani would be stuck in them. While such a tool runs, show two small buttons, "Cancel" and "Done", which do what Esc and Return do. They go away when the tool ends. Propose the place, where they cover neither the toolbar nor the work, and how to know that a tool is waiting: they must not flash up during an ordinary drag, and must never stay behind. Not needed with a hardware keyboard.
+- No key may stay pressed when the button is hidden while one is held or locked.
+- List what still needs Shift, Ctrl or Alt when modelling and sculpting with a finger, and what does the same without them, such as the select modes in the header. Don't build anything for it, only list it.
+- Update the pages in `docs-site` that send people to the wrench, and the texts in the app that mention it.
+
 ## Tests
 
 - Part A as described.
 - Part C with the real event code, like `test_menu_events_ios_runtime.py`, also with `-fsanitize=address,undefined`: every row of the table, starting on every kind of button, small and quick finger movements, and each interruption.
 - Rows, header and panel in portrait and landscape, and with the interface scale smaller and larger.
+- Part F: the setting is remembered, the button returns, and Cancel and Done with the Knife, a box select, a move, and a file opened while they are shown.
 - Part E: files in both directions, two windows, full screen, a message, a running job.
 
 ## Report
