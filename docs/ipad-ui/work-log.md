@@ -818,3 +818,44 @@ Each was reproduced by a failing test first.
 
 775 tests pass. `screen_ops.cc`, `area.cc`, `screen_toolbar_ios.cc` and `screen_panel_handle_ios.cc` compile for
 iPad; nothing was linked or built into an app.
+
+## Step 12: saving, exporting and the file screen (2026-12-31)
+
+Mani: "Step 11 is OK on the iPad. The "leftover line" test was unclear to Mani, so it is not confirmed."
+
+Nothing below is confirmed on iPad.
+
+### A. Keys button over the file screen (done)
+Keys show only in a window with an editor that uses them (3D view, image, node, the animation editors,
+sequencer, clip, text, console), never in a temporary window. Decided by editor kind, not window title.
+Messages, errors and progress from the floating strip still show in every window.
+
+### B. Export to a locked folder (done)
+- **Reproduced by test, not on a device:** the up arrow went from Documents to the app's container, which
+  can't be written. This is the likely way the STL export got there, but it is not confirmed.
+- Up now stops at Documents and at the top of a granted folder. A save or export never starts in a folder
+  that can't be written. Paths kept from before an app update are mapped to today's Documents.
+- A failed save says "Can't save here. Choose another folder."; the technical text stays in the log. The
+  report pop-up wraps and stays on screen, and the error is shown once.
+
+### C. Save sheet (done)
+Built to `mockups/save-screens.html`: `intern/ghost/intern/GHOST_IOSSaveSheet.mm` (the view),
+`windowmanager/intern/wm_save_sheet_ios.cc` (saving), one hook in `wm_handler_fileselect_do()`. The folder
+picker is shared with the file browser's button. What waits for a save (quit, open another file) goes on
+after it. Save on a file whose folder can't be written opens the sheet.
+
+Differences from the mockup: the system font; "Make the file smaller" follows the file's own setting for a
+file saved before; a file in a folder inside Documents or a granted folder gets its own extra row.
+
+**Not verified:** the whole path inside the app. The tests run the real event function, sheet code and
+view with stand-ins for Blender's operators. Apple's folder picker was not opened.
+
+### D. File screen
+Not started.
+
+### Tests
+791 tests; the full run had one failure, an older strip test that lacked stand-ins for the new code, fixed
+and rerun. Parts A and B had tests that failed first. New: `test_keys_window_ios.py`,
+`test_file_places_ios.py`, `test_save_sheet_events_ios.py`, `test_save_sheet_view_ios.py`, and the
+simulator case `save-sheet` (`simulator_save_sheet.py`), **not run yet**. Changed files compile for iPad;
+nothing was linked. Simulator libraries build under `/Volumes/BuildDrive/build/simulator`.

@@ -81,6 +81,8 @@ set(SRC
   intern/wm_files_ios.hh
   intern/wm_keys_ios.cc
   intern/wm_keys_ios.hh
+  intern/wm_save_sheet_ios.cc
+  intern/wm_save_sheet_ios.hh
   intern/wm_strip_ios.cc
   intern/wm_strip_ios.hh
   intern/wm_platform_support.hh

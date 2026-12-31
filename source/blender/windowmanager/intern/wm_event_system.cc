@@ -55,6 +55,7 @@
 #include "BLT_translation.hh"
 
 #include "ED_asset.hh"
+#include "BLI_build_config.hh"
 #include "ED_fileselect.hh"
 #include "ED_geometry.hh"
 #include "ED_info.hh"
@@ -89,6 +90,7 @@
 #include "wm.hh"
 #include "wm_event_system.hh"
 #include "wm_event_types.hh"
+#include "wm_save_sheet_ios.hh"
 #include "wm_surface.hh"
 #include "wm_window.hh"
 #include "wm_window_private.hh"
@@ -1214,6 +1216,11 @@ static void wm_operator_reports(bContext *C,
                                 const wmOperatorStatus retval,
                                 const bool caller_owns_reports)
 {
+#if OS_IOS
+  if (caller_owns_reports == false) {
+    wm_save_reports_ios(op);
+  }
+#endif
   if (G.background == 0 && caller_owns_reports == false) { /* Popup. */
     if (op->reports->list.first()) {
       /* FIXME: temp setting window, see other call to #popup_menu_reports for why. */
@@ -2898,6 +2905,13 @@ static eHandlerActionFlag wm_handler_fileselect_do(bContext *C,
 
   switch (val) {
     case EVT_FILESELECT_FULL_OPEN: {
+#if OS_IOS
+      /* Saving one file is done in a sheet, no window is opened. */
+      if (wm_save_sheet_take_ios(C, handler)) {
+        action = WM_HANDLER_BREAK;
+        break;
+      }
+#endif
       /* Maximized file browser does not work for file browsing from popups, as switching the
        * screen closes it. */
       const int display_type = handler->is_fileselect_keep_popup ? USER_TEMP_SPACE_DISPLAY_WINDOW :
@@ -2943,6 +2957,11 @@ static eHandlerActionFlag wm_handler_fileselect_do(bContext *C,
           handler->context.win = nullptr;
         }
       }
+#if OS_IOS
+      else if (wm_save_sheet_owns_ios(handler->op)) {
+        /* There is no file screen to close, and a maximized editor is not one. */
+      }
+#endif
       else {
         ScrArea *ctx_area = CTX_wm_area(C);
 
@@ -3039,6 +3058,9 @@ static eHandlerActionFlag wm_handler_fileselect_do(bContext *C,
           }
         }
 
+#if OS_IOS
+        wm_save_reports_ios(handler->op);
+#endif
         if (handler->op->reports->list.first()) {
 
           /* FIXME(@ideasman42): temp setting window, this is really bad!
@@ -3068,6 +3090,9 @@ static eHandlerActionFlag wm_handler_fileselect_do(bContext *C,
         if (retval & OPERATOR_FINISHED) {
           WM_operator_last_properties_store(handler->op);
         }
+#if OS_IOS
+        wm_save_sheet_done_ios(handler->op, retval & OPERATOR_FINISHED);
+#endif
 
         if (retval & (OPERATOR_CANCELLED | OPERATOR_FINISHED)) {
           wm_operator_free_for_fileselect(handler->op);
@@ -3085,6 +3110,9 @@ static eHandlerActionFlag wm_handler_fileselect_do(bContext *C,
             wm->op_undo_depth--;
           }
         }
+#if OS_IOS
+        wm_save_sheet_done_ios(handler->op, false);
+#endif
         wm_operator_free_for_fileselect(handler->op);
       }
 

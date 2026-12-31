@@ -275,6 +275,17 @@ int main()
     state.width = 60;
     GHOST_IOSKeys_update(&window, state);
     CHECK(is([view convertRect:((UIView *)IV(view, button_)).frame toView:window.view], 752, 904, 60, 68));
+    /* A window without an editor for them: no button, and nothing stays held. */
+    touch(shift);
+    CHECK(owner->latch.anyActive());
+    GHOST_IOSKeysState none;
+    none.hidden = true;
+    shown = GHOST_IOSKeys_update(&window, none);
+    CHECK(view.hidden && !shown.panel && shown.toolbar_reserve == 0 && !owner->latch.anyActive());
+    /* Back where it was. */
+    GHOST_IOSKeys_update(&window, state);
+    CHECK(!view.hidden);
+    CHECK(is([view convertRect:((UIView *)IV(view, button_)).frame toView:window.view], 752, 904, 60, 68));
     GHOST_IOSModifierBelt_destroy(owner->belt);
     owner->belt = nil;
     CHECK(!GHOST_IOSKeys_update(&window, state).panel);

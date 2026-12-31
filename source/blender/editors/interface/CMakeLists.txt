@@ -128,6 +128,8 @@ set(SRC
   interface_target_ios.cc
   interface_text_ios.cc
   interface_tool_ios.cc
+  interface_report_ios.cc
+  interface_report_ios.hh
   interface_popup_fit_ios.hh
   interface_tabs_ios.hh
   interface_swipe_rules_ios.hh

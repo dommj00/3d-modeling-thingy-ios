@@ -53,6 +53,7 @@
 
 #include "BLF_api.hh"
 
+#include "ED_file_places_ios.hh"
 #include "ED_fileselect.hh"
 #include "ED_screen.hh"
 
@@ -92,6 +93,13 @@ static void fileselect_initialize_params_common(SpaceFile *sfile, FileSelectPara
       }
     }
   }
+
+#if OS_IOS
+  ED_file_place_remap_ios(params->dir, sizeof(params->dir));
+  if (sfile->op && (params->flag & FILE_CHECK_EXISTING)) {
+    ED_file_place_start_ios(params->dir, sizeof(params->dir));
+  }
+#endif
 
   folder_history_list_ensure_for_active_browse_mode(sfile);
   folderlist_pushdir(sfile->folders_prev, params->dir);

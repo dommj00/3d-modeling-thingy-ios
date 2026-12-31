@@ -632,6 +632,14 @@ static UIImage *GHOST_IOSModifierSymbol(NSString *name, const CGFloat size)
   if (parent == nil) {
     return shown;
   }
+  if (state.hidden) {
+    if (placed_) {
+      placed_ = NO;
+      self.hidden = YES;
+      [self releaseKeys];
+    }
+    return shown;
+  }
   if (context_ != state.context) {
     if (context_ != 0) {
       [self releaseKeys];

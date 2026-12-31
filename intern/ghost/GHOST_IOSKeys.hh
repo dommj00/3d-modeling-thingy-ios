@@ -31,6 +31,8 @@ struct GHOST_IOSKeysState {
   int width = 0;
   /** Changes with the mode and with every opened file, which releases every key. */
   unsigned long long context = 0;
+  /** This window has no editor for the keys: no button, and every key is let go. */
+  bool hidden = false;
 };
 
 /** What Blender has to keep free. In window pixels from the bottom of the editor. */

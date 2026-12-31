@@ -46,7 +46,6 @@
 
 #  include "wm_event_system.hh"
 #  include "wm_keys_ios.hh"
-#  include "wm_strip_ios.hh"
 
 namespace blender {
 
@@ -159,10 +158,70 @@ static int area_bottom(const ScrArea &area)
   return bottom;
 }
 
+/**
+ * The editor the keys are for: a 3D view, or the largest editor that uses them to paint or edit.
+ * None in a temporary window such as the file window or the Preferences.
+ */
+static ScrArea *keys_area(bScreen *screen)
+{
+  if (screen->temp) {
+    return nullptr;
+  }
+  ScrArea *best = nullptr;
+  int best_size = 0;
+  for (ScrArea &area : screen->areabase) {
+    if (!ELEM(area.spacetype,
+              SPACE_VIEW3D,
+              SPACE_IMAGE,
+              SPACE_NODE,
+              SPACE_GRAPH,
+              SPACE_ACTION,
+              SPACE_NLA,
+              SPACE_SEQ,
+              SPACE_CLIP,
+              SPACE_TEXT,
+              SPACE_CONSOLE))
+    {
+      continue;
+    }
+    const bool is_view = area.spacetype == SPACE_VIEW3D;
+    const bool best_is_view = best && best->spacetype == SPACE_VIEW3D;
+    const int size = area.winx * area.winy;
+    if (best == nullptr || (is_view && !best_is_view) ||
+        (is_view == best_is_view && size > best_size))
+    {
+      best = &area;
+      best_size = size;
+    }
+  }
+  return best;
+}
+
+/** The toolbar and sidebar of the screen are to be placed again. */
+static void tag_bars(bScreen *screen)
+{
+  for (ScrArea &other : screen->areabase) {
+    for (ARegion &region : other.regionbase) {
+      if (ELEM(region.regiontype, RGN_TYPE_TOOLS, RGN_TYPE_UI)) {
+        ED_area_tag_region_size_update(&other, &region);
+      }
+    }
+  }
+}
+
 static void window_update(bContext *C, wmWindow *win)
 {
-  ScrArea *area = strip_area_ios(WM_window_get_active_screen(win));
+  bScreen *screen = WM_window_get_active_screen(win);
+  ScrArea *area = keys_area(screen);
   if (area == nullptr) {
+    /* No button, so every key is let go. */
+    GHOST_IOSKeysState none;
+    none.hidden = true;
+    GHOST_IOSKeys_update(win->runtime->ghostwin, none);
+    open_panels.remove(win);
+    if (ED_keys_reserve_set_ios(win, nullptr, 0, 0)) {
+      tag_bars(screen);
+    }
     return;
   }
   CTX_wm_window_set(C, win);
@@ -225,14 +284,7 @@ static void window_update(bContext *C, wmWindow *win)
     sidebar_reserve = std::max(sidebar_reserve, toolbar_reserve);
   }
   if (ED_keys_reserve_set_ios(win, area, toolbar_reserve, sidebar_reserve)) {
-    bScreen *screen = WM_window_get_active_screen(win);
-    for (ScrArea &other : screen->areabase) {
-      for (ARegion &region : other.regionbase) {
-        if (ELEM(region.regiontype, RGN_TYPE_TOOLS, RGN_TYPE_UI)) {
-          ED_area_tag_region_size_update(&other, &region);
-        }
-      }
-    }
+    tag_bars(screen);
   }
 }
 

@@ -91,7 +91,9 @@
 #include "wm_window.hh"
 
 #include "ED_anim_api.hh"
+#include "BLI_build_config.hh"
 #include "ED_asset.hh"
+#include "ED_file_places_ios.hh"
 #include "ED_gpencil_legacy.hh"
 #include "ED_grease_pencil.hh"
 #include "ED_image.hh"
@@ -366,6 +368,10 @@ void WM_init(bContext *C, int argc, const char **argv)
 
   ED_render_clear_mtex_copybuf();
 
+#if OS_IOS
+  /* Saving in a granted folder must work before a file screen was ever opened. */
+  ED_file_places_restore_ios();
+#endif
   wm_history_file_read();
 
   if (!G.background) {

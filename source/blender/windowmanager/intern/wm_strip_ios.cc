@@ -35,6 +35,7 @@
 #  include "DNA_windowmanager_types.h"
 
 #  include "ED_icon_bar_ios.hh"
+#  include "ED_report_ios.hh"
 
 #  include "WM_api.hh"
 #  include "WM_types.hh"
@@ -137,7 +138,8 @@ static void strip_place(wmWindow *win, GHOST_IOSStripState &state)
     {
       top = std::min(top, region.winrct.ymin);
     }
-    if (region.regiontype == RGN_TYPE_TOOLS) {
+    /* The lists beside the File Browser and the Preferences are not toolbars to stay between. */
+    if (region.regiontype == RGN_TYPE_TOOLS && !ELEM(area->spacetype, SPACE_FILE, SPACE_USERPREF)) {
       sides = std::max(sides, int(region.winx));
     }
   }
@@ -195,6 +197,10 @@ void wm_strip_update_ios(bContext *C)
   const Report *report = nullptr;
   if (report_here && wm->runtime->reports.reporttimer != nullptr) {
     report = BKE_reports_last_displayable(&wm->runtime->reports);
+    /* An error that popped up is not shown a second time. */
+    if (report && ED_report_has_popup_ios(report->message)) {
+      report = nullptr;
+    }
   }
   const void *owner = report_here ? job_owner(bmain, wm) : nullptr;
 

@@ -49,6 +49,7 @@
 #include "wm.hh"
 #include "wm_keys_ios.hh"
 #include "wm_strip_ios.hh"
+#include "wm_save_sheet_ios.hh"
 #include "wm_draw.hh"
 #include "wm_event_system.hh"
 #include "wm_window.hh"
@@ -648,6 +649,7 @@ void WM_main_loop_body(bContext *C)
   wm_event_do_notifiers(C);
 
 #if OS_IOS
+  wm_save_sheet_update_ios(C);
   wm_keys_update_ios(C);
   wm_strip_update_ios(C);
 #endif

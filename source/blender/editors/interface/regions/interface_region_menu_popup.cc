@@ -42,6 +42,8 @@
 
 #include "interface_dropdown_button_ios.hh"
 #include "interface_intern.hh"
+#include "../interface_report_ios.hh"
+#include "BLI_build_config.hh"
 #include "interface_regions_intern.hh"
 #include "interface_tool_ios.hh"
 
@@ -605,7 +607,13 @@ void popup_menu_reports(bContext *C, ReportList *reports)
     }
 
     /* split each newline into a label */
+#if OS_IOS
+    const std::string wrapped = report_wrap_ios(C, report.message);
+    msg = wrapped.c_str();
+    report_popup_shown_ios(report.message);
+#else
     msg = report.message;
+#endif
     icon = icon_from_report_type(report.type);
     do {
       char buf[UI_MAX_DRAW_STR];

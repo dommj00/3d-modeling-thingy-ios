@@ -153,7 +153,7 @@ enum { SPACE_VIEW3D = 1, SPACE_IMAGE, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER, RGN
        WM_JOB_TYPE_ANY = 0, WM_JOB_TYPE_GENERATE_TEXTURE_CACHE, WM_JOB_TYPE_COMPOSITE,
        WM_JOB_TYPE_SEQ_BUILD_PROXY, WM_JOB_TYPE_SEQ_BUILD_PREVIEW, WM_JOB_TYPE_SEQ_DRAW_THUMBNAIL,
        WM_JOB_TYPE_CLIP_BUILD_PROXY, WM_JOB_TYPE_CLIP_PREFETCH, WM_JOB_TYPE_CLIP_TRACK_MARKERS,
-       WM_JOB_TYPE_CLIP_SOLVE_CAMERA, RPT_ERROR_ALL = 4 };
+       WM_JOB_TYPE_CLIP_SOLVE_CAMERA, RPT_ERROR_ALL = 4, SPACE_FILE, SPACE_USERPREF };
 struct rcti { int xmin, xmax, ymin, ymax; };
 struct RegionRuntime { bool visible = true; };
 struct ARegion { int regiontype; rcti winrct; int winx; RegionRuntime *runtime; };
@@ -179,6 +179,8 @@ static wmWindowManager *CTX_wm_manager(bContext *C) { return C->wm; }
 static Main *CTX_data_main(bContext *C) { return C->bmain; }
 static bool ED_statusbar_shown_ios() { return bar_shown; }
 static const Report *BKE_reports_last_displayable(ReportList *) { return &the_report; }
+static bool in_popup = false;
+static bool ED_report_has_popup_ios(const char *) { return in_popup; }
 static bool WM_jobs_progress_test(const wmWindowManager *, const void *, int type)
 { return job_runs && (type == WM_JOB_TYPE_ANY || type == job_type); }
 static bool WM_jobs_is_stopped(const wmWindowManager *, const void *) { return false; }
@@ -232,6 +234,13 @@ int main()
   }
   CHECK(states[0].center_x == 500 && states[0].top_y == 800 && states[0].max_width == 800);
   CHECK(states[1].center_x == 2000 && states[1].top_y == 900);
+
+  /* An error that a pop-up shows isn't shown a second time. */
+  states.clear();
+  in_popup = true;
+  wm_strip_update_ios(&context);
+  CHECK(!states[0].message && !states[1].message);
+  in_popup = false;
 
   /* The open panel of keys has Cancel and Done, the strip doesn't repeat them. */
   states.clear();
