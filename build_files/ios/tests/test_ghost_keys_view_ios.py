@@ -5,6 +5,7 @@
 and made up touches. The window's Undo and Blender's key names are cut out and run with stand-ins."""
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import tempfile
@@ -30,6 +31,16 @@ def build_and_run(test, directory, source, extra):
                             env={'GHOST_IOS_MODIFIER_BELT': 'always', 'HOME': str(directory)})
     test.assertEqual(result.returncode, 0, result.stdout + result.stderr[-4000:])
 
+RGB = r'''
+static bool rgb(CGColorRef color, unsigned hex)
+{
+  CGFloat r = 0, g = 0, b = 0, a = 0;
+  [[UIColor colorWithCGColor:color] getRed:&r green:&g blue:&b alpha:&a];
+  return lround(r * 255) == long((hex >> 16) & 0xff) && lround(g * 255) == long((hex >> 8) & 0xff) &&
+         lround(b * 255) == long(hex & 0xff) && a == 1;
+}
+static bool rgb(UIColor *color, unsigned hex) { return rgb(color.CGColor, hex); }
+'''
 
 VIEW_PROGRAM = r'''
 #include "GHOST_IOSModifierBelt.mm"
@@ -74,6 +85,7 @@ VIEW_PROGRAM = r'''
 
 #define IV(object, name) ((id)[object valueForKey:@#name])
 
+''' + RGB + r'''
 static double now = 10.0;
 static void touch(UIView *key, double seconds = 0.05, bool lift = true)
 {
@@ -118,20 +130,20 @@ int main()
 
     [view setExpanded:YES];
     shown = GHOST_IOSKeys_update(&window, state);
-    CHECK(shown.panel && shown.sidebar_reserve == 144);
+    CHECK(shown.panel && shown.sidebar_reserve == 146);
     /* The panel is 6 left of the button, with the same bottom. */
-    CHECK(is([view convertRect:((UIView *)IV(view, panel_)).frame toView:window.view], 390, 1036, 344, 136));
+    CHECK(is([view convertRect:((UIView *)IV(view, panel_)).frame toView:window.view], 386, 1034, 348, 138));
     /* Between them, and above the button, is the view. */
     CHECK(![view pointInside:[view convertPoint:CGPointMake(737, 1140) fromView:window.view] withEvent:nil]);
     CHECK(![view pointInside:[view convertPoint:CGPointMake(776, 1100) fromView:window.view] withEvent:nil]);
-    CHECK(![view pointInside:[view convertPoint:CGPointMake(500, 1030) fromView:window.view] withEvent:nil]);
-    CHECK([view pointInside:[view convertPoint:CGPointMake(391, 1040) fromView:window.view] withEvent:nil]);
+    CHECK(![view pointInside:[view convertPoint:CGPointMake(500, 1028) fromView:window.view] withEvent:nil]);
+    CHECK([view pointInside:[view convertPoint:CGPointMake(387, 1038) fromView:window.view] withEvent:nil]);
 
     NSArray<GHOSTIOSModifierKeyView *> *keys = IV(view, all_keys_);
     CHECK(keys.count == 6);
     for (int i = 0; i < 6; i++) {
       CHECK(keys[i].slot == i);
-      CHECK(is(keys[i].frame, 6 + (i % 3) * 112, 6 + (i / 3) * 64, 108, 60));
+      CHECK(is(keys[i].frame, 6 + (i % 3) * 114, 6 + (i / 3) * 66, 108, 60));
     }
     GHOSTIOSModifierKeyView *shift = keys[0], *control = keys[1], *option = keys[2], *undo = keys[3];
     CHECK([((UILabel *)IV(shift, label_)).text isEqualToString:@"Shift"] && ((UILabel *)IV(shift, label_)).font.pointSize == 18);
@@ -141,15 +153,51 @@ int main()
     GHOST_IOSKeys_update(&window, state);
     CHECK([((UILabel *)IV(shift, label_)).text isEqualToString:@"Add to selection"] && ((UILabel *)IV(shift, label_)).font.pointSize == 14);
     CHECK([((UILabel *)IV(control, label_)).text isEqualToString:@"Remove"] && [((UILabel *)IV(option, label_)).text isEqualToString:@"Option"]);
-    CHECK(is(shift.frame, 6, 6, 108, 60) && is(control.frame, 118, 6, 108, 60));
+    CHECK(is(shift.frame, 6, 6, 108, 60) && is(control.frame, 120, 6, 108, 60));
     [shift layoutSubviews];
     CHECK(CGRectContainsRect(shift.bounds, ((UIView *)IV(shift, label_)).frame));
     CHECK(CGRectContainsRect(shift.bounds, ((UIView *)IV(shift, caption_label_)).frame));
 
+    /* Both lines start 9 from the edge of the key. */
+    for (GHOSTIOSModifierKeyView *key in keys) {
+      [key layoutSubviews];
+      CHECK(((UIView *)IV(key, label_)).frame.origin.x == 9);
+      CHECK(((UIView *)IV(key, caption_label_)).frame.origin.x == 9);
+      CHECK(((UILabel *)IV(key, label_)).textAlignment == NSTextAlignmentLeft);
+      CHECK(((UILabel *)IV(key, caption_label_)).textAlignment == NSTextAlignmentLeft);
+      CHECK(key.layer.cornerRadius == 10);
+    }
+    UIView *panel = IV(view, panel_), *button = IV(view, button_);
+    CHECK(panel.layer.cornerRadius == 14);
+    CHECK(rgb(panel.backgroundColor, 0x1b1c1f) && rgb(button.layer.borderColor, 0x1b1c1f));
+    CHECK(rgb(button.backgroundColor, 0x3563c9));
+    CHECK(rgb(shift.backgroundColor, 0x2b2d31));
+    CHECK(rgb(((UILabel *)IV(shift, label_)).textColor, 0xf2f3f5));
+    CHECK(rgb(((UILabel *)IV(shift, caption_label_)).textColor, 0xc4c7ce));
+
+    /* The same state again changes nothing: no key is laid out again. */
+    [view.window ?: window.view layoutIfNeeded];
+    for (GHOSTIOSModifierKeyView *key in keys) {
+      [key layoutIfNeeded];
+    }
+    GHOST_IOSKeys_update(&window, state);
+    for (GHOSTIOSModifierKeyView *key in keys) {
+      CHECK(!key.layer.needsLayout);
+    }
+    /* One new name lays out its own key only. */
+    state.names[GHOST_IOS_KEYS_OPTION] = "Mask";
+    GHOST_IOSKeys_update(&window, state);
+    CHECK(option.layer.needsLayout && !shift.layer.needsLayout && !control.layer.needsLayout);
+    state.names[GHOST_IOS_KEYS_OPTION] = nullptr;
+    GHOST_IOSKeys_update(&window, state);
+    CHECK([((UILabel *)IV(option, label_)).text isEqualToString:@"Option"]);
+    CHECK(((UILabel *)IV(option, label_)).font.pointSize == 18);
+
     /* One tap is for the next touch, with a blue outline. */
     touch(shift);
     CHECK(owner->latch.mode(GHOST_IOSModifier::Shift) == GHOST_IOSModifierMode::Latched);
-    CHECK(shift.layer.borderWidth == 2 && ![shift.backgroundColor isEqual:UIColor.systemBlueColor]);
+    CHECK(shift.layer.borderWidth == 2 && rgb(shift.layer.borderColor, 0x6ea8fe));
+    CHECK(rgb(shift.backgroundColor, 0x2b2d31));
     owner->latch.pointerPressed();
     CHECK(owner->latch.wantsDown(GHOST_IOSModifier::Shift));
     owner->latch.pointerReleased();
@@ -160,10 +208,13 @@ int main()
     now -= 0.9;
     touch(shift);
     CHECK(owner->latch.mode(GHOST_IOSModifier::Shift) == GHOST_IOSModifierMode::Locked);
-    CHECK([shift.backgroundColor isEqual:UIColor.systemBlueColor]);
+    CHECK(rgb(shift.backgroundColor, 0x3563c9));
+    CHECK(rgb(((UILabel *)IV(shift, label_)).textColor, 0xffffff));
+    CHECK(rgb(((UILabel *)IV(shift, caption_label_)).textColor, 0xffffff));
     CHECK([((UILabel *)IV(shift, caption_label_)).text isEqualToString:@"Shift \u00B7 on"]);
     touch(shift);
     CHECK(owner->latch.mode(GHOST_IOSModifier::Shift) == GHOST_IOSModifierMode::Off);
+    CHECK(rgb(shift.backgroundColor, 0x2b2d31));
     /* Held: down while the finger is on it. */
     touch(control, 0.05, false);
     CHECK(owner->latch.wantsDown(GHOST_IOSModifier::Control));
@@ -176,6 +227,7 @@ int main()
     CHECK(!owner->latch.anyActive() && !owner->latch.wantsDown(GHOST_IOSModifier::Control));
     /* Whether it is open is remembered. */
     CHECK(![NSUserDefaults.standardUserDefaults boolForKey:@"GHOST_IOSKeysPanelOpen"]);
+    CHECK(rgb(button.backgroundColor, 0x1b1c1f));
     [view setExpanded:YES];
     CHECK([NSUserDefaults.standardUserDefaults boolForKey:@"GHOST_IOSKeysPanelOpen"]);
 
@@ -215,7 +267,7 @@ int main()
     state.corner_x = 0;
     GHOST_IOSKeys_update(&window, state);
     CHECK(is([view convertRect:((UIView *)IV(view, button_)).frame toView:window.view], 8, 1104, 72, 68));
-    CHECK(is([view convertRect:((UIView *)IV(view, panel_)).frame toView:window.view], 86, 1036, 344, 136));
+    CHECK(is([view convertRect:((UIView *)IV(view, panel_)).frame toView:window.view], 86, 1034, 348, 138));
     /* Above a timeline, and as wide as a smaller toolbar. */
     state.on_left = false;
     state.corner_x = 820;
@@ -226,6 +278,50 @@ int main()
     GHOST_IOSModifierBelt_destroy(owner->belt);
     owner->belt = nil;
     CHECK(!GHOST_IOSKeys_update(&window, state).panel);
+  }
+  return 0;
+}
+'''
+
+STRIP_PROGRAM = r'''
+#include "GHOST_IOSStrip.mm"
+#include <cstdio>
+#include <cmath>
+''' + CHECK + RGB + r'''
+int main()
+{
+  @autoreleasepool {
+    GHOST_WindowIOS window;
+    window.view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 820, 1180)];
+    GHOST_IOSStripState state = {};
+    state.show_cancel = state.show_done = true;
+    state.cancel_label = "Cancel";
+    state.done_label = "Done";
+    state.message = "Saved";
+    state.job = "Baking";
+    state.job_can_stop = true;
+    state.center_x = 410;
+    state.top_y = 1100;
+    state.max_width = 700;
+    GHOST_IOSStrip_update(&window, state);
+    GHOSTIOSStripView *strip = objc_getAssociatedObject(window.view, &strip_key);
+    CHECK(strip != nil);
+    for (UIView *row in strip.arrangedSubviews) {
+      CHECK(rgb(row.backgroundColor, 0x1b1c1f));
+    }
+    CHECK(rgb(strip->cancel_button.backgroundColor, 0x2b2d31));
+    CHECK(rgb([strip->cancel_button titleColorForState:UIControlStateNormal], 0xf2f3f5));
+    CHECK(rgb(strip->done_button.backgroundColor, 0x3563c9));
+    CHECK(rgb([strip->done_button titleColorForState:UIControlStateNormal], 0xffffff));
+    CHECK(rgb(strip->message_label.textColor, 0xf2f3f5) && rgb(strip->job_label.textColor, 0xf2f3f5));
+    CHECK(rgb(strip->stop_button.tintColor, 0xf2f3f5));
+    CHECK(rgb(strip->progress_view.progressTintColor, 0x3563c9));
+    /* Errors stay red. */
+    state.message_is_error = true;
+    GHOST_IOSStrip_update(&window, state);
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    [strip->message_row.backgroundColor getRed:&r green:&g blue:&b alpha:&a];
+    CHECK(r > 0.4 && g < 0.2 && b < 0.2);
   }
   return 0;
 }
@@ -271,22 +367,40 @@ struct System { void getModifierKeys(GHOST_ModifierKeys &keys) { keys = held; } 
 
 @unittest.skipUnless(platform.system() == 'Darwin' and shutil.which('xcrun'), 'requires the Xcode compiler')
 class KeysViewTests(unittest.TestCase):
-    def test_the_real_view(self):
+    def catalyst(self, program, names):
         with tempfile.TemporaryDirectory(prefix='blender-keys-') as temporary:
             directory = Path(temporary)
-            for name in ('intern/GHOST_IOSModifierBelt.mm', 'intern/GHOST_IOSModifierBelt.hh',
-                         'intern/GHOST_IOSModifierLatch.hh', 'GHOST_IOSKeys.hh'):
-                shutil.copy(GHOST / name, directory)
+            for name in names:
+                if (GHOST / name).exists():
+                    shutil.copy(GHOST / name, directory)
             (directory / 'GHOST_WindowIOS.hh').write_text(
                 '#pragma once\n#import <UIKit/UIKit.h>\nstruct GHOST_IWindow {};\n'
-                'struct GHOST_WindowIOS : GHOST_IWindow { UIView *view; UIView *getView() { return view; } };\n')
+                'struct GHOST_WindowIOS : GHOST_IWindow {\n'
+                '  UIView *view;\n  UIView *getView() { return view; }\n'
+                '  void sendStripKey(bool) {}\n  void noteActivity() {}\n};\n')
             sdk = subprocess.run(['xcrun', '--sdk', 'macosx', '--show-sdk-path'], capture_output=True,
                                  text=True, check=True).stdout.strip()
-            build_and_run(self, directory, VIEW_PROGRAM, [
+            build_and_run(self, directory, program, [
                 '-target', f'{platform.machine()}-apple-ios17.0-macabi', '-isysroot', sdk,
                 '-iframework', f'{sdk}/System/iOSSupport/System/Library/Frameworks',
                 '-framework', 'UIKit', '-framework', 'Foundation', '-framework', 'GameController',
                 '-framework', 'CoreGraphics', '-framework', 'QuartzCore'])
+
+    def test_the_real_view(self):
+        self.catalyst(VIEW_PROGRAM, ('intern/GHOST_IOSModifierBelt.mm', 'intern/GHOST_IOSModifierBelt.hh',
+                                     'intern/GHOST_IOSModifierLatch.hh', 'intern/GHOST_IOSColors.hh',
+                                     'GHOST_IOSKeys.hh'))
+
+    def test_the_real_strip_has_the_same_colors(self):
+        self.catalyst(STRIP_PROGRAM, ('intern/GHOST_IOSStrip.mm', 'intern/GHOST_IOSColors.hh', 'GHOST_IOSStrip.hh'))
+
+    def test_the_colors_are_those_of_the_app(self):
+        theme = (REPOSITORY / 'source/blender/blenkernel/BKE_theme_ios.hh').read_text(encoding='utf-8')
+        ours = (GHOST / 'intern/GHOST_IOSColors.hh').read_text(encoding='utf-8')
+        shared = ('BACKGROUND', 'SURFACE', 'ACTIVE', 'TEXT', 'TEXT_ACTIVE', 'TEXT_SECONDARY')
+        for name in shared:
+            pattern = rf'uint32_t {name} = (0x[0-9a-f]{{6}});'
+            self.assertEqual(re.search(pattern, ours)[1], re.search(pattern, theme)[1], name)
 
     def test_undo_is_sent_without_the_keys_that_are_down(self):
         with tempfile.TemporaryDirectory(prefix='blender-undo-') as temporary:

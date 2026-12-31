@@ -18,6 +18,7 @@
 
 #import <objc/runtime.h>
 
+#include "GHOST_IOSColors.hh"
 #include "GHOST_IOSModifierBelt.hh"
 #include "GHOST_WindowIOS.hh"
 
@@ -32,8 +33,10 @@ static constexpr CGFloat button_width = 72.0f;
 static constexpr CGFloat button_height = 68.0f;
 static constexpr CGFloat key_width = 108.0f;
 static constexpr CGFloat key_height = 60.0f;
-static constexpr CGFloat key_gap = 4.0f;
+static constexpr CGFloat key_gap = 6.0f;
 static constexpr CGFloat panel_padding = 6.0f;
+/** Both lines of a key start this far from its edge. */
+static constexpr CGFloat key_text_inset = 9.0f;
 static constexpr CGFloat panel_width = 3.0f * key_width + 2.0f * key_gap + 2.0f * panel_padding;
 static constexpr CGFloat panel_height = 2.0f * key_height + key_gap + 2.0f * panel_padding;
 static constexpr CGFloat edge_inset = 8.0f;
@@ -120,6 +123,9 @@ static UIImage *GHOST_IOSModifierSymbol(NSString *name, const CGFloat size)
   bool is_undo_;
   bool undo_with_control_;
   bool enabled_;
+  /** #setName: has run, and whether it gave a name for what the key does. */
+  bool named_;
+  bool has_name_;
   GHOST_IOSBeltKey action_;
   GHOST_IOSModifierMode mode_;
   int slot_;
@@ -195,6 +201,8 @@ static UIImage *GHOST_IOSModifierSymbol(NSString *name, const CGFloat size)
   is_undo_ = false;
   undo_with_control_ = false;
   enabled_ = true;
+  named_ = false;
+  has_name_ = false;
   action_ = GHOST_IOSBeltKey::Escape;
   mode_ = GHOST_IOSModifierMode::Off;
   slot_ = 0;
@@ -203,24 +211,22 @@ static UIImage *GHOST_IOSModifierSymbol(NSString *name, const CGFloat size)
   delegate_ = delegate;
   tracked_touch_ = nil;
 
-  self.layer.cornerRadius = 12.0f;
+  self.layer.cornerRadius = 10.0f;
   self.layer.cornerCurve = kCACornerCurveContinuous;
-  self.layer.borderColor = UIColor.systemBlueColor.CGColor;
+  self.layer.borderColor = ghost_ios_colors::color(ghost_ios_colors::ACTIVE_OUTLINE).CGColor;
   self.isAccessibilityElement = YES;
   self.accessibilityTraits = UIAccessibilityTraitButton;
   self.accessibilityIdentifier = identifier;
   self.accessibilityHint = hint;
 
   label_ = [[UILabel alloc] init];
-  label_.textColor = UIColor.whiteColor;
-  label_.textAlignment = NSTextAlignmentCenter;
+  label_.textAlignment = NSTextAlignmentLeft;
   label_.numberOfLines = 2;
   label_.adjustsFontSizeToFitWidth = YES;
   label_.minimumScaleFactor = 0.7f;
 
   caption_label_ = [[UILabel alloc] init];
-  caption_label_.textColor = [UIColor colorWithWhite:1.0f alpha:0.65f];
-  caption_label_.textAlignment = NSTextAlignmentCenter;
+  caption_label_.textAlignment = NSTextAlignmentLeft;
   caption_label_.font = [UIFont systemFontOfSize:11.0f];
 
   [self addSubview:label_];
@@ -247,7 +253,14 @@ static UIImage *GHOST_IOSModifierSymbol(NSString *name, const CGFloat size)
 - (void)setName:(const char *)name
 {
   NSString *does = name ? [NSString stringWithUTF8String:name] : nil;
-  label_.text = does ?: title_;
+  NSString *text = does ?: title_;
+  /* This runs in each pass of the main loop, only a change lays the key out again. */
+  if (named_ && has_name_ == (does != nil) && [label_.text isEqualToString:text]) {
+    return;
+  }
+  named_ = true;
+  has_name_ = does != nil;
+  label_.text = text;
   /* Without a name for what it does, the name of the key, larger. The keys never move. */
   label_.font = [UIFont systemFontOfSize:does ? 14.0f : 18.0f weight:UIFontWeightSemibold];
   self.accessibilityLabel = does ? [NSString stringWithFormat:@"%@, %@", does, title_] : title_;
@@ -268,18 +281,21 @@ static UIImage *GHOST_IOSModifierSymbol(NSString *name, const CGFloat size)
 - (void)layoutSubviews
 {
   [super layoutSubviews];
-  const CGFloat width = CGRectGetWidth(self.bounds) - 8.0f;
+  const CGFloat width = CGRectGetWidth(self.bounds) - 2.0f * key_text_inset;
   const CGFloat label_height = MIN(
       [label_ sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)].height, 36.0f);
-  const CGFloat top = (CGRectGetHeight(self.bounds) - label_height - 14.0f) * 0.5f;
-  label_.frame = CGRectMake(4.0f, top, width, label_height);
-  caption_label_.frame = CGRectMake(4.0f, top + label_height, width, 14.0f);
+  const CGFloat top = (CGRectGetHeight(self.bounds) - label_height - 16.0f) * 0.5f;
+  label_.frame = CGRectMake(key_text_inset, top, width, label_height);
+  caption_label_.frame = CGRectMake(key_text_inset, top + label_height + 2.0f, width, 14.0f);
 }
 
 - (void)setEnabled:(bool)enabled withControl:(bool)with_control
 {
-  enabled_ = enabled;
   undo_with_control_ = with_control;
+  if (enabled_ == enabled) {
+    return;
+  }
+  enabled_ = enabled;
   self.alpha = enabled ? 1.0f : 0.35f;
   self.accessibilityTraits = enabled ? UIAccessibilityTraitButton :
                                        (UIAccessibilityTraitButton |
@@ -295,16 +311,11 @@ static UIImage *GHOST_IOSModifierSymbol(NSString *name, const CGFloat size)
 {
   mode_ = mode;
   self.layer.borderWidth = mode == GHOST_IOSModifierMode::Latched ? 2.0f : 0.0f;
-  switch (mode) {
-    case GHOST_IOSModifierMode::Off:
-    case GHOST_IOSModifierMode::Latched:
-      self.backgroundColor = [UIColor colorWithWhite:1.0f alpha:0.10f];
-      break;
-    case GHOST_IOSModifierMode::Held:
-    case GHOST_IOSModifierMode::Locked:
-      self.backgroundColor = UIColor.systemBlueColor;
-      break;
-  }
+  const bool on = mode == GHOST_IOSModifierMode::Held || mode == GHOST_IOSModifierMode::Locked;
+  using namespace ghost_ios_colors;
+  self.backgroundColor = color(on ? ACTIVE : SURFACE);
+  label_.textColor = color(on ? TEXT_ACTIVE : TEXT);
+  caption_label_.textColor = color(on ? TEXT_ACTIVE : TEXT_SECONDARY);
   self.accessibilityValue = GHOST_IOSModifierModeName(mode);
   [self updateCaption];
 }
@@ -463,7 +474,7 @@ static UIImage *GHOST_IOSModifierSymbol(NSString *name, const CGFloat size)
   self.accessibilityIdentifier = @"blender_modifier_belt";
   self.hidden = YES;
 
-  UIColor *const background = [UIColor colorWithWhite:0.19f alpha:0.97f];
+  UIColor *const background = ghost_ios_colors::color(ghost_ios_colors::BACKGROUND);
   button_ = [[UIView alloc] init];
   button_.layer.cornerRadius = 14.0f;
   button_.layer.cornerCurve = kCACornerCurveContinuous;
@@ -476,11 +487,9 @@ static UIImage *GHOST_IOSModifierSymbol(NSString *name, const CGFloat size)
   button_.accessibilityIdentifier = @"blender_keys_button";
   button_icon_ = [[UIImageView alloc] initWithImage:GHOST_IOSModifierSymbol(@"command", 20.0f)];
   button_icon_.contentMode = UIViewContentModeCenter;
-  button_icon_.tintColor = UIColor.whiteColor;
   button_label_ = [[UILabel alloc] init];
   button_label_.text = @"Keys";
   button_label_.font = [UIFont systemFontOfSize:11.0f weight:UIFontWeightSemibold];
-  button_label_.textColor = UIColor.whiteColor;
   button_label_.textAlignment = NSTextAlignmentCenter;
   [button_ addSubview:button_icon_];
   [button_ addSubview:button_label_];
@@ -488,7 +497,7 @@ static UIImage *GHOST_IOSModifierSymbol(NSString *name, const CGFloat size)
 
   panel_ = [[UIView alloc] init];
   panel_.backgroundColor = background;
-  panel_.layer.cornerRadius = 16.0f;
+  panel_.layer.cornerRadius = 14.0f;
   panel_.layer.cornerCurve = kCACornerCurveContinuous;
   [self addSubview:panel_];
 
@@ -642,8 +651,9 @@ static UIImage *GHOST_IOSModifierSymbol(NSString *name, const CGFloat size)
     on_left_ = state.on_left;
     [self arrange];
   }
-  if (state.title) {
-    button_label_.text = [NSString stringWithUTF8String:state.title];
+  NSString *title = state.title ? [NSString stringWithUTF8String:state.title] : nil;
+  if (title && ![title isEqualToString:button_label_.text]) {
+    button_label_.text = title;
   }
   for (GHOSTIOSModifierKeyView *key in all_keys_) {
     [key setName:state.names[key.slot]];
@@ -651,7 +661,9 @@ static UIImage *GHOST_IOSModifierSymbol(NSString *name, const CGFloat size)
       [key setEnabled:state.undo_enabled withControl:state.undo_with_control];
     }
   }
-  self.hidden = keyboard_;
+  if (self.hidden != keyboard_) {
+    self.hidden = keyboard_;
+  }
   if (keyboard_) {
     return shown;
   }
@@ -664,8 +676,10 @@ static UIImage *GHOST_IOSModifierSymbol(NSString *name, const CGFloat size)
 - (void)updateButton
 {
   panel_.hidden = !expanded_;
-  button_.backgroundColor = expanded_ ? UIColor.systemBlueColor :
-                                        [UIColor colorWithWhite:0.27f alpha:0.97f];
+  using namespace ghost_ios_colors;
+  button_.backgroundColor = color(expanded_ ? ACTIVE : BACKGROUND);
+  button_label_.textColor = color(expanded_ ? TEXT_ACTIVE : TEXT);
+  button_icon_.tintColor = color(expanded_ ? TEXT_ACTIVE : TEXT);
   button_.accessibilityValue = expanded_ ? @"expanded" : @"collapsed";
 }
 

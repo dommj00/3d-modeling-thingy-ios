@@ -14,6 +14,7 @@ list(APPEND SRC
   intern/GHOST_IOSInputTuning.hh
   intern/GHOST_IOSEventHold.hh
   intern/GHOST_IOSKeyLayout.hh
+  intern/GHOST_IOSColors.hh
   intern/GHOST_IOSModifierBelt.hh
   intern/GHOST_IOSModifierBelt.mm
   intern/GHOST_IOSModifierLatch.hh

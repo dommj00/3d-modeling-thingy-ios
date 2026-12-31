@@ -244,10 +244,10 @@ static void case_keys()
   CHECK(tools->winrct.ymin == 8 + 68 + 8);
   CHECK(sidebar->winrct.ymin == 8);
 
-  CHECK(ED_keys_reserve_set_ios(&window_a, area, 76, 144));
+  CHECK(ED_keys_reserve_set_ios(&window_a, area, 76, 146));
   layout();
   print_rect("sidebar, panel open", sidebar);
-  CHECK(sidebar->winrct.ymin == 8 + 136 + 8);
+  CHECK(sidebar->winrct.ymin == 8 + 138 + 8);
   CHECK(tools->winrct.ymin == 84);
   CHECK(ED_keys_reserve_set_ios(&window_a, area, 0, 0));
 }

@@ -11,6 +11,7 @@
 #import <UIKit/UIKit.h>
 #include <objc/runtime.h>
 
+#include "GHOST_IOSColors.hh"
 #include "GHOST_IOSStrip.hh"
 #include "GHOST_WindowIOS.hh"
 
@@ -77,8 +78,9 @@
 {
   UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
   button.titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
-  [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-  button.tintColor = UIColor.whiteColor;
+  [button setTitleColor:ghost_ios_colors::color(ghost_ios_colors::TEXT)
+               forState:UIControlStateNormal];
+  button.tintColor = ghost_ios_colors::color(ghost_ios_colors::TEXT);
   button.layer.cornerRadius = 10.0;
   [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
   [button.heightAnchor constraintGreaterThanOrEqualToConstant:40.0].active = YES;
@@ -95,7 +97,7 @@
   row.spacing = 10.0;
   row.layoutMarginsRelativeArrangement = YES;
   row.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(5.0, 10.0, 5.0, 10.0);
-  row.backgroundColor = [UIColor colorWithWhite:0.12 alpha:0.94];
+  row.backgroundColor = ghost_ios_colors::color(ghost_ios_colors::BACKGROUND);
   row.layer.cornerRadius = 12.0;
   return row;
 }
@@ -109,24 +111,28 @@
   self.spacing = 6.0;
 
   cancel_button = [self buttonWithAction:@selector(tapCancel)];
-  cancel_button.backgroundColor = [UIColor colorWithWhite:0.32 alpha:1.0];
+  cancel_button.backgroundColor = ghost_ios_colors::color(ghost_ios_colors::SURFACE);
   done_button = [self buttonWithAction:@selector(tapDone)];
-  done_button.backgroundColor = [UIColor colorWithRed:0.20 green:0.45 blue:0.75 alpha:1.0];
+  done_button.backgroundColor = ghost_ios_colors::color(ghost_ios_colors::ACTIVE);
+  [done_button setTitleColor:ghost_ios_colors::color(ghost_ios_colors::TEXT_ACTIVE)
+                    forState:UIControlStateNormal];
   [cancel_button.widthAnchor constraintGreaterThanOrEqualToConstant:96.0].active = YES;
   [done_button.widthAnchor constraintGreaterThanOrEqualToConstant:96.0].active = YES;
   tool_row = [self rowOf:@[ cancel_button, done_button ]];
 
   message_label = [[[UILabel alloc] init] autorelease];
   message_label.font = [UIFont systemFontOfSize:15.0];
-  message_label.textColor = UIColor.whiteColor;
+  message_label.textColor = ghost_ios_colors::color(ghost_ios_colors::TEXT);
   message_label.numberOfLines = 3;
   message_row = [self rowOf:@[ message_label ]];
 
   job_label = [[[UILabel alloc] init] autorelease];
   job_label.font = message_label.font;
-  job_label.textColor = UIColor.whiteColor;
+  job_label.textColor = ghost_ios_colors::color(ghost_ios_colors::TEXT);
   progress_view = [[[UIProgressView alloc]
       initWithProgressViewStyle:UIProgressViewStyleDefault] autorelease];
+  progress_view.progressTintColor = ghost_ios_colors::color(ghost_ios_colors::ACTIVE);
+  progress_view.trackTintColor = ghost_ios_colors::color(ghost_ios_colors::SURFACE);
   [progress_view.widthAnchor constraintEqualToConstant:120.0].active = YES;
   stop_button = [self buttonWithAction:@selector(tapStop)];
   [stop_button setImage:[UIImage systemImageNamed:@"xmark.circle.fill"]
@@ -196,7 +202,7 @@ bool GHOST_IOSStrip_update(void *ghost_window, const GHOST_IOSStripState &state)
                                                            green:0.12
                                                             blue:0.12
                                                            alpha:0.96] :
-                                           [UIColor colorWithWhite:0.12 alpha:0.94];
+                                           ghost_ios_colors::color(ghost_ios_colors::BACKGROUND);
   strip->job_row.hidden = state.job == nullptr;
   strip->job_label.text = text_or_empty(state.job);
   strip->progress_view.progress = state.progress;

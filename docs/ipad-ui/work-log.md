@@ -730,3 +730,18 @@ Changed files compile for iPad; nothing was linked or built into an app. `simula
 
 **Open.** `drawer-move` (moving the wrench) and the `key-once` / `key-lock` clips in the user guide still
 show the old controls.
+
+### Review of step 10: approved with one fix
+
+Fixed (not confirmed on iPad):
+
+- **Colors.** The keys view and the floating strip use the app's colors, kept in one place
+  (`GHOST_IOSColors.hh`); a test holds them equal to `BKE_theme_ios.hh`. The strip's error red is unchanged.
+- **Layout.** As in the two keys mockups: both lines of a key left aligned 9 from its edge, gaps 6, key
+  corners 10, panel corners 14. The panel is now 348 x 138 (was 344 x 136), so the open sidebar ends 154
+  above the bottom.
+- **Repeated layout.** `show:` changes only what differs; an unchanged state lays out no key.
+- Both mockups also draw a light outline on a key that stays on. It was not added: the review gives the
+  outline to a key that is on for the next touch only.
+
+762 tests pass. `GHOST_IOSModifierBelt.mm` and `GHOST_IOSStrip.mm` compile for iPad; nothing was linked.
