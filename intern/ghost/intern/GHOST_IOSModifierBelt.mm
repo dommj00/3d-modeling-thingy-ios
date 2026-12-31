@@ -914,4 +914,10 @@ void GHOST_IOSModifierBelt_setCursor(NSObject *belt, CGPoint point, bool visible
   [(GHOSTIOSModifierBeltView *)belt setCursor:point visible:visible];
 }
 
+/* Used by the menus, see `interface_dropdown_ios.cc`. */
+extern "C" bool GHOST_IOS_HasHardwareKeyboard()
+{
+  return GCKeyboard.coalescedKeyboard != nil;
+}
+
 /** \} */
