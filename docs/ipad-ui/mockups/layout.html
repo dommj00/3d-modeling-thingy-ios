@@ -34,16 +34,16 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent
     </sc-for>
   </div>
 
-  <div style="position: absolute; right: 0px; top: 60px; bottom: 0; width: 80px; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5a5e68 #1b1c1f; background: #1b1c1f; display: flex; flex-direction: column; gap: 2px; padding: 6px; box-sizing: border-box; max-height: 1120px">
+  <div style="position: absolute; right: 8px; top: 68px; width: 72px; max-height: {{ toolMax }}; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; background: #1b1c1f; border-radius: 14px; display: flex; flex-direction: column; gap: 2px; padding: 4px; box-sizing: border-box">
     <sc-for list="{{ tools }}" as="t" hint-placeholder-count="12">
-      <div style="position: relative; flex: 0 0 72px; display: flex; min-width: 0">
-        <button onClick="{{ t.pick }}" style="flex: 1; min-width: 0; border-radius: 10px; background: {{ t.bg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; line-height: 1.1; text-align: center; padding: 2px">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="{{ t.color }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ t.icon }}"></path></svg>
+      <div style="position: relative; flex: 0 0 60px; display: flex; min-width: 0">
+        <button onClick="{{ t.pick }}" style="flex: 1; min-width: 0; border-radius: 10px; background: {{ t.bg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; line-height: 1.05; text-align: center; padding: 2px">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{ t.color }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ t.icon }}"></path></svg>
           <span style="max-width: 100%; overflow-wrap: anywhere">{{ t.text }}</span>
         </button>
         <sc-if value="{{ t.more }}" hint-placeholder-val="{{ false }}">
-          <button onClick="{{ t.open }}" aria-label="{{ t.openLabel }}" style="position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; display: flex; align-items: flex-end; justify-content: flex-end; padding: 4px; background: transparent">
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="#c4c7ce" aria-hidden="true"><path d="M10 0v10H0z"></path></svg>
+          <button onClick="{{ t.open }}" aria-label="{{ t.openLabel }}" style="position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; display: flex; align-items: flex-end; justify-content: flex-end; padding: 3px; background: transparent">
+            <svg width="8" height="8" viewBox="0 0 10 10" fill="#c4c7ce" aria-hidden="true"><path d="M10 0v10H0z"></path></svg>
           </button>
         </sc-if>
       </div>
@@ -51,10 +51,21 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent
   </div>
 
   <sc-if value="{{ flyOpen }}" hint-placeholder-val="{{ false }}">
-    <div style="position: absolute; right: 86px; top: {{ flyTop }}; width: 104px; max-height: calc(100% - 90px); overflow-y: auto; color-scheme: dark; scrollbar-width: thin; z-index: 5; background: #1b1c1f; border: 1px solid #3d4047; border-radius: 12px; padding: 6px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+    <div style="position: absolute; right: 86px; top: {{ flyTop }}; width: 78px; max-height: calc(100% - 90px); overflow-y: auto; color-scheme: dark; scrollbar-width: thin; z-index: 5; background: #1b1c1f; border: 1px solid #3d4047; border-radius: 14px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
       <sc-for list="{{ flyItems }}" as="f" hint-placeholder-count="4">
-        <button onClick="{{ f.pick }}" style="flex: 0 0 auto; min-height: 68px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; text-align: center; padding: 8px 4px; border-radius: 10px; background: {{ f.bg }}; font-size: 12px; line-height: 1.2"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="{{ f.color }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 28px"><path d="{{ f.icon }}"></path></svg><span style="max-width: 100%; overflow-wrap: anywhere">{{ f.text }}</span></button>
+        <button onClick="{{ f.pick }}" style="flex: 0 0 auto; min-height: 64px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; text-align: center; padding: 4px 2px; border-radius: 10px; background: {{ f.bg }}; font-size: 11px; line-height: 1.1"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{ f.color }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 24px"><path d="{{ f.icon }}"></path></svg><span style="max-width: 100%; overflow-wrap: anywhere">{{ f.text }}</span></button>
       </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ timelineOpen }}" hint-placeholder-val="{{ false }}">
+    <div role="group" aria-label="Timeline" style="position: absolute; left: {{ timelineLeft }}; right: 0; bottom: 0; height: 92px; box-sizing: border-box; background: #1b1c1f; border-top: 1px solid #3d4047; padding: 6px 10px; display: flex; flex-direction: column; justify-content: space-between; font-size: 13px; color: #f2f3f5">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <span>Playback</span>
+        <span style="display: flex"><span title="First frame" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M19 5l-10 7 10 7z"></path></svg></span><span title="Play backwards" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 5v14L6 12z"></path></svg></span><span title="Play" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14l11-7z"></path></svg></span><span title="Last frame" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14M5 5l10 7-10 7z"></path></svg></span></span>
+        <span style="background: #44474f; border-radius: 8px; padding: 6px 22px">1</span>
+      </div>
+      <div style="display: flex; align-items: center; font-size: 12px; color: #c4c7ce"><span style="flex: 0 0 26px; margin-right: 26px; text-align: center; background: #3563c9; color: #ffffff; border-radius: 6px; padding: 4px 0">1</span><span style="flex: 1; text-align: left">24</span><span style="flex: 1; text-align: left">48</span><span style="flex: 1; text-align: left">72</span><span style="flex: 1; text-align: left">96</span><span style="flex: 1; text-align: left">120</span><span style="flex: 1; text-align: left">144</span><span style="flex: 1; text-align: left">168</span><span style="flex: 1; text-align: left">192</span><span style="flex: 1; text-align: left">216</span><span style="flex: 1; text-align: left">240</span></div>
     </div>
   </sc-if>
 
@@ -133,7 +144,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent
   </sc-if>
 
   <sc-if value="{{ overlayOpen }}" hint-placeholder-val="{{ false }}">
-    <button onClick="{{ dismiss }}" aria-label="Close menu" style="position: absolute; left: 0; right: 80px; top: 60px; bottom: 0"></button>
+    <button onClick="{{ dismiss }}" aria-label="Close menu" style="position: absolute; left: 0; right: 88px; top: 60px; bottom: 0"></button>
   </sc-if>
   <sc-if value="{{ layOpen }}" hint-placeholder-val="{{ false }}">
     <div style="position: absolute; left: 312px; top: 68px; width: 288px; max-height: calc(100% - 84px); overflow-y: auto; color-scheme: dark; scrollbar-width: thin; box-sizing: border-box; background: #1b1c1f; border: 1px solid #5a5e68; border-radius: 12px; padding: 6px; display: flex; flex-direction: column">
@@ -154,7 +165,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent
         <button onClick="{{ menuBack }}" style="flex: 0 0 44px; text-align: left; padding: 0 10px; border-bottom: 1px solid #3d4047">‹ Back</button>
       </sc-if>
       <sc-for list="{{ menuItems }}" as="i" hint-placeholder-count="5">
-        <button onClick="{{ i.pick }}" style="flex: 0 0 auto; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; padding: 4px 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 20px; margin-right: 8px; color: #c4c7ce"><path d="{{ i.icon }}"></path></svg><span style="flex: 1; min-width: 0">{{ i.label }}</span><span style="width: 8px; color: #c4c7ce">{{ i.more }}</span></button>
+        <button onClick="{{ i.pick }}" style="flex: 0 0 auto; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; padding: 4px 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 20px; margin-right: 8px; color: #c4c7ce"><path d="{{ i.icon }}"></path></svg><span style="flex: 1; min-width: 0">{{ i.label }}</span><span style="min-width: 8px; padding: {{ i.pad }}; border-radius: 14px; background: {{ i.pill }}; font-size: {{ i.size }}; color: {{ i.moreColor }}">{{ i.more }}</span></button>
       </sc-for>
     </div>
   </sc-if>
@@ -209,7 +220,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":820,"height":1180}}'>
 class Component extends DCLogic {
-  state = { menu: null, tool: 'Select', layers: true, sel: 'Cube', exp: { Collection: true }, off: {}, names: {}, editing: null, find: '', view: 'View Layer', lay: null, note: '', extra: [], opt: { Hide: true, Render: true, Exclude: true, 'Sync selection': true, 'Scroll to active': true, 'All view layers': true, Collections: true, Objects: true, Meshes: true, Lights: true, Cameras: true, Empties: true, Others: true, 'Object children': true, 'Object contents': true }, sort: 0, state: 0, tag: null, open: {}, tab: 'Object', panel: null, panelAt: 17, picks: {}, path: [], mode: 'Object', ws: 'Layout', picked: {}, fly: null, prefs: false, section: 'Interface', query: '' };
+  state = { menu: null, tool: 'Select', layers: true, sel: 'Cube', exp: { Collection: true }, off: {}, names: {}, editing: null, find: '', view: 'View Layer', lay: null, note: '', extra: [], opt: { Hide: true, Render: true, Exclude: true, 'Sync selection': true, 'Scroll to active': true, 'All view layers': true, Collections: true, Objects: true, Meshes: true, Lights: true, Cameras: true, Empties: true, Others: true, 'Object children': true, 'Object contents': true }, sort: 0, state: 0, tag: null, open: {}, tab: 'Object', panel: null, panelAt: 17, picks: {}, path: [], mode: 'Object', ws: 'Layout', picked: {}, fly: null, prefs: false, character: true, section: 'Interface', query: '' };
   renderVals() {
     const on = '#3563c9', off = 'transparent';
     const s = this.state;
@@ -289,7 +300,7 @@ class Component extends DCLogic {
         pick: () => this.setState({ tool: label, menu: null, panel: null, fly: null }),
         open: (e) => {
           const box = e.currentTarget.parentElement;
-          const top = box.offsetTop - box.offsetParent.scrollTop + 60;
+          const top = box.offsetTop - box.offsetParent.scrollTop + 68;
           this.setState({ fly: s.fly && s.fly.key === key ? null : { key, top }, menu: null, panel: null });
         }
       };
@@ -299,7 +310,7 @@ class Component extends DCLogic {
       label: name, text: name.replace('/', '/\u200b'), bg: name === active ? on : off, icon: toolIcon(name), color: flyGroup.color,
       pick: () => this.setState({ tool: name, picked: { ...s.picked, [s.fly.key]: name }, fly: null })
     }));
-    const flyTop = !flyGroup ? '0px' : 'min(' + s.fly.top + 'px, calc(100% - ' + (flyGroup.names.length * 72 + 24) + 'px))';
+    const flyTop = !flyGroup ? '0px' : 'min(' + s.fly.top + 'px, calc(100% - ' + (flyGroup.names.length * 66 + (s.character ? 24 : 116)) + 'px))';
     /* ---- Layers list ---- */
     const D = {
       eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', shut: 'M3 10c2 3 5 5 9 5s7-2 9-5M5 13l-2 3M12 15v3M19 13l2 3',
@@ -461,7 +472,10 @@ class Component extends DCLogic {
         else this.setState({ panel: label, panelAt: index, menu: null });
       } };
     });
+    const rowsM = menuItems.map((m) => ({ ...m, pad: '0', pill: 'transparent', size: '16px', moreColor: '#c4c7ce' }));
+    if (inWs && !s.path.length) rowsM.unshift({ label: 'Character Mode', icon: 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5 21c0-5 3-8 7-8s7 3 7 8', more: s.character ? 'On' : 'Off', pad: '5px 11px', pill: s.character ? on : '#44474f', size: '12px', moreColor: '#ffffff', pick: () => this.setState({ character: !s.character }) });
     return {
+      timelineOpen: !s.character, timelineLeft: s.layers ? '304px' : '0px', toolMax: s.character ? 'calc(100% - 76px)' : 'calc(100% - 168px)',
       prefsOpen: s.prefs,
       closePrefs: () => this.setState({ prefs: false, query: '' }),
       savePrefs: () => this.setState({ prefs: false, query: '' }),
@@ -490,7 +504,7 @@ class Component extends DCLogic {
       menuTitle,
       menuBack: () => this.setState({ path: s.path.slice(0, -1) }),
       hasBack: s.path.length > 0,
-      menuItems,
+      menuItems: rowsM,
       menuLeft: 'min(calc((100% - 64px) * ' + Math.max(0, index) / 17 + ' + 8px), calc(100% - 272px))',
       layersOpen: s.layers,
       layersShut: !s.layers,
