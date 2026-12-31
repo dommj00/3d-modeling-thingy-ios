@@ -8,7 +8,24 @@ Do the parts in this order. **Part A comes first.** Reproduce each fault with a 
 
 ## Part A: The crash
 
-There is no crash log yet. These two faults are certain, the first was run through the real code. **Whether they are the whole crash is not known**, so don't stop at them.
+**The cause is known**, from the crash log of the iPad (2026-12-31 14:10, `SIGSEGV` on the main thread; the log marks another thread, that one only waits):
+
+```
+panel_categories_tab_is_mouse_over
+handler_panel_region
+region_handler
+wm_handlers_do_intern
+wm_event_do_handlers
+```
+
+`panel_categories_tab_is_mouse_over()` in `interface_panel.cc` looks up the block "panel_category_tabs" with `block_name_map.lookup_as()`. The sidebar of step 10 calls its block "panel_category_tabs_ios" and never makes the old one. `Map::lookup_as()` must not be used with a missing key: it reads a null pointer in a release build. A small program with the real `BLI_map.hh` crashes the same way. **So any press on the sidebar crashes, not only one on a tab.**
+
+- Don't solve it by using the old name: then the desktop code for a tap on the open tab runs too, which narrows the region and changes its saved width. The sidebar with two bars must skip all of the desktop's handling of tabs in `handler_panel_region()`.
+- `panel_category_show_tab()` has the same lookup. Check everything that reaches it, such as the search in the sidebar and the period key.
+- Make both lookups safe for a missing block (`lookup_default`), and search for the same mistake with other blocks that the iPad code replaced.
+- The failing test must send a real press through `region_handler()`, on a tab, on the title, on a section and on ">".
+
+These two faults are real as well and come right after it. The first was run through the real code:
 
 1. **A tap on the arrow saves a width of zero.** The arrow is an action zone, so a tap starts `region_scale_invoke()` in `screen_ops.cc`. It calls `ED_sidebar_resize_begin_ios()`, which sets `sizey` to `WIDTH_IS_CHOSEN`. Right after that, `region_scale_invoke()` sets `sizex` to 0 because the region is hidden. The tap then shows the tabs, and a tap on a tab opens the sidebar with `ED_sidebar_width_ios()` from that 0. Measured with the test of step 10: **1 point wide instead of 358**, with -69 points for the sections.
 2. **The settings are laid out before the region gets its new width.** `wm_draw_area_offscreen()` in `wm_draw.cc` runs `ED_region_do_layout()` first and `ED_area_update_region_sizes()` after it. After a tap on a tab, the sections are laid out for a region that is still 64 wide, so with a negative width, and are then drawn in one of 358.
@@ -19,7 +36,7 @@ Wanted:
 - Changing the width by dragging the edge of the open sidebar keeps working, and never gives a width that is too small for the sections.
 - The sections are never laid out or drawn with a width below a sensible minimum. Check the toolbar and every other place where step 10 changes a size after the layout.
 - **Repair what is saved.** Files and the startup file that Mani saved since step 10 can have the zero width. They open with the default width.
-- Go on looking after these two: run a tap on every tab, on ">" and on the arrow through the **real handlers, layout and drawing**, with `-fsanitize=address,undefined`. Do it with the layers panel open and closed (in portrait a tab closes it, which frees two editors while the tap is still being handled), with Character Mode on and off, and repeated quickly. The tests of step 10 called the layout by itself and never tapped or drew a tab, that is how this got through.
+- Go on looking after these three: run a tap on every tab, on ">" and on the arrow through the **real handlers, layout and drawing**, with `-fsanitize=address,undefined`. Do it with the layers panel open and closed (in portrait a tab closes it, which frees two editors while the tap is still being handled), with Character Mode on and off, and repeated quickly. The tests of step 10 called the layout by itself and never tapped or drew a tab, that is how this got through.
 - Look at what the drawing code of step 10 does with the title, the tabs, and a region that is resized between layout and drawing, also on Metal (sizes of zero or less, scissors).
 
 ## Part B: The arrow
@@ -48,4 +65,4 @@ Picture: `resize-handle.webp.b64` in `docs/ipad-ui/mockups/`.
 
 ## Report
 
-Update `docs/ipad-ui/work-log.md`. Say plainly **whether you reproduced a crash, and where**, and what is only a likely cause. Then short test steps that say what to tap, and every changed folder.
+Update `docs/ipad-ui/work-log.md`. Say plainly **whether you reproduced the crash of the log**, and whether you found others. Then short test steps that say what to tap, and every changed folder.
