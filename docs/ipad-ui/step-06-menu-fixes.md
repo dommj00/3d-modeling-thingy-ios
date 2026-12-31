@@ -2,7 +2,7 @@
 
 Read this whole file, then `docs/ipad-ui/work-log.md`. The roles, rules and environment in `docs/ipad-ui/step-01-audit.md` still apply (no git commands, targeted edits, `*_ios` files, no iPad builds). Its "read-only" limit does not.
 
-These are bug fixes, so **no plan approval is needed for Parts 1 to 3 and 5**. Part 4 has one stop, described there.
+These are bug fixes, so **no plan approval is needed**. Part 4b has one stop, described there.
 
 ## Update the work log first
 
@@ -10,7 +10,7 @@ Mani built step 5 and tested it on the iPad in portrait on 2026-12-30.
 
 - OK: every bar icon opens its menu or does its action, scrolling a long menu, tapping outside closes, turning the iPad with a menu open, text style.
 - Not tested yet: Back rows, two 3D views, the mode buttons in the second row.
-- Broken: all new icons are a red "missing icon" mark, a tall menu covers the bar and the icon that opened it, and the app freezes after scrolling long menus.
+- Broken: all new icons are a red "missing icon" mark, a tall menu covers the bar and the icon that opened it, the app freezes after scrolling the Object menu and when the Material tab is opened, and the scroll arrow of the Object menu does nothing.
 
 ## Part 1: The new icons are never registered
 
@@ -41,16 +41,41 @@ In a menu, waiting for the finger to lift must not count as modal. Past the drag
 
 The current test only calls `touch_handle()`, so it can't see this. Add one that goes through the real `dropdown_event_ios()` with a row that is waiting for release.
 
-## Part 4: The app freezes after scrolling long menus
+## Part 4: Two freezes, and an arrow that does nothing
 
-**The cause is not known.** Part 3 may be what Mani saw, because a menu where most rows ignore a drag looks stuck, but don't assume it. Look for a real one:
+What Mani reports, in his build of step 5:
 
-1. Trace every event of a drag, from the finger landing in `GHOST_WindowIOS.mm` (`handlePan`) to the lift: who gets it, and what is left behind. Do it for a menu, a submenu and a pop-over, ending inside, outside, over the bar and over the scroll arrows.
-2. Look for what can stay behind: a modal handler, `is_covered_ios`, `touch_ios`, a pressed mouse button, a timer, a button that stays active, a menu that is open but not drawn.
-3. Look for endless work: `WM_event_add_mousemove()` called from drawing code (`block_region_refresh()`, `dropdown_window_check_ios()`), a refresh that asks for another refresh, or a redraw for every move.
-4. Check `handler_region_menu()`: after a drag no row is active, so its first condition can switch to another bar menu while the finger is still down.
+- **Object menu:** swiping to scroll freezes the **whole app**. It seems to recover, but only after a long time. Other long menus are fine.
+- **Material tab:** opening it freezes the app, and he has to force-quit.
+- **Down arrow:** the arrow at the bottom of the Object menu does nothing.
 
-If you find a cause, fix it and add a test that fails without the fix. **If you don't, say so plainly.** Then stop and list what Mani should look at on the iPad. Don't report it as fixed because Part 3 is. Mani may also send a report from the iPad.
+"Recovers after a long time" points to slow work on the main thread, or the main thread waiting for another thread, not to a touch that got lost. Part 3 doesn't explain it.
+
+### 4a: The arrow
+
+Cause, found in the code: step 5 turned off the scroll timer for dropdowns (`!dropdown_is_touch_ios(block)` in `handle_menu_event()`), and rows below the arrow can't be hit. Pop-overs kept the timer, which is probably why other long ones work. Tapping an arrow must scroll by about a page, and holding it must keep scrolling. A finger that only lands there after a drag must not start it.
+
+### 4b: The Material tab
+
+Likely cause, not proven: the material list shows a thumbnail of each material, which renders a small scene with EEVEE and compiles its shaders first. A comment in `icon_preview_startjob_all_sizes()` (`render_preview.cc`) says that this can "freeze the UI (e.g. on Eevee shader compilation)".
+
+- Find what the main thread waits for while the thumbnail job runs: a GPU or draw lock, the shader compiler, or the job itself.
+- Find out if this was already so before the iPad UI steps, or if step 4 or 5 made it worse, for example by redrawing or restarting the job again and again.
+- Fix it if the fix is small and safe. If it changes what Mani sees, such as a plain color dot instead of a thumbnail, **describe the options and stop for his choice**. The large Preview panel must keep working when he opens it.
+
+### 4c: The Object menu
+
+**The cause is not known.** Check in this order:
+
+1. If the same wait as in 4b can be behind it: a thumbnail or shader job that is still running when the menu needs the GPU.
+2. What is in this menu and not in the others: `template_node_operator_asset_menu_items(catalog_path="Object")` at its end, the asset libraries that load in the background, and `register_node_group_operators()`.
+3. What a drag does and a tap doesn't: `button_activate_exit()` tags `RGN_REFRESH_UI`, and every move redraws the menu. Look for a refresh that asks for another refresh, `WM_event_add_mousemove()` called from drawing code (`block_region_refresh()`, `dropdown_window_check_ios()`), and work that is done again for every row or every move.
+4. What can stay behind after a drag: a modal handler, `is_covered_ios`, `touch_ios`, a pressed mouse button, a timer.
+5. `handler_region_menu()`: after a drag no row is active, so its first condition can switch to another bar menu while the finger is still down.
+
+If you find a cause, fix it and add a test that fails without the fix. **If you don't, say so plainly.** Don't report it as fixed because other parts are.
+
+Mani may send a hang log from the iPad (an `.ips` file). It shows what the main thread was doing, and is worth more than any theory here. Match it to the symbols of his build in `/Volumes/BuildDrive/build` before reading anything into it.
 
 ## Part 5: Icons for rows that have none
 
