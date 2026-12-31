@@ -118,7 +118,9 @@ static void popup_block_position(wmWindow *window, ARegion *butregion, Button *b
   const int delta = BLI_rctf_size_x(&block->rect) - BLI_rctf_size_x(&butrct);
   const float max_radius = (0.5f * U.widget_unit);
 
-  if (delta >= 0 && delta < max_radius) {
+  /* The lists beside the toolbar of the iPad are not attached to their button. */
+  const bool is_attached = !(OS_IOS && (block->flag & BLOCK_POPUP_HOLD));
+  if (is_attached && delta >= 0 && delta < max_radius) {
     for (Button &bt : block->buttons()) {
       /* Only trim the right most buttons in multi-column popovers. */
       if (bt.rect.xmax == block->rect.xmax) {

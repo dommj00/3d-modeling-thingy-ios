@@ -36,6 +36,10 @@ constexpr float NAME_GAP = 3.0f;
 /** On both sides of the name. */
 constexpr float NAME_MARGIN = 2.0f;
 constexpr float TICK_SIZE = 11.0f;
+/** Around the buttons of a list beside the toolbar, which is 78 points wide with it. */
+constexpr float TOOL_LIST_BORDER = 7.0f;
+/** Between such a list and the toolbar. */
+constexpr float TOOL_LIST_GAP = 6.0f;
 
 struct Name {
   std::string lines[2];
@@ -119,12 +123,12 @@ inline Stack stack(const float height, const int lines_num, const float point)
 
 #if OS_IOS
 /**
- * The lists beside the toolbar keep the width their buttons were laid out with. The usual rule for
- * menus makes every button as wide as the longest name in the text size of menu rows.
+ * The buttons of a list beside the toolbar get the size of the toolbar's buttons. The usual rule
+ * for menus makes every button as wide as the longest name in the text size of menu rows.
  *
- * \return false for every other menu.
+ * \return false for every other menu, which keeps that rule.
  */
-bool tool_list_bounds_ios(Block *block);
+bool tool_list_fit_ios(Block *block);
 /** Whether a button of the toolbar does something at once, and is no tool that stays active. */
 bool tool_is_action_ios(const Button *but);
 /** Draws the icon with the name below, both in the middle, and the tick of the current tool. */

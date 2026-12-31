@@ -57,6 +57,9 @@
 
 #include "GHOST_ISystem.hh"
 #include "GHOST_IWindow.hh"
+#if OS_IOS
+#  include "GHOST_IOSTextInput.hh"
+#endif
 
 #include "IMB_colormanagement.hh"
 
@@ -172,6 +175,12 @@ struct TextEdit;
 static int do_but_EXIT(bContext *C, Button *but, HandleButtonData *data, const wmEvent *event);
 static bool but_find_select_in_enum__cmp(const Button *but_a, const Button *but_b);
 static void textedit_string_set(Button *but, TextEdit &text_edit, const char *str);
+#if OS_IOS
+static bool textedit_keyboard_change_ios(wmWindow *win,
+                                         Button *but,
+                                         TextEdit &text_edit,
+                                         bool *r_changed);
+#endif
 static void button_tooltip_timer_reset(bContext *C, Button *but);
 
 static void block_interaction_begin_ensure(bContext *C,
@@ -4037,8 +4046,19 @@ static void textedit_end(bContext *C, Button *but, HandleButtonData *data)
       win->runtime->ghostwin != nullptr)
   {
     GHOST_IWindow *ghost_window = static_cast<GHOST_IWindow *>(win->runtime->ghostwin);
+#if OS_IOS
+    /* Changes that are still waiting belong to the text. Blender's text is then what was shown,
+     * the native field's copy is never taken over it. */
+    for (bool changed = false; but && !data->cancel &&
+                               textedit_keyboard_change_ios(win, but, text_edit, &changed);)
+    {
+    }
+    ghost_system->hideOnScreenKeyboard(ghost_window);
+    const char *keyboard_string = nullptr;
+#else
     ghost_system->hideOnScreenKeyboard(ghost_window);
     const char *keyboard_string = ghost_system->getKeyboardInput(ghost_window);
+#endif
     if (but != nullptr && keyboard_string != nullptr) {
       textedit_string_set(but, text_edit, keyboard_string);
     }
@@ -4198,6 +4218,53 @@ static eStrCursorJumpType textedit_jump_type_from_event(const wmEvent *event)
 #endif
   return STRCUR_JUMP_NONE;
 }
+
+#if OS_IOS
+/**
+ * One change made with the on-screen keyboard, at Blender's own cursor, see
+ * `GHOST_IOSTextInput.hh`. \return false if there is none.
+ */
+static bool textedit_keyboard_change_ios(wmWindow *win,
+                                         Button *but,
+                                         TextEdit &text_edit,
+                                         bool *r_changed)
+{
+  GHOST_IOSTextEdit edit;
+  if (!GHOST_IOSTextInput_take(win->runtime->ghostwin, edit)) {
+    return false;
+  }
+  GHOST_IOSTextEdit_place(edit, text_edit.edit_string, but->pos, &but->selsta, &but->selend);
+  if (edit.kind == GHOST_IOSTextEdit::Kind::Select) {
+    but->pos = but->selend;
+    text_edit.sel_pos_init = but->selsta;
+    return true;
+  }
+  /* Control characters can come with pasted text, only a text box has lines. */
+  if (but->type != ButtonType::TextBox) {
+    GHOST_IOSTextEdit_one_line(edit);
+  }
+  but->pos = but->selsta;
+  *r_changed = textedit_delete_selection(but, text_edit);
+  if (!edit.text.empty()) {
+    *r_changed |= textedit_insert_buf(but, text_edit, edit.text.c_str(), int(edit.text.size()));
+  }
+  but->selsta = but->selend = but->pos;
+  return true;
+}
+
+/** After Blender moved the cursor or changed the text, the native field gets the same. */
+static void textedit_keyboard_show_ios(wmWindow *win, const Button *but)
+{
+  if (but->editstr == nullptr || win->runtime->ghostwin == nullptr) {
+    return;
+  }
+  const bool has_selection = but->selsta != but->selend;
+  GHOST_IOSTextInput_show(win->runtime->ghostwin,
+                          but->editstr,
+                          has_selection ? but->selsta : but->pos,
+                          has_selection ? but->selend : but->pos);
+}
+#endif
 
 static int do_but_textedit(
     bContext *C, Block *block, Button *but, HandleButtonData *data, const wmEvent *event)
@@ -4449,6 +4516,13 @@ static int do_but_textedit(
                       event->modifier & KM_CTRL);
         retval = WM_UI_HANDLER_BREAK;
         break;
+#if OS_IOS
+      case EVT_UNKNOWNKEY:
+        if (textedit_keyboard_change_ios(data->window, but, text_edit, &changed)) {
+          retval = WM_UI_HANDLER_BREAK;
+        }
+        break;
+#endif
       case EVT_PADENTER:
       case EVT_RETKEY:
         if (but->type == ButtonType::TextBox && event->modifier & KM_SHIFT) {
@@ -4644,6 +4718,10 @@ static int do_but_textedit(
     }
   }
 
+#if OS_IOS
+  textedit_keyboard_show_ios(data->window, but);
+#endif
+
   /* Swallow all events unless semi-modal handling is requested. */
   return data->is_semi_modal ? retval : WM_UI_HANDLER_BREAK;
 }
@@ -4654,6 +4732,14 @@ static int do_but_textedit_select(
   int retval = WM_UI_HANDLER_CONTINUE;
   ButtonTextBox *textbox = but->type == ButtonType::TextBox ? static_cast<ButtonTextBox *>(but) :
                                                               nullptr;
+
+#if OS_IOS
+  /* The keyboard was used while a finger still selects: that ends the dragging. */
+  if (event->type == EVT_UNKNOWNKEY && event->val == KM_PRESS) {
+    button_activate_state(C, but, BUTTON_STATE_TEXT_EDITING);
+    return do_but_textedit(C, block, but, data, event);
+  }
+#endif
 
   switch (event->type) {
     case TIMER: {
@@ -4714,6 +4800,9 @@ static int do_but_textedit_select(
   if (retval == WM_UI_HANDLER_BREAK) {
     button_update(but);
     ED_region_tag_redraw(data->region);
+#if OS_IOS
+    textedit_keyboard_show_ios(data->window, but);
+#endif
   }
 
   return retval;

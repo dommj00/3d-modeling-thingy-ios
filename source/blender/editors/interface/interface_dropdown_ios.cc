@@ -35,6 +35,7 @@
 #  include "DNA_userdef_types.h"
 
 #  include "ED_screen.hh"
+#  include "ED_toolbar_ios.hh"
 
 #  include "UI_interface_icons.hh"
 #  include "UI_interface_layout.hh"
@@ -338,6 +339,28 @@ static void range_init(const ARegion *butregion,
   menu->prev_dir1 = menu->range_ios.is_above ? UI_DIR_UP : UI_DIR_DOWN;
 }
 
+/** The list of a tool group: beside the toolbar, its first button level with the one held. */
+static void tool_list_place_ios(
+    const ARegion *butregion, const Button *but, Block *block, const float low, const float high)
+{
+  if (butregion->regiontype == RGN_TYPE_TOOLS) {
+    const float unit = UI_SCALE_FAC / toolbar_ios::SCREEN_POINTS;
+    const float gap = tool_ios::TOOL_LIST_GAP * unit;
+    rctf button;
+    block_to_window_rctf(butregion, but->block, &button, &but->rect);
+    float x = 0.0f;
+    if (block->direction & UI_DIR_LEFT) {
+      x = float(butregion->winrct.xmin) - gap - block->rect.xmax;
+    }
+    else if (block->direction & UI_DIR_RIGHT) {
+      x = float(butregion->winrct.xmax) + gap - block->rect.xmin;
+    }
+    block_translate(
+        block, x, button.ymax + tool_ios::TOOL_LIST_BORDER * unit - block->rect.ymax);
+  }
+  block_translate(block, 0, popup_fit_offset_ios(block->rect.ymin, block->rect.ymax, low, high));
+}
+
 void dropdown_place_ios(const wmWindow *window, ARegion *butregion, Button *but, Block *block)
 {
   const int2 size = WM_window_native_pixel_size(window);
@@ -356,8 +379,7 @@ void dropdown_place_ios(const wmWindow *window, ARegion *butregion, Button *but,
 
   if (block->is_dropdown_ios && !dropdown_is_touch_ios(block)) {
     /* The tools of a group, beside the toolbar. */
-    block_translate(
-        block, 0, popup_fit_offset_ios(block->rect.ymin, block->rect.ymax, low[1], high[1]));
+    tool_list_place_ios(butregion, but, block, low[1], high[1]);
     return;
   }
 

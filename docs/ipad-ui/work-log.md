@@ -656,3 +656,39 @@ From Blender's usual keys, not tried on iPad.
 
 `test_ghost_strip_touches_ios.py` runs the real methods with stand-in views and touches. It failed before the
 fix. Pointer hover and trackpad scrolling over the strip are not touches and were not changed.
+
+### iPad test of step 9, 2026-12-31 (portrait)
+
+Mani tested step 9 on the iPad: everything works except two bugs.
+
+1. The list beside the toolbar is still about 155 points wide. It must be 78.
+2. Changing one digit in a number field (0.388237, the 7 to an 8) replaces the whole number with 8.
+
+### The two bugs from that test, fixed (not confirmed on iPad)
+
+**List width.** The step 9 change was in the branch for menus opened from a header, but the hold lists are
+opened as popups, so it never ran. The usual menu rule still made every button as wide as the longest name.
+
+- Fix, iPad only: `tool_list_fit_ios()`, called from `block_bounds_calc_popup()`, gives every button in a
+  hold list 64 x 60 points and a 7 point border. `dropdown_place_ios()` puts the list 6 points beside the
+  toolbar, first button level with the one held. `popup_block_position()` no longer trims these lists to
+  the width of the toolbar button. `tool_list_bounds_ios()` and its test are gone.
+- `test_tool_list_ios.py` runs the real path from `item_menu_hold()` to the final block size, at both screen
+  edges and three heights. Before: 143.5 points wide and 5 points over the toolbar. After: 77.3 points.
+
+**Changing one digit.** Blender and the hidden `UITextField` each had their own text and cursor. A tap moved
+only Blender's cursor, the field kept everything selected, so the next key replaced its whole text, and
+closing the edit committed that copy. A test reproduced it first: the result was `8`.
+
+- Blender's text is now the one that counts. Each change in the native field is queued as a change at
+  Blender's cursor and announced by a key press without text, so it keeps its turn between taps
+  (`GHOST_IOSTextInput.hh`). After a tap, drag or double tap, Blender writes its text and selection back to
+  the field, unless changes from the field are still waiting.
+- Cursor moves from the keyboard (space bar, shortcut bar) reach Blender the same way.
+- Positions are converted between Blender's UTF-8 bytes and UIKit's UTF-16 units.
+- On iPad, ending an edit no longer takes the text from the native field.
+- Hardware keys behave as before (#69).
+- `test_ghost_text_input_ios.py` runs the real methods of both sides with a stand-in `UITextField`. What UIKit
+  really sends, the space bar, dictation, and line breaks in text boxes need the iPad.
+
+737 tests pass. The changed files compile for iPad; nothing was linked or built into an app.

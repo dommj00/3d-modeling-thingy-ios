@@ -22,7 +22,7 @@ class IOSOnscreenKeyboardTests(unittest.TestCase):
         self.assertIn("text_edit.edit_string", begin)
         self.assertIn("hideOnScreenKeyboard", end)
         self.assertIn("getKeyboardInput", end)
-        self.assertIn("textedit_string_set", end)
+        self.assertIn("textedit_keyboard_change_ios", end)
 
     def test_every_blender_field_uses_the_full_expression_keyboard(self) -> None:
         source = WINDOW_SOURCE.read_text()
@@ -96,6 +96,7 @@ class IOSOnscreenKeyboardTests(unittest.TestCase):
                         getter.index("text_field.text UTF8String"))
 
     def test_native_edits_are_forwarded_to_blender_while_typing(self) -> None:
+        # What happens with them is run in `test_ghost_text_input_ios.py`.
         source = WINDOW_SOURCE.read_text()
         interface = source[
             source.index("@interface GHOSTUIWindow") : source.index("@implementation GHOSTUIWindow")
@@ -105,15 +106,10 @@ class IOSOnscreenKeyboardTests(unittest.TestCase):
                 "- (UITextField *)getUITextField"
             )
         ]
-        delegate = source[
-            source.index("- (BOOL)textField:") : source.index("- (void)handleKeyboardEditChange:")
-        ]
 
         self.assertIn("UITextFieldDelegate", interface)
         self.assertIn("text_field.delegate = self;", init)
-        self.assertIn("GHOST_kKeyBackSpace", delegate)
-        self.assertIn("GHOST_kKeyUnknown", delegate)
-        self.assertGreaterEqual(delegate.count("generateKeyEvent"), 4)
+        self.assertIn("@selector(handleKeyboardEditChange:)", init)
         key_events = source[
             source.rindex(
                 "- (void)generateKeyEvent:(GHOST_TKey)key down:(bool)is_down utf8:(const char *)utf8\n{"

@@ -16,6 +16,7 @@
 #include "GHOST_IOSModifierBelt.hh"
 #include "GHOST_IOSModifierLatch.hh"
 #include "GHOST_IOSStrip.hh"
+#include "GHOST_IOSTextInput.hh"
 #include "GHOST_IOSPencilContact.hh"
 #include "GHOST_IOSFinger.hh"
 #include "GHOST_IOSTouchMode.hh"
@@ -41,6 +42,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <deque>
 #include <unordered_set>
 #include <unordered_map>
 
@@ -504,6 +506,12 @@ static GHOST_TabletData finger_data(const float kind)
   /* Hardware keys edit Blender's string directly, leaving the native field's copy out of date. */
   bool text_field_stale;
   std::string text_field_string;
+  /* What the native field last held. Changes from it wait here until Blender takes them. */
+  NSString *mirrored_text;
+  NSRange mirrored_selection;
+  std::deque<GHOST_IOSTextEdit> text_edits;
+  /* The field is being set from Blender, which is no change by the user. */
+  bool showing_blender_text;
 
   /* Toolbar */
   bool toolbar_enabled;
@@ -585,6 +593,8 @@ static GHOST_TabletData finger_data(const float kind)
 - (void)applyKeyboardSelection:(const GHOST_KeyboardProperties &)keyboard_properties;
 - (void)generateKeyboardReturnEvent;
 - (void)generateKeyboardCompletionEvent:(GHOST_TKey)key;
+- (bool)takeTextEdit:(GHOST_IOSTextEdit &)r_edit;
+- (void)showBlenderText:(const char *)text selectionStart:(int)selsta end:(int)selend;
 - (void)invalidateInput;
 - (void)generateKeyEvent:(GHOST_TKey)key down:(bool)is_down utf8:(const char *)utf8;
 - (void)generateUndoRedoShortcut:(bool)redo;
@@ -882,6 +892,8 @@ static bool modifierForKey(const GHOST_TKey key, GHOST_TModifierKey &modifier)
   }
   [original_text release];
   original_text = nil;
+  [mirrored_text release];
+  mirrored_text = nil;
 
   if (toolbar != nil) {
     toolbar.items = nil;
@@ -2464,59 +2476,116 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
   }
 }
 
-- (BOOL)textField:(UITextField *)sender
-    shouldChangeCharactersInRange:(NSRange)range
-                replacementString:(NSString *)replacement_string
+- (NSRange)keyboardSelection
 {
-  @synchronized(self) {
-    if (!onscreen_keyboard_active) {
-      return YES;
-    }
-
-    /* UIKit owns the hidden responder while Blender owns the visible edit string. Mirror each
-     * native edit as ordinary key events so live controls, especially search fields, update before
-     * the keyboard is dismissed. One backspace replaces either the current selection or the
-     * character immediately before the cursor, matching UITextField's edit range. */
-    if (range.length > 0) {
-      [self generateKeyEvent:GHOST_kKeyBackSpace down:true utf8:nullptr];
-      [self generateKeyEvent:GHOST_kKeyBackSpace down:false utf8:nullptr];
-    }
-
-    NSData *encoded = [replacement_string dataUsingEncoding:NSUTF8StringEncoding];
-    const unsigned char *bytes = static_cast<const unsigned char *>(encoded.bytes);
-    for (NSUInteger offset = 0; offset < encoded.length;) {
-      const unsigned char lead = bytes[offset];
-      NSUInteger scalar_length = 1;
-      if ((lead & 0xe0) == 0xc0) {
-        scalar_length = 2;
-      }
-      else if ((lead & 0xf0) == 0xe0) {
-        scalar_length = 3;
-      }
-      else if ((lead & 0xf8) == 0xf0) {
-        scalar_length = 4;
-      }
-      scalar_length = std::min(scalar_length, encoded.length - offset);
-
-      char utf8[6] = {};
-      memcpy(utf8, bytes + offset, scalar_length);
-      [self generateKeyEvent:GHOST_kKeyUnknown down:true utf8:utf8];
-      [self generateKeyEvent:GHOST_kKeyUnknown down:false utf8:nullptr];
-      offset += scalar_length;
-    }
+  UITextRange *range = text_field.selectedTextRange;
+  if (range == nil) {
+    return NSMakeRange(text_field.text.length, 0);
   }
-  return YES;
+  const NSInteger start = [text_field offsetFromPosition:text_field.beginningOfDocument
+                                              toPosition:range.start];
+  const NSInteger end = [text_field offsetFromPosition:text_field.beginningOfDocument
+                                            toPosition:range.end];
+  return NSMakeRange(start, end - start);
+}
+
+- (void)rememberKeyboardText
+{
+  [mirrored_text release];
+  mirrored_text = [text_field.text copy];
+  mirrored_selection = [self keyboardSelection];
+}
+
+/** A key press without text tells Blender to take the change, in its turn after earlier input. */
+- (void)generateTextEdit:(const GHOST_IOSTextEdit &)edit
+{
+  text_edits.push_back(edit);
+  [self generateKeyEvent:GHOST_kKeyUnknown down:true utf8:nullptr];
+  [self generateKeyEvent:GHOST_kKeyUnknown down:false utf8:nullptr];
 }
 
 - (void)handleKeyboardEditChange:(UITextField *)sender
 {
   @synchronized(self) {
-
     IOS_INPUT_LOG(@"Keyboard Edit change detected %@", text_field.text);
-    const char *utf8 = [sender.text UTF8String];
-    text_field_string = utf8 != nullptr ? utf8 : "";
+    text_field_string = GHOST_IOSText_utf8(sender.text);
     toolbar_value_label.text = sender.text;
     toolbar_value_label.accessibilityValue = sender.text;
+    if (!onscreen_keyboard_active || showing_blender_text) {
+      return;
+    }
+    const GHOST_IOSTextEdit edit = GHOST_IOSTextEdit_between(
+        mirrored_text, mirrored_selection, sender.text);
+    [self rememberKeyboardText];
+    [self generateTextEdit:edit];
+  }
+}
+
+/** The cursor was moved from the keyboard: the space bar, or its bar of shortcuts. */
+- (void)textFieldDidChangeSelection:(UITextField *)sender
+{
+  @synchronized(self) {
+    /* While the text changes too, `handleKeyboardEditChange` has it. After a key of a hardware
+     * keyboard the native cursor means nothing (#69). */
+    if (!onscreen_keyboard_active || showing_blender_text || text_field_stale ||
+        ![sender.text isEqualToString:mirrored_text])
+    {
+      return;
+    }
+    const NSRange selection = [self keyboardSelection];
+    if (NSEqualRanges(selection, mirrored_selection)) {
+      return;
+    }
+    mirrored_selection = selection;
+    GHOST_IOSTextEdit edit;
+    edit.kind = GHOST_IOSTextEdit::Kind::Select;
+    edit.start = GHOST_IOSText_offset(mirrored_text, selection.location);
+    edit.end = GHOST_IOSText_offset(mirrored_text, NSMaxRange(selection));
+    [self generateTextEdit:edit];
+  }
+}
+
+- (bool)takeTextEdit:(GHOST_IOSTextEdit &)r_edit
+{
+  @synchronized(self) {
+    if (text_edits.empty()) {
+      return false;
+    }
+    r_edit = text_edits.front();
+    text_edits.pop_front();
+    return true;
+  }
+}
+
+- (void)showBlenderText:(const char *)text selectionStart:(int)selsta end:(int)selend
+{
+  @synchronized(self) {
+    /* With changes still waiting, what Blender has is older than the native field. */
+    if (!onscreen_keyboard_active || text_field_stale || !text_edits.empty()) {
+      return;
+    }
+    NSString *string = [NSString stringWithUTF8String:text];
+    if (string == nil) {
+      return;
+    }
+    showing_blender_text = true;
+    if (![string isEqualToString:text_field.text]) {
+      text_field.text = string;
+      text_field_string = text;
+      toolbar_value_label.text = string;
+      toolbar_value_label.accessibilityValue = string;
+    }
+    const NSUInteger start = GHOST_IOSText_index(text, selsta);
+    const NSUInteger end = std::max(start, GHOST_IOSText_index(text, selend));
+    if (!NSEqualRanges([self keyboardSelection], NSMakeRange(start, end - start))) {
+      UITextPosition *from = [text_field positionFromPosition:text_field.beginningOfDocument
+                                                       offset:start];
+      UITextPosition *to = [text_field positionFromPosition:text_field.beginningOfDocument
+                                                     offset:end];
+      text_field.selectedTextRange = [text_field textRangeFromPosition:from toPosition:to];
+    }
+    [self rememberKeyboardText];
+    showing_blender_text = false;
   }
 }
 
@@ -2671,12 +2740,13 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
       break;
     }
     case GHOST_KeyboardProperties::select_text_range: {
+      const char *text = keyboard_properties.text_string ? keyboard_properties.text_string : "";
       UITextPosition *startPosition = [text_field
           positionFromPosition:text_field.beginningOfDocument
-                        offset:keyboard_properties.text_select_range[0]];
+                        offset:GHOST_IOSText_index(text, keyboard_properties.text_select_range[0])];
       UITextPosition *endPosition = [text_field
           positionFromPosition:text_field.beginningOfDocument
-                        offset:keyboard_properties.text_select_range[1]];
+                        offset:GHOST_IOSText_index(text, keyboard_properties.text_select_range[1])];
       text_field.selectedTextRange = [text_field textRangeFromPosition:startPosition
                                                             toPosition:endPosition];
       break;
@@ -2707,6 +2777,8 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
 {
   @synchronized(self) {
     IOS_INPUT_LOG(@"Keyboard popup request received %@", text_field.text);
+    showing_blender_text = true;
+    text_edits.clear();
     [self setupKeyboard:keyboard_properties];
 
     if (!onscreen_keyboard_active) {
@@ -2714,12 +2786,16 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
       if (![text_field becomeFirstResponder]) {
         text_field.userInteractionEnabled = NO;
         text_field.hidden = YES;
+        showing_blender_text = false;
         return GHOST_kFailure;
       }
       onscreen_keyboard_active = true;
       [self.rootViewController setNeedsUpdateOfPrefersPointerLocked];
-      [self applyKeyboardSelection:keyboard_properties];
     }
+    /* Also for the next field, while the keyboard stays up. */
+    [self applyKeyboardSelection:keyboard_properties];
+    [self rememberKeyboardText];
+    showing_blender_text = false;
   }
   return GHOST_kSuccess;
 }
@@ -2761,6 +2837,10 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
       const char *utf8 = [[text_field text] UTF8String];
       text_field_string = utf8 != nullptr ? utf8 : "";
 
+      text_edits.clear();
+      [mirrored_text release];
+      mirrored_text = nil;
+
       /* Delete the text field copy of the string */
       text_field.text = nil;
       toolbar_tip_label.text = @"";
@@ -2793,6 +2873,20 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
 }
 
 @end
+
+bool GHOST_IOSTextInput_take(void *ghostwin, GHOST_IOSTextEdit &r_edit)
+{
+  GHOSTUIWindow *window = (GHOSTUIWindow *)
+      static_cast<GHOST_WindowIOS *>(static_cast<GHOST_IWindow *>(ghostwin))->rootWindow;
+  return [window takeTextEdit:r_edit];
+}
+
+void GHOST_IOSTextInput_show(void *ghostwin, const char *text, const int selsta, const int selend)
+{
+  GHOSTUIWindow *window = (GHOSTUIWindow *)
+      static_cast<GHOST_WindowIOS *>(static_cast<GHOST_IWindow *>(ghostwin))->rootWindow;
+  [window showBlenderText:text selectionStart:selsta end:selend];
+}
 
 @interface GHOST_IOSViewController : UIViewController
 

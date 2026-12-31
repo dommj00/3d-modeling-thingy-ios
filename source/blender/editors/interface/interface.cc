@@ -79,6 +79,7 @@
 #include "interface_intern.hh"
 #include "interface_dropdown_button_ios.hh"
 #include "interface_text_button_ios.hh"
+#include "interface_tool_ios.hh"
 
 namespace blender::ui {
 static CLG_LogRef LOG = {"ui"};
@@ -579,8 +580,6 @@ static void block_bounds_calc_centered_pie(Block *block)
 static void block_bounds_calc_popup(
     wmWindow *window, Block *block, BlockBoundsCalc bounds_calc, const int xy[2], int r_xy[2])
 {
-  const int oldbounds = block->bounds;
-
   /* Place the default button under the cursor. */
   if (bounds_calc == BLOCK_BOUNDS_POPUP_MOUSE) {
     if (const Button *but = block_active_default_button_find(block)) {
@@ -588,6 +587,15 @@ static void block_bounds_calc_popup(
       block->bounds_offset[1] = -BLI_rctf_cent_y(&but->rect);
     }
   }
+
+#if OS_IOS
+  /* Before the bounds are kept below: these lists have their own border. */
+  const bool is_tool_list = tool_list_fit_ios(block);
+#else
+  const bool is_tool_list = false;
+#endif
+
+  const int oldbounds = block->bounds;
 
   /* compute mouse position with user defined offset */
   block_bounds_calc(block);
@@ -600,7 +608,7 @@ static void block_bounds_calc_popup(
 
   /* first we ensure wide enough text bounds */
   if (bounds_calc == BLOCK_BOUNDS_POPUP_MENU) {
-    if (block->flag & BLOCK_LOOP) {
+    if ((block->flag & BLOCK_LOOP) && !is_tool_list) {
       block->bounds = 2.5f * UI_UNIT_X;
       block_bounds_calc_text(block, block->rect.xmin);
     }

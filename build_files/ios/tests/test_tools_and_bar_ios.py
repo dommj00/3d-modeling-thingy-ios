@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Blender Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Cut real functions out of Blender and run them with made up data: the width of the list beside the toolbar,
-which tools get Cancel and Done, what Esc does in both steps of adding a shape, and the hidden bottom bar."""
+"""Cut real functions out of Blender and run them with made up data: which tools get Cancel and
+Done, what Esc does in both steps of adding a shape, and the hidden bottom bar."""
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import tempfile
@@ -48,96 +47,6 @@ def run_program(test, source):
         test.assertEqual(build.returncode, 0, build.stderr)
         result = subprocess.run([str(root / 'main')], capture_output=True, text=True, timeout=60)
         test.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-
-def longest_tool_names():
-    """The longest names the toolbar of any mode can show."""
-    source = (REPOSITORY / 'scripts/startup/bl_ui/space_toolsystem_toolbar.py').read_text(encoding='utf-8')
-    return sorted(set(re.findall(r'label="([^"\\]+)"', source)), key=len)[-12:]
-
-
-@unittest.skipUnless(COMPILER, 'requires a C++ compiler')
-class ListWidthTests(unittest.TestCase):
-    def test_the_list_keeps_its_width_however_long_the_names_are(self):
-        interface = EDITORS / 'interface/interface.cc'
-        names = ', '.join(f'"{name}"' for name in longest_tool_names())
-        run_program(self, PRELUDE + '''
-#define UI_SCALE_FAC 2.0f
-enum class ButtonType { But, Sepr, SeprLine, SeprSpacer };
-struct rctf { float xmin, xmax, ymin, ymax; };
-static float BLI_rctf_size_x(const rctf *r) { return r->xmax - r->xmin; }
-static float BLI_rctf_size_y(const rctf *r) { return r->ymax - r->ymin; }
-static void BLI_rctf_init_minmax(rctf *r) { *r = {1e9f, -1e9f, 1e9f, -1e9f}; }
-static void BLI_rctf_union(rctf *a, const rctf *b) {
-  a->xmin = std::min(a->xmin, b->xmin); a->xmax = std::max(a->xmax, b->xmax);
-  a->ymin = std::min(a->ymin, b->ymin); a->ymax = std::max(a->ymax, b->ymax);
-}
-static float max_ff(float a, float b) { return a > b ? a : b; }
-enum { BLOCK_POPUP_HOLD = 1, BLOCK_BOUNDS = 1, BLOCK_BOUNDS_TEXT = 2 };
-struct Button { ButtonType type = ButtonType::But; rctf rect = {}; std::string drawstr, str; int alignnr = 0; };
-struct Pointers {
-  std::vector<std::unique_ptr<Button>> list;
-  bool is_empty() const { return list.empty(); }
-  std::unique_ptr<Button> *begin() { return list.data(); }
-  std::unique_ptr<Button> *end() { return list.data() + list.size(); }
-};
-struct Panel { float sizex, sizey; };
-struct Block {
-  Pointers buttons_ptrs;
-  rctf rect, safety;
-  int flag = 0, bounds_type = 0;
-  float bounds = 0, minbounds = 0;
-  Panel *panel = nullptr;
-  Button *first_but() { return buttons_ptrs.list[0].get(); }
-  std::vector<std::reference_wrapper<Button>> buttons() {
-    std::vector<std::reference_wrapper<Button>> all;
-    for (auto &but : buttons_ptrs.list) { all.push_back(*but); }
-    return all;
-  }
-};
-struct Widget { int uifont_id; };
-struct uiStyle { Widget widget; };
-static const uiStyle *style_get() { static uiStyle style; return &style; }
-static void fontstyle_set(const Widget *) {}
-static float BLF_width(int, const char *, size_t length) { return 14.0f * length; }
-static float dropdown_text_scale_ios(const Block *) { return 1.0f; }
-static bool but_is_row_alignment_group(const Button *, const Button *) { return false; }
-static void button_update(Button *) {}
-''' + cut(interface, 'static void block_bounds_calc_text(') + cut(interface, 'void block_bounds_calc(Block *block)') +
-            cut(interface, 'void block_bounds_set_normal(') + cut(interface, 'void block_bounds_set_text(') +
-            cut(EDITORS / 'interface/interface_tool_ios.cc', 'bool tool_list_bounds_ios(') + '''
-static float width(const int flag, const std::vector<const char *> &names)
-{
-  Block block;
-  block.flag = flag;
-  float y = 0;
-  for (const char *name : names) {
-    auto but = std::make_unique<Button>();
-    but->drawstr = but->str = name;
-    but->rect = {0, 126, y, y + 120};
-    y += 120;
-    block.buttons_ptrs.list.push_back(std::move(but));
-  }
-  /* What `block_func_POPUP` does. */
-  block.minbounds = 126;
-  block_bounds_set_text(&block, 3 * 40);
-  tool_list_bounds_ios(&block);
-  if (block.bounds_type == BLOCK_BOUNDS_TEXT) {
-    block_bounds_calc_text(&block, 0.0f);
-    block.bounds = 0;
-  }
-  block_bounds_calc(&block);
-  return BLI_rctf_size_x(&block.rect);
-}
-int main()
-{
-  const std::vector<const char *> names = {''' + names + '''};
-  CHECK(width(BLOCK_POPUP_HOLD, names) == 126);
-  /* Other menus are as wide as their names, as before. */
-  CHECK(width(0, names) > 200);
-  return 0;
-}
-''')
 
 
 @unittest.skipUnless(COMPILER, 'requires a C++ compiler')

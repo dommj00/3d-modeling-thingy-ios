@@ -20,6 +20,8 @@
 
 #  include "BLF_api.hh"
 
+#  include "ED_toolbar_ios.hh"
+
 #  include "GPU_state.hh"
 
 #  include "UI_interface_icons.hh"
@@ -34,13 +36,35 @@ namespace blender::ui {
 
 using namespace tool_ios;
 
-bool tool_list_bounds_ios(Block *block)
+bool tool_list_fit_ios(Block *block)
 {
-  if (!(block->flag & BLOCK_POPUP_HOLD)) {
+  if (!(block->flag & BLOCK_POPUP_HOLD) || block->buttons_ptrs.is_empty()) {
     return false;
   }
+  const float unit = UI_SCALE_FAC / toolbar_ios::SCREEN_POINTS;
+  Button *first = nullptr;
+  Button *last = nullptr;
+  for (Button &but : block->buttons()) {
+    but.rect.xmin = 0.0f;
+    but.rect.xmax = int(toolbar_ios::BUTTON_WIDTH * unit);
+    if (but.type != ButtonType::Sepr) {
+      first = first ? first : &but;
+      last = &but;
+    }
+  }
+  /* The layout leaves room above and below, the border takes its place. */
+  if (first) {
+    for (Button &but : block->buttons()) {
+      if (but.type == ButtonType::Sepr && but.rect.ymin >= first->rect.ymax) {
+        but.rect.ymin = but.rect.ymax = first->rect.ymax;
+      }
+      else if (but.type == ButtonType::Sepr && but.rect.ymax <= last->rect.ymin) {
+        but.rect.ymin = but.rect.ymax = last->rect.ymin;
+      }
+    }
+  }
+  block->bounds = int(TOOL_LIST_BORDER * unit);
   block->minbounds = 0;
-  block_bounds_set_normal(block, 0);
   return true;
 }
 

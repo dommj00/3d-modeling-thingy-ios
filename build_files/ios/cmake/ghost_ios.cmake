@@ -19,6 +19,7 @@ list(APPEND SRC
   intern/GHOST_IOSModifierLatch.hh
   GHOST_IOSFinger.hh
   GHOST_IOSStrip.hh
+  GHOST_IOSTextInput.hh
   intern/GHOST_IOSStrip.mm
   intern/GHOST_IOSPencilContact.hh
   intern/GHOST_IOSSettingsLocation.hh
