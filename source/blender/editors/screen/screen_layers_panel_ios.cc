@@ -29,6 +29,7 @@
 #  include "DNA_windowmanager_types.h"
 
 #  include "ED_screen.hh"
+#  include "ED_sidebar_ios.hh"
 
 #  include "MEM_guardedalloc.h"
 
@@ -150,6 +151,12 @@ static void hide_sidebars(bContext *C, bScreen *screen)
     }
     for (ARegion &region : area.regionbase) {
       if (region.regiontype == RGN_TYPE_UI && (region.flag & RGN_FLAG_HIDDEN) == 0) {
+        /* The tabs stay beside the panel, that changes nothing in the file. */
+        if (ED_sidebar_of_view_ios(&area, &region)) {
+          ED_sidebar_tabs_only_set_ios(&region, true);
+          ED_area_tag_region_size_update(&area, &region);
+          continue;
+        }
         region.flag |= RGN_FLAG_HIDDEN;
         /* The screen refresh initializes the area. */
         ED_region_visibility_change_update_ex(C, &area, &region, true, false);
@@ -351,7 +358,7 @@ static bool panel_hide(bContext *C, ReportList *reports, wmWindow *win, bScreen 
 void screen_layers_panel_region_shown_ios(bContext *C, const ScrArea *area, const ARegion *region)
 {
   if (!area || !region || area->spacetype != SPACE_VIEW3D || region->regiontype != RGN_TYPE_UI ||
-      (region->flag & RGN_FLAG_HIDDEN))
+      (region->flag & RGN_FLAG_HIDDEN) || ED_sidebar_tabs_only_ios(region))
   {
     return;
   }
@@ -377,7 +384,7 @@ static bool sidebar_is_open(const bScreen *screen)
   for (const ScrArea &area : screen->areabase) {
     if (area.spacetype == SPACE_VIEW3D) {
       const ARegion *region = BKE_area_find_region_type(&area, RGN_TYPE_UI);
-      if (region && (region->flag & RGN_FLAG_HIDDEN) == 0) {
+      if (region && (region->flag & RGN_FLAG_HIDDEN) == 0 && !ED_sidebar_tabs_only_ios(region)) {
         return true;
       }
     }

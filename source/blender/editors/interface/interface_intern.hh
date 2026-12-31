@@ -305,6 +305,7 @@ struct Button : NonMovable {
   /** What the text is for, when it isn't clear from the type. See `interface_text_ios.hh`. */
   text_ios::Role text_role_ios = text_ios::Role::Normal;
   bool is_menu_back_ios = false;
+  bool is_sidebar_tab_ios = false;
   bool is_menu_title_ios = false;
   bool is_icon_bar_ios = false;
 #endif

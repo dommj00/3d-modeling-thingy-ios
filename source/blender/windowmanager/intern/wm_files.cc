@@ -155,6 +155,7 @@
 #include "wm_event_system.hh"
 #include "wm_files.hh"
 #include "wm_files_ios.hh"
+#include "wm_keys_ios.hh"
 #include "wm_window.hh"
 
 #include "CLG_log.h"
@@ -706,6 +707,10 @@ static void wm_file_read_post(bContext *C,
   const bool reset_app_template = params->reset_app_template;
 
   bool addons_loaded = false;
+
+#if OS_IOS
+  wm_keys_file_read_ios();
+#endif
 
   if (use_data) {
     if (!G.background) {

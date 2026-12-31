@@ -188,11 +188,13 @@ static void WM_jobs_stop_all_from_owner(wmWindowManager *, const void *) { stopp
 static bScreen *WM_window_get_active_screen(wmWindow *win) { return win->screen; }
 static void WM_window_native_pixel_coords(wmWindow *, int *, int *) {}
 static ToolButtons window_tool_buttons(const wmWindow *) { return buttons_now; }
+static bool keys_open = false;
+static bool wm_keys_panel_is_open_ios(const wmWindow *) { return keys_open; }
 ''' + cut(REPOSITORY / 'intern/ghost/GHOST_IOSStrip.hh', 'struct GHOST_IOSStripState {', '\n};\n') + '''
 static std::vector<GHOST_IOSStripState> states;
 static bool GHOST_IOSStrip_update(void *, const GHOST_IOSStripState &state)
 { states.push_back(state); return tap_stop; }
-''' + cut(strip, 'static const ScrArea *strip_area(') + cut(strip, 'static void strip_place(') +
+''' + cut(strip, 'ScrArea *strip_area_ios(') + cut(strip, 'static void strip_place(') +
             cut(strip, 'static const void *job_owner(') + cut(strip, 'static void job_stop(') +
             cut(strip, 'void wm_strip_update_ios(') + '''
 int main()
@@ -230,6 +232,13 @@ int main()
   }
   CHECK(states[0].center_x == 500 && states[0].top_y == 800 && states[0].max_width == 800);
   CHECK(states[1].center_x == 2000 && states[1].top_y == 900);
+
+  /* The open panel of keys has Cancel and Done, the strip doesn't repeat them. */
+  states.clear();
+  keys_open = true;
+  wm_strip_update_ios(&context);
+  CHECK(states[0].message && !states[0].show_cancel && !states[0].show_done);
+  keys_open = false;
 
   /* A render can be stopped from the strip. */
   states.clear();

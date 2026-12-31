@@ -61,5 +61,10 @@ void tab_tiles_block_ios(const bContext *C,
  */
 void tab_title_ios(Layout &above, Layout &beside, const char *name);
 
+/** The name of the open tab of the sidebar, at a fixed place. */
+void tab_title_button_ios(Block *block, const char *name, int x, int y, int width, int height);
+/** A tab of the sidebar: the icon above the name, on up to two lines, as in the toolbar. */
+void button_sidebar_tab_set_ios(Button *but);
+
 }  // namespace ui
 }  // namespace blender

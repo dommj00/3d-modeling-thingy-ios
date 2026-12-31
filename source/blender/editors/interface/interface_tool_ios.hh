@@ -30,6 +30,7 @@ namespace tool_ios {
 
 /** In points on the screen, at the default resolution scale. */
 constexpr float ICON_SIZE = 24.0f;
+constexpr float SIDEBAR_ICON_SIZE = 20.0f;
 constexpr float LINE_HEIGHT = 13.0f;
 /** Between the icon and the name. */
 constexpr float NAME_GAP = 3.0f;
@@ -147,6 +148,9 @@ void tool_stacked_draw_ios(Button *but,
 inline bool tool_is_stacked_ios(const Button *but, const rcti *rect)
 {
 #if OS_IOS
+  if (but->is_sidebar_tab_ios) {
+    return true;
+  }
   return but->icon != ICON_NONE && but_is_tool(but) && !but->drawstr.empty() &&
          BLI_rcti_size_y(rect) >= 2.2f * UI_UNIT_Y / but->block->aspect;
 #else

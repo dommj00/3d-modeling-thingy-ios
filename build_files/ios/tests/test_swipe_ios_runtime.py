@@ -135,6 +135,9 @@ class SwipeTests(unittest.TestCase):
     def test_what_fits_does_not_scroll(self):
         self.run_case('fits')
 
+    def test_the_sidebar_and_its_tabs_scroll_apart(self):
+        self.run_case('sidebar')
+
     def test_the_toolbar(self):
         self.run_case('toolbar')
 

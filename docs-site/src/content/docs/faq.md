@@ -43,9 +43,9 @@ a double-click, tap three times with the cursor, or twice in touch mode.
 With the cursor, gestures go to the editor under the cursor, not the one under
 your fingers. Move the cursor there first, or use touch mode.
 
-### The wrench button is gone
+### The Keys button is gone
 
-It is off unless you turn it on: tap the **Window and Help** button in the top bar, then **On-Screen Keys**. It also hides while a
+Tap the **Window and Help** button in the top bar and check that **On-Screen Keys** is ticked. It also hides while a
 hardware keyboard is connected, including a keyboard case.
 
 ### How do I finish the Knife tool without a keyboard?

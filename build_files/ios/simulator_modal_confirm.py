@@ -30,7 +30,7 @@ from pathlib import Path
 from simulator_modifier_belt import element_centers
 
 DEVICE_TYPE = "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB"
-HANDLE = "blender_modifier_belt_handle"
+HANDLE = "blender_keys_button"
 KEYS = {"escape": "blender_key_escape", "return": "blender_key_return"}
 OPERATORS = {"knife": "MESH_OT_knife_tool", "line": "GREASE_PENCIL_OT_primitive_line"}
 CASES = {

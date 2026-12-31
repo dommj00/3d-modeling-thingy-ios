@@ -43,6 +43,7 @@
 
 #include "ED_preview_ios.hh"
 #include "ED_screen.hh"
+#include "ED_sidebar_ios.hh"
 
 #include "UI_interface_c.hh"
 #include "UI_interface_icons.hh"
@@ -811,6 +812,9 @@ static float panel_region_offset_x_get(const ARegion *region)
 {
   if (panel_category_tabs_is_visible(region)) {
     if (RGN_ALIGN_ENUM_FROM_MASK(region->alignment) != RGN_ALIGN_RIGHT) {
+#if OS_IOS
+      return ED_sidebar_margin_ios(region, UI_PANEL_CATEGORY_MARGIN_WIDTH);
+#endif
       return UI_PANEL_CATEGORY_MARGIN_WIDTH;
     }
   }
@@ -1897,6 +1901,9 @@ static bool uiAlignPanelStep(ARegion *region, const float factor, const bool dra
   if (BKE_region_panel_categories_search_filter_visible(region)) {
     y = -UI_PANEL_SEARCH_BLOCK_MARGIN_HEIGHT;
   }
+#if OS_IOS
+  y = ED_sidebar_top_ios(region, y);
+#endif
   for (PanelSort &ps : panel_sort) {
     const bool show_background = panel_should_show_background(region, ps.panel->type);
 
@@ -2522,6 +2529,11 @@ void panel_category_active_set_default(ARegion *region, const char *idname)
 
 const char *panel_category_active_get(ARegion *region, bool set_fallback)
 {
+#if OS_IOS
+  if (const char *shown = ED_sidebar_category_ios(region)) {
+    return shown;
+  }
+#endif
   for (PanelCategoryStack &pc_act : region->panels_category_active) {
     if (panel_category_find(region, pc_act.idname)) {
       return pc_act.idname;
@@ -2731,6 +2743,12 @@ int handler_panel_region(bContext *C,
   const Button *region_active_but = region_find_active_but(region);
   const bool region_has_active_button = region_active_but &&
                                         region_active_but->type != ButtonType::Label;
+
+#if OS_IOS
+  if (ED_sidebar_covers_sections_ios(region, event->xy)) {
+    return retval;
+  }
+#endif
 
   for (Block &block : region->runtime->uiblocks) {
     Panel *panel = block.panel;

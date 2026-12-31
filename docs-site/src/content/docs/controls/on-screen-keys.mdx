@@ -1,68 +1,72 @@
 ---
 title: On-screen keys
-description: Use Shift, Ctrl, Alt, Cmd, Esc, and Return without a keyboard, and switch touch mode.
+description: Use Shift, Control, Option, Undo, Cancel, and Done without a keyboard.
 ---
 
 import Clip from '../../../components/Clip.astro';
 
-The keys are off to start with. To turn them on, tap the **Window and Help** button in the top bar, then **On-Screen Keys**. A round
-button with a wrench appears in a corner. Tap it to open the keys, and tap the arrow to put them
-away. The app remembers your choice.
+The **Keys** button is in the bottom right corner of the 3D view, below the toolbar. Tap it to
+open six keys beside it, and tap it again to close them. The app remembers whether they are open.
+If the toolbar is on the left, the button is at the bottom left.
 
 While a tool is waiting for you to finish it, **Cancel** and **Done** appear at the top of the
 3D view, so you don't need the keys for that.
 
-![The open drawer: Help, Touch, Shift, Ctrl, Alt, Cmd, Esc, and Return](/3d-modeling-thingy-ios/overview/on-screen-keys.webp)
-
 | Key | What it's for |
 | --- | --- |
-| **Help** | Opens this guide. |
-| **Cursor** or **Touch** | Switches [touch mode](/3d-modeling-thingy-ios/controls/touch/#touch-mode). |
-| **Shift, Ctrl, Alt, Cmd** | Change your next click or drag. |
-| **Esc, Return** | Cancel or finish the current tool. |
+| **Shift, Control, Option** | Change your next tap or drag. |
+| **Undo** | Undoes the last step, like the Undo button in the top bar. |
+| **Cancel, Done** | Stop or finish the current tool. |
 
-## Shift, Ctrl, Alt, and Cmd
+Each key says what it does right now, with its keyboard name below, for example **Add to
+selection** on Shift with a select tool. A key with only its keyboard name has nothing special to
+do at the moment.
+
+## Shift, Control, and Option
 
 ### For one click
 
-Tap the key, then click. It turns itself off afterwards.
+Tap the key, then tap in the view. The key has a blue outline and turns itself off afterwards.
 
 <Clip name="key-once" caption="Tap Shift, then an object, to add it to the selection." />
 
 ### For many clicks
 
-Double-tap the key to keep it on. A bar under the key shows that it's locked. Tap it again
-to turn it off.
+Double-tap the key to keep it on. It turns solid blue and says **on**. Tap it again to turn it
+off.
 
 <Clip name="key-lock" />
 
 You can also hold a key with one finger while you click or draw with another, or with
-Pencil. For example, hold **Shift** to smooth while sculpting, or **Ctrl** to invert a brush.
+Pencil. For example, hold **Shift** to smooth while sculpting, or **Control** to invert a brush.
 
-In the Outliner, **Ctrl** adds items and **Shift** selects a range. **Cmd** is for shortcuts
-you've set up with Command. Blender's own Command shortcuts also work with **Ctrl**.
+When you select, **Shift** only adds and **Control** only removes. In Edit Mode, a **Control** tap
+selects a path instead.
+
+In the Outliner, **Control** adds items and **Shift** selects a range. There is no Command key;
+Blender's own Command shortcuts also work with **Control**.
+
+Closing the keys, changing mode, opening a file or leaving the app lets every key go.
 
 Tapped and locked keys only apply to clicks and drags. Orbiting and other navigation keep
 working normally in between.
 
-## Esc and Return
+## Undo, Cancel, and Done
 
 Some tools keep running until you confirm them, such as the Knife, Move, Loop Cut, and Grease Pencil's Line, Arc, and Curve. Tap
 **Done** to finish or **Cancel** to stop, at the top of the 3D view. Tools that Return doesn't
-finish, such as adding a cube, only have **Cancel**. **Return** and **Esc** among the on-screen keys
-do the same.
+finish, such as adding a cube, only have **Cancel**. While the keys are open, use their **Cancel**
+and **Done** instead.
+
+While a tool is running, **Undo** is dimmed, except with the Knife, where it takes back the last
+cut.
 
 <Clip name="key-return-knife" />
 
-## Move the wrench
-
-Drag it to any corner. It stays there next time.
-
-<Clip name="drawer-move" />
-
-The keys fade while the cursor is over them, so you can see what's underneath.
-
-## The wrench is gone
+## The Keys button is gone
 
 Check that **On-Screen Keys** is ticked under the **Window and Help** button in the top bar. It also hides while a hardware keyboard is
 connected, including a keyboard case.
+
+[Touch mode](/3d-modeling-thingy-ios/controls/touch/#touch-mode) and this guide are in the
+**Window and Help** menu too.

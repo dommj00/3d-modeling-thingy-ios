@@ -643,6 +643,13 @@ struct ARegionRuntime {
   bool is_kept_ios = false;
   /** Height of the buttons of a toolbar, zero before they were laid out. See `ED_toolbar_ios.hh`. */
   int toolbar_content_height_ios = 0;
+  /* The sidebar with two bars, see `ED_sidebar_ios.hh`. None of this is saved. */
+  bool sidebar_ios = false;
+  bool sidebar_tabs_only_ios = false;
+  int sidebar_tabs_num_ios = 0;
+  int sidebar_open_height_ios = 0;
+  int sidebar_tabs_scroll_ios = 0;
+  int sidebar_shift_ios = 0;
 #endif
 
   /** Runtime for partial redraw, same or smaller than #ARegion::winrct. */

@@ -126,6 +126,26 @@ bool ED_toolbar_is_bar_ios(const ARegion *region_test)
 {
   return region_test->regiontype == RGN_TYPE_TOOLS;
 }
+/* The sidebar: tabs on the right, settings left of them. */
+static bool sidebar = false;
+static bool tabs_scroll = false;
+static int tabs_scrolled = 0;
+bool ED_sidebar_is_bars_ios(const ARegion * /*region*/)
+{
+  return sidebar;
+}
+bool ED_sidebar_on_tabs_ios(const ARegion * /*region*/, const int xy[2])
+{
+  return sidebar && xy[0] >= 330;
+}
+bool ED_sidebar_tabs_can_scroll_ios(const ARegion *region_test, const int xy[2])
+{
+  return tabs_scroll && ED_sidebar_on_tabs_ios(region_test, xy);
+}
+void ED_sidebar_tabs_scroll_ios(ARegion * /*region*/, const int pixels)
+{
+  tabs_scrolled += pixels;
+}
 bool ED_outliner_row_at_ios(const ScrArea * /*area*/, const ARegion *, int, rctf *)
 {
   return row_under;
@@ -646,6 +666,31 @@ static void case_fits()
   CHECK(view_top() == 0.0f);
 }
 
+static void case_sidebar()
+{
+  sidebar = true;
+  under = button(ui::ButtonType::But);
+  /* The settings scroll, and the button under the finger is not used. */
+  press(200, 300);
+  move(0, 100);
+  lift();
+  CHECK(got() == "");
+  CHECK(view_top() == -100.0f && tabs_scrolled == 0);
+  /* Tabs that all fit: nothing scrolls, not even the settings beside them. */
+  press(360, 300);
+  move(0, 100);
+  lift();
+  CHECK(view_top() == -100.0f && tabs_scrolled == 0);
+  got();
+  /* Tabs that don't fit scroll on their own, and no tab is opened by the swipe. */
+  tabs_scroll = true;
+  press(360, 300);
+  move(0, 100);
+  lift();
+  CHECK(got() == "");
+  CHECK(view_top() == -100.0f && tabs_scrolled == 100);
+}
+
 static void case_toolbar()
 {
   under = button(ui::ButtonType::But);
@@ -739,7 +784,9 @@ int main(int argc, char **argv)
   CHECK(argc == 2);
   test_name = argv[1];
   const bool toolbar = test_name == "toolbar";
-  build(toolbar ? SPACE_VIEW3D : SPACE_PROPERTIES, toolbar ? RGN_TYPE_TOOLS : RGN_TYPE_WINDOW);
+  const bool in_view = toolbar || test_name == "sidebar";
+  build(in_view ? SPACE_VIEW3D : SPACE_PROPERTIES,
+        toolbar ? RGN_TYPE_TOOLS : (in_view ? RGN_TYPE_UI : RGN_TYPE_WINDOW));
   const std::pair<const char *, void (*)()> cases[] = {
       {"tap", case_tap},
       {"swipe", case_swipe},
@@ -753,6 +800,7 @@ int main(int argc, char **argv)
       {"mouse", case_mouse},
       {"fits", case_fits},
       {"toolbar", case_toolbar},
+      {"sidebar", case_sidebar},
       {"long_list", case_long_list},
       {"panel_handle", case_panel_handle},
       {"something_else", case_something_else_has_the_say},

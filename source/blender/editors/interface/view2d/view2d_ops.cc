@@ -27,6 +27,7 @@
 #include "WM_types.hh"
 
 #include "ED_screen.hh"
+#include "ED_sidebar_ios.hh"
 
 #include "UI_interface.hh"
 #include "UI_view2d.hh"
@@ -183,6 +184,11 @@ static void view_pan_apply_ex(bContext *C, v2dViewPanData *vpd, float dx, float 
       v2d->cur.ymax += dy;
     }
   }
+#if OS_IOS
+  else if (ED_sidebar_is_bars_ios(vpd->region)) {
+    ED_sidebar_tabs_scroll_ios(vpd->region, -dy);
+  }
+#endif
   else {
     vpd->region->category_scroll -= dy;
   }

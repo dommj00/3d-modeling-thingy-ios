@@ -73,6 +73,7 @@
 #include "ED_object.hh"
 #include "ED_scene.hh"
 #include "ED_screen.hh"
+#include "ED_sidebar_ios.hh"
 #include "ED_screen_types.hh"
 #include "ED_sequencer.hh"
 #include "ED_space_graph.hh"
@@ -3361,6 +3362,9 @@ static wmOperatorStatus region_scale_invoke(bContext *C, wmOperator *op, const w
     copy_v2_v2_int(rmd->orig_xy, event->xy);
     rmd->maxsize = ED_area_max_regionsize(rmd->area, rmd->region, rmd->edge);
     ED_toolbar_resize_begin_ios(rmd->region);
+#if OS_IOS
+    ED_sidebar_resize_begin_ios(rmd->region);
+#endif
 
     /* if not set we do now, otherwise it uses type */
     if (rmd->region->sizex == 0) {
@@ -7764,6 +7768,9 @@ void ED_region_visibility_change_update_animated(bContext *C, ScrArea *area, ARe
 
     region_blend_end(C, region, true);
   }
+#if OS_IOS
+  ED_sidebar_shown_ios(area, region);
+#endif
   screen_layers_panel_region_shown_ios(C, area, region);
   RegionAlphaInfo *rgi = MEM_new_zeroed<RegionAlphaInfo>("RegionAlphaInfo");
 

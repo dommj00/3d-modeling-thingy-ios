@@ -117,9 +117,9 @@ class SplashScriptTests(unittest.TestCase):
             self.assertEqual((menu.before, menu.after), ([], []))
         self.assertFalse(hasattr(self.types.WindowManager, "ios_finger_controls"))
 
-    def test_guide_is_the_help_keys_page_and_the_script_ships(self):
-        belt = (GHOST / "GHOST_IOSModifierBelt.mm").read_text()
-        self.assertEqual(re.search(r'GHOST_IOSHelpURL = @"([^"]+)"', belt).group(1),
+    def test_guide_is_the_help_menu_page_and_the_script_ships(self):
+        topbar = (Path(__file__).resolve().parents[3] / "scripts/startup/bl_ui/space_topbar_ios.py").read_text()
+        self.assertEqual(re.search(r'USER_GUIDE_URL = "([^"]+)"', topbar).group(1),
                          self.module.GUIDE_URL)
         self.assertIn("release/ios/scripts/startup/ios_splash.py", CREATOR.read_text())
 

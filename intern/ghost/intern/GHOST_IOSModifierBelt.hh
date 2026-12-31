@@ -4,16 +4,18 @@
 
 /** \file
  * \ingroup GHOST
- * Native on-screen Shift, Ctrl, Alt, Cmd, Esc and Return keys for touch and Apple Pencil, and the
- * switch between the finger cursor and touch mode.
+ * The Keys button in the corner of the 3D view, and the panel it opens: Shift, Control, Option,
+ * Undo, Cancel and Done, for touch and Apple Pencil. Blender says where it goes and what each key
+ * does at the moment.
  */
 
 #pragma once
 
+#include "GHOST_IOSKeys.hh"
 #include "GHOST_IOSModifierLatch.hh"
 
 /**
- * Belt keys that press and release like their hardware keys. Touch and Pencil users need them to
+ * Keys that press and release like their hardware keys. Touch and Pencil users need them to
  * confirm or cancel tools that wait for Return or Esc, such as the knife.
  */
 enum class GHOST_IOSBeltKey { Escape, Return };
@@ -25,10 +27,7 @@ enum class GHOST_IOSBeltKey { Escape, Return };
 
 @class UIView;
 
-/** Distance from the bottom edge that clears Blender's status bar. */
-inline constexpr CGFloat GHOST_IOS_BELT_BOTTOM_INSET = 40.0f;
-
-/** Receives touches on the belt's keys. Timestamps are `UITouch.timestamp` seconds. */
+/** Receives touches on the keys. Timestamps are `UITouch.timestamp` seconds. */
 @protocol GHOSTIOSModifierBeltDelegate <NSObject>
 - (void)modifierBeltKey:(GHOST_IOSModifier)modifier
                    down:(BOOL)down
@@ -36,18 +35,18 @@ inline constexpr CGFloat GHOST_IOS_BELT_BOTTOM_INSET = 40.0f;
 - (void)modifierBeltKeyCancelled:(GHOST_IOSModifier)modifier;
 /** Esc or Return went down or up. A cancelled touch still reports the release. */
 - (void)modifierBeltActionKey:(GHOST_IOSBeltKey)key down:(BOOL)down;
-/** The belt was hidden, for example because a hardware keyboard connected. */
+/** Undo was tapped. */
+- (void)modifierBeltUndoWithControl:(BOOL)control;
+/** Every key is to be let go: the panel closed, a keyboard connected, the app was left. */
 - (void)modifierBeltDidHide;
 @end
 
 /**
- * Add the belt to \a input_view. It starts collapsed to a small handle in the corner the user
- * last chose. \a bottom_left_inset keeps that corner clear of other native buttons. The delegate
- * is not retained.
+ * Add the button to \a input_view. It is hidden until #GHOST_IOSKeys_update says where it goes.
+ * The delegate is not retained.
  */
 NSObject *GHOST_IOSModifierBelt_create(UIView *input_view,
-                                       id<GHOSTIOSModifierBeltDelegate> delegate,
-                                       CGFloat bottom_left_inset);
+                                       id<GHOSTIOSModifierBeltDelegate> delegate);
 void GHOST_IOSModifierBelt_destroy(NSObject *belt);
 bool GHOST_IOSModifierBelt_containsView(NSObject *belt, UIView *view);
 /** Show each key's state, indexed by #GHOST_IOSModifier. */

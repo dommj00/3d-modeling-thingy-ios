@@ -30,11 +30,13 @@ void GHOST_IOSTouchMode_setEnabled(const bool enabled)
   [NSNotificationCenter.defaultCenter postNotificationName:GHOST_IOSTouchModeChanged object:nil];
 }
 
-static NSString *const GHOST_IOSKeysKey = @"GHOST_IOSOnScreenKeys";
+/* Not the key of the old belt: the button is shown until it is turned off again. */
+static NSString *const GHOST_IOSKeysKey = @"GHOST_IOSKeysButton";
 
 bool GHOST_IOSKeys_shown()
 {
-  return [NSUserDefaults.standardUserDefaults boolForKey:GHOST_IOSKeysKey];
+  NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+  return [defaults objectForKey:GHOST_IOSKeysKey] == nil || [defaults boolForKey:GHOST_IOSKeysKey];
 }
 
 void GHOST_IOSKeys_setShown(const bool shown)

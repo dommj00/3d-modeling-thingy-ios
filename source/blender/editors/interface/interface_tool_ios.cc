@@ -111,13 +111,14 @@ void tool_stacked_draw_ios(Button *but,
   /* Tool icons draw at twice the size, growing to the right of their origin. */
   const BIFIconID icon = button_icon(but);
   const bool is_tool_icon = icon >= BIFICONID_LAST_STATIC;
-  const float icon_scale = ICON_SIZE / text_ios::SCREEN_POINTS /
+  const float icon_size = but->is_sidebar_tab_ios ? SIDEBAR_ICON_SIZE : ICON_SIZE;
+  const float icon_scale = icon_size / text_ios::SCREEN_POINTS /
                            float(is_tool_icon ? ICON_DEFAULT_HEIGHT_TOOLBAR : ICON_DEFAULT_HEIGHT);
   rcti icon_rect = *rect;
-  icon_rect.ymin = rect->ymin + int(place.icon_ymin);
-  icon_rect.ymax = icon_rect.ymin + int(ICON_SIZE * point);
+  icon_rect.ymin = rect->ymin + int(place.icon_ymin + (ICON_SIZE - icon_size) * point / 2.0f);
+  icon_rect.ymax = icon_rect.ymin + int(icon_size * point);
   if (is_tool_icon) {
-    BLI_rcti_translate(&icon_rect, -int(ICON_SIZE * point / 4.0f), 0);
+    BLI_rcti_translate(&icon_rect, -int(icon_size * point / 4.0f), 0);
   }
   uchar shape_color[4];
   copy_v4_v4_uchar(shape_color, color);

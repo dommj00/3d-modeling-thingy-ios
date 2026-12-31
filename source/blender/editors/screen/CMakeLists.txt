@@ -27,6 +27,7 @@ set(SRC
   screen_geometry.cc
   screen_icon_bar_ios.cc
   screen_layers_panel_ios.cc
+  screen_sidebar_ios.cc
   screen_ops.cc
   screen_toolbar_ios.cc
   screen_user_menu.cc

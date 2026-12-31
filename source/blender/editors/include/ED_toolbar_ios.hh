@@ -90,6 +90,16 @@ inline rcti bar_rect(const rcti &strip,
 
 #if OS_IOS
 
+/**
+ * Room to keep free at the bottom of the editor that has the Keys button, in pixels: below the
+ * toolbar, and below the sidebar while the keys are open. Zero for other editors.
+ */
+int ED_keys_reserve_toolbar_ios(const ScrArea *area);
+int ED_keys_reserve_sidebar_ios(const ScrArea *area);
+/** \return true if this changes something, the toolbar and sidebar are then to be placed again. */
+bool ED_keys_reserve_set_ios(const void *window, const ScrArea *area, int toolbar, int sidebar);
+
+
 /** After `draw` is set: the height of the buttons is needed before the toolbar is drawn. */
 void ED_toolbar_regiontype_ios(ARegionType *art);
 
@@ -100,7 +110,10 @@ int ED_toolbar_width_ios(const ARegion *region, int prefsizex);
 /** Before the user drags its edge: start with the width that is shown, and keep the result. */
 void ED_toolbar_resize_begin_ios(ARegion *region);
 /** Makes the space that the toolbar got smaller, and takes the gap from the space for others. */
-void ED_toolbar_place_ios(ARegion *region, int alignment, rcti *overlap_remainder);
+void ED_toolbar_place_ios(const ScrArea *area,
+                          ARegion *region,
+                          int alignment,
+                          rcti *overlap_remainder);
 /** What the toolbar covers for other things in the editor, up to its edge. */
 void ED_toolbar_covered_rect_ios(const ARegion *region, rcti *rect);
 /** Draws the background. \return false if this is not a bar. */

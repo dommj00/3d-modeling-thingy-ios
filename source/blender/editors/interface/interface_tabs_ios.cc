@@ -145,6 +145,21 @@ void tab_title_ios(Layout &above, Layout &beside, const char *name)
   BLI_rctf_resize_x(&but->rect, title_width);
 }
 
+void tab_title_button_ios(
+    Block *block, const char *name, const int x, const int y, const int width, const int height)
+{
+  Button *but = uiDefBut(
+      block, ButtonType::Label, name, x, y, width, height, nullptr, 0.0f, 0.0f, "");
+  but->text_role_ios = text_ios::Role::SectionTitle;
+  but->drawflag |= BUT_TEXT_LEFT;
+}
+
+void button_sidebar_tab_set_ios(Button *but)
+{
+  but->is_sidebar_tab_ios = true;
+  but->text_role_ios = text_ios::Role::Tool;
+}
+
 bool tab_tile_swipe_ios(const bContext *C,
                         ARegion *region,
                         Button *but,

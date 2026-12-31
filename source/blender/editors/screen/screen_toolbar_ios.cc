@@ -42,6 +42,61 @@ static int gap_pixels()
   return int(points_to_units(GAP) * UI_SCALE_FAC);
 }
 
+struct KeysReserve {
+  const void *window = nullptr;
+  const ScrArea *area = nullptr;
+  int toolbar = 0;
+  int sidebar = 0;
+};
+/** One for each window, an iPad has few of them. */
+static KeysReserve keys_reserves[8];
+
+static const KeysReserve *keys_reserve_of(const ScrArea *area)
+{
+  for (const KeysReserve &reserve : keys_reserves) {
+    if (area && reserve.area == area) {
+      return &reserve;
+    }
+  }
+  return nullptr;
+}
+
+int ED_keys_reserve_toolbar_ios(const ScrArea *area)
+{
+  const KeysReserve *reserve = keys_reserve_of(area);
+  return reserve ? reserve->toolbar : 0;
+}
+
+int ED_keys_reserve_sidebar_ios(const ScrArea *area)
+{
+  const KeysReserve *reserve = keys_reserve_of(area);
+  return reserve ? reserve->sidebar : 0;
+}
+
+bool ED_keys_reserve_set_ios(const void *window,
+                             const ScrArea *area,
+                             const int toolbar,
+                             const int sidebar)
+{
+  KeysReserve *entry = nullptr;
+  for (KeysReserve &reserve : keys_reserves) {
+    if (reserve.window == window) {
+      entry = &reserve;
+      break;
+    }
+    if (entry == nullptr && reserve.window == nullptr) {
+      entry = &reserve;
+    }
+  }
+  if (entry == nullptr) {
+    entry = &keys_reserves[0];
+  }
+  const bool changed = entry->area != area || entry->toolbar != toolbar ||
+                       entry->sidebar != sidebar;
+  *entry = {window, area, toolbar, sidebar};
+  return changed;
+}
+
 /* -------------------------------------------------------------------- */
 /** \name Placing
  * \{ */
@@ -69,7 +124,10 @@ void ED_toolbar_resize_begin_ios(ARegion *region)
   }
 }
 
-void ED_toolbar_place_ios(ARegion *region, const int alignment, rcti *overlap_remainder)
+void ED_toolbar_place_ios(const ScrArea *area,
+                          ARegion *region,
+                          const int alignment,
+                          rcti *overlap_remainder)
 {
   if (!ED_toolbar_is_bar_ios(region) || (region->flag & RGN_FLAG_TOO_SMALL)) {
     return;
@@ -79,8 +137,11 @@ void ED_toolbar_place_ios(ARegion *region, const int alignment, rcti *overlap_re
   if (BLI_rcti_size_x(overlap_remainder) <= gap) {
     return;
   }
+  rcti strip = region->winrct;
+  /* Above the Keys button. */
+  strip.ymin = std::min(strip.ymin + ED_keys_reserve_toolbar_ios(area), strip.ymax);
   region->winrct = bar_rect(
-      region->winrct, is_right, gap, region->runtime->toolbar_content_height_ios);
+      strip, is_right, gap, region->runtime->toolbar_content_height_ios);
   if (is_right) {
     overlap_remainder->xmax -= gap;
   }

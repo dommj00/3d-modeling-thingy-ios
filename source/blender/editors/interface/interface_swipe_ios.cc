@@ -38,6 +38,7 @@
 
 #  include "ED_outliner.hh"
 #  include "ED_screen.hh"
+#  include "ED_sidebar_ios.hh"
 #  include "ED_toolbar_ios.hh"
 
 #  include "UI_view2d.hh"
@@ -96,6 +97,8 @@ struct State {
   bool can_scroll = false;
   bool sideways_button = false;
   bool in_list = false;
+  /** On the tabs of the sidebar, which scroll apart from the settings. */
+  bool in_tabs = false;
   /** This touch only stopped the scrolling. */
   bool stops_glide = false;
   float list_rest = 0.0f;
@@ -134,7 +137,7 @@ bool place_valid(const Place &place, const bContext *C, wmWindow *win)
 
 bool region_scrolls_by_finger(const ScrArea *area, const ARegion *region)
 {
-  if (ED_toolbar_is_bar_ios(region)) {
+  if (ED_toolbar_is_bar_ios(region) || ED_sidebar_is_bars_ios(region)) {
     return true;
   }
   if (area->spacetype == SPACE_OUTLINER) {
@@ -389,7 +392,9 @@ bool press_event(bContext *C, wmWindow *win, wmEvent *event)
   state.press.next = state.press.prev = nullptr;
   state.in_list = long_list_at(place.region, event->xy, &row_height) != nullptr;
   state.list_rest = 0.0f;
-  state.can_scroll = state.in_list || view_can_scroll(place.region->v2d);
+  state.in_tabs = ED_sidebar_on_tabs_ios(place.region, event->xy);
+  state.can_scroll = state.in_tabs ? ED_sidebar_tabs_can_scroll_ios(place.region, event->xy) :
+                                     state.in_list || view_can_scroll(place.region->v2d);
   state.sideways_button = but && (ED_toolbar_is_bar_ios(place.region) ||
                                   ELEM(but->type, ButtonType::Num, ButtonType::NumSlider));
   state.speed = {};
@@ -404,6 +409,10 @@ void scroll_by(bContext *C, const int scroll, const int xy[2])
 {
   state.speed.add(BLI_time_now_seconds(), xy[1]);
   if (scroll == 0) {
+    return;
+  }
+  if (state.in_tabs) {
+    ED_sidebar_tabs_scroll_ios(state.place.region, scroll);
     return;
   }
   if (!state.in_list) {
@@ -488,7 +497,7 @@ bool release_event(bContext *C, wmWindow *win, wmEvent *event)
       return true;
     case Phase::Scrolling: {
       const float speed = cancelled ? 0.0f : state.speed.at(BLI_time_now_seconds());
-      if (!state.in_list && std::abs(speed) > 250.0f * UI_SCALE_FAC) {
+      if (!state.in_list && !state.in_tabs && std::abs(speed) > 250.0f * UI_SCALE_FAC) {
         state.glide_place = state.place;
         state.glide_speed = speed;
         state.glide_time = BLI_time_now_seconds();
@@ -607,7 +616,7 @@ bool swipe_event_ios(bContext *C, wmWindow *win, wmEvent *event)
 void swipe_region_draw_ios(const ARegion *region)
 {
   const View2D &v2d = region->v2d;
-  const bool scrolling = (state.phase == Phase::Scrolling && !state.in_list &&
+  const bool scrolling = (state.phase == Phase::Scrolling && !state.in_list && !state.in_tabs &&
                           state.place.region == region) ||
                          (state.glide_timer && state.glide_place.region == region);
   if (scrolling && view_can_scroll(v2d)) {

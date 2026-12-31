@@ -43,6 +43,7 @@
 #  include "GHOST_IOSStrip.hh"
 
 #  include "wm_event_system.hh"
+#  include "wm_keys_ios.hh"
 #  include "wm_strip_ios.hh"
 
 namespace blender {
@@ -99,13 +100,12 @@ static ToolButtons window_tool_buttons(const wmWindow *win)
   return ToolButtons::None;
 }
 
-/** The 3D view, or without one the largest editor. */
-static const ScrArea *strip_area(const bScreen *screen)
+ScrArea *strip_area_ios(bScreen *screen)
 {
-  const ScrArea *best = nullptr;
+  ScrArea *best = nullptr;
   int best_size = 0;
   bool best_is_view = false;
-  for (const ScrArea &area : screen->areabase) {
+  for (ScrArea &area : screen->areabase) {
     const bool is_view = area.spacetype == SPACE_VIEW3D;
     const int size = area.winx * area.winy;
     if (best == nullptr || (is_view && !best_is_view) ||
@@ -122,7 +122,7 @@ static const ScrArea *strip_area(const bScreen *screen)
 /** Below the headers of the editor, between its toolbars. */
 static void strip_place(wmWindow *win, GHOST_IOSStripState &state)
 {
-  const ScrArea *area = strip_area(WM_window_get_active_screen(win));
+  const ScrArea *area = strip_area_ios(WM_window_get_active_screen(win));
   if (area == nullptr) {
     return;
   }
@@ -213,7 +213,9 @@ void wm_strip_update_ios(bContext *C)
       state.progress = WM_jobs_progress(wm, owner);
       state.job_can_stop = true;
     }
-    const ToolButtons buttons = window_tool_buttons(&win);
+    /* The panel of keys has Cancel and Done, they are not shown a second time. */
+    const ToolButtons buttons = wm_keys_panel_is_open_ios(&win) ? ToolButtons::None :
+                                                                  window_tool_buttons(&win);
     state.show_cancel = buttons != ToolButtons::None;
     state.show_done = buttons == ToolButtons::CancelDone;
     state.cancel_label = IFACE_("Cancel");

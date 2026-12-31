@@ -18,6 +18,7 @@ list(APPEND SRC
   intern/GHOST_IOSModifierBelt.mm
   intern/GHOST_IOSModifierLatch.hh
   GHOST_IOSFinger.hh
+  GHOST_IOSKeys.hh
   GHOST_IOSStrip.hh
   GHOST_IOSTextInput.hh
   intern/GHOST_IOSStrip.mm

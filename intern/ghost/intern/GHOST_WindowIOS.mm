@@ -998,9 +998,7 @@ static bool modifierForKey(const GHOST_TKey key, GHOST_TModifierKey &modifier)
   if (window == nullptr || modifier_belt != nil || !GHOST_IOSKeys_shown()) {
     return;
   }
-  /* Child windows have their own native buttons in the bottom-left corner. */
-  modifier_belt = GHOST_IOSModifierBelt_create(
-      window->getView(), self, window->isMainWindow() ? GHOST_IOS_BELT_BOTTOM_INSET : 112.0f);
+  modifier_belt = GHOST_IOSModifierBelt_create(window->getView(), self);
 }
 
 - (void)updateModifierBelt
@@ -1100,6 +1098,34 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
   [self generateKeyEvent:key == GHOST_IOSBeltKey::Return ? GHOST_kKeyEnter : GHOST_kKeyEsc
                     down:down
                     utf8:nullptr];
+}
+
+/* Undo is Command Z, or Control Z for a tool with an undo of its own, without the other keys. */
+- (void)modifierBeltUndoWithControl:(BOOL)control
+{
+  if (system == nullptr || window == nullptr) {
+    return;
+  }
+  GHOST_ModifierKeys keys;
+  system->getModifierKeys(keys);
+  GHOST_TModifierKey lifted[GHOST_kModifierKeyNum];
+  int lifted_num = 0;
+  for (int i = 0; i < GHOST_kModifierKeyNum; i++) {
+    const GHOST_TModifierKey key = GHOST_TModifierKey(i);
+    if (keys.get(key)) {
+      lifted[lifted_num++] = key;
+      [self generateKeyEvent:GHOST_ModifierKeys::getModifierKeyCode(key) down:false utf8:nullptr];
+    }
+  }
+  const GHOST_TKey modifier = GHOST_ModifierKeys::getModifierKeyCode(
+      control ? GHOST_kModifierKeyLeftControl : GHOST_kModifierKeyLeftOS);
+  [self generateKeyEvent:modifier down:true utf8:nullptr];
+  [self generateKeyEvent:GHOST_kKeyZ down:true utf8:nullptr];
+  [self generateKeyEvent:GHOST_kKeyZ down:false utf8:nullptr];
+  [self generateKeyEvent:modifier down:false utf8:nullptr];
+  for (int i = 0; i < lifted_num; i++) {
+    [self generateKeyEvent:GHOST_ModifierKeys::getModifierKeyCode(lifted[i]) down:true utf8:nullptr];
+  }
 }
 
 - (void)modifierBeltDidHide
@@ -1652,7 +1678,10 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
 - (bool)beganOnStrip:(UITouch *)touch
 {
   if (touch.phase == UITouchPhaseBegan) {
-    if (GHOST_IOSStrip_containsView(window->getView(), touch.view)) {
+    /* A finger holding a key is no finger on Blender either. */
+    if (GHOST_IOSStrip_containsView(window->getView(), touch.view) ||
+        GHOST_IOSModifierBelt_containsView(modifier_belt, touch.view))
+    {
       g_strip_touches.insert(touch);
     }
     else {

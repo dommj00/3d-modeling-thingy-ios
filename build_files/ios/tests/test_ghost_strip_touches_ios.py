@@ -141,6 +141,13 @@ struct GHOST_WindowIOS {
 };
 
 static const char strip_key = 0;
+
+/* The keys, which count like the strip. */
+static UIView *modifier_belt = nil;
+static bool GHOST_IOSModifierBelt_containsView(UIView *belt, UIView *view)
+{
+  return belt != nil && [view isDescendantOfView:belt];
+}
 '''
 
 VIEWS = r'''
@@ -266,10 +273,43 @@ int main()
 }
 ''')
 
+    def test_a_finger_holding_a_key_is_no_finger_on_blender(self):
+        self.run_program(PRELUDE + finger_counters() + r'''
+static bool GHOST_IOSStrip_containsView(UIView *, UIView *) { return false; }
+@interface Window : NSObject {
+ @public
+  GHOST_WindowIOS *window;
+  Recognizer *pan_gesture_recognizer;
+  BOOL touch_drag_active;
+}
+@end
+@implementation Window
+''' + optional(WINDOW, '- (bool)beganOnStrip:(UITouch *)touch') + method(WINDOW, '- (void)trackFingers:(UIEvent *)event') + r'''
+@end
+''' + VIEWS + r'''
+int main()
+{
+  GHOST_WindowIOS ghost = {view_in(nil)};
+  Window *win = [[Window alloc] init];
+  win->window = &ghost;
+  win->pan_gesture_recognizer = [[Recognizer alloc] init];
+  modifier_belt = view_in(ghost.canvas);
+  UIView *key = view_in(modifier_belt);
+  UITouch *holding = touch_on(key);
+  [win trackFingers:event_of(@[ holding ])];
+  CHECK(GHOST_IOSFinger_downCount() == 0 && g_touch_count == 0);
+  /* The other finger draws: it is the only finger, its drag goes on. */
+  holding->phase = UITouchPhaseStationary;
+  UITouch *drawing = touch_on(ghost.canvas);
+  [win trackFingers:event_of(@[ holding, drawing ])];
+  CHECK(GHOST_IOSFinger_downCount() == 1 && g_touch_count == 1);
+  return 0;
+}
+''')
+
     def test_blender_does_not_get_a_touch_on_the_strip(self):
         self.run_program(PRELUDE + cut(STRIP, 'bool GHOST_IOSStrip_containsView(') + finger_counters() + r'''
 static bool GHOST_IOSFileAccess_containsView(id, UIView *) { return false; }
-static bool GHOST_IOSModifierBelt_containsView(id, UIView *) { return false; }
 enum class GHOST_IOSPointerSource { Hardware };
 struct Pointer {
   int moves = 0, presses = 0;

@@ -692,3 +692,41 @@ closing the edit committed that copy. A test reproduced it first: the result was
   really sends, the space bar, dictation, and line breaks in text boxes need the iPad.
 
 737 tests pass. The changed files compile for iPad; nothing was linked or built into an app.
+
+### iPad test of those two fixes, 2026-12-31 (portrait)
+
+Mani built them and tested on the iPad: "Everything works as expected. The dropdown menu is not as wide."
+The tool lists, editing numbers, and all of step 9 are OK on the iPad. Landscape was not mentioned.
+
+## Step 10: sidebar and keys
+
+Read `step-10-sidebar-and-keys.md`. One plan for both parts, approved with both recommendations (on-screen
+Shift only adds and Control only removes; the open sidebar ends 8 above the open Keys panel) and three
+additions: the same add/remove rule in Edit Mode where the key says so and for box, circle and lasso; the
+tabs-only and hidden-Animation states never reach a saved file; Undo never goes below a running tool.
+
+**Built (not confirmed on iPad).**
+
+- Sidebar: two rounded bars beside the toolbar (tabs, then the open tab). Only the 3D view has them, and
+  only with overlapping regions on. New: `screen_sidebar_ios.cc`, `ED_sidebar_ios.hh`. The tabs-only and
+  hidden-tab states are runtime values; the saved size, flags and active tab don't change. Only dragging its
+  edge writes a width.
+- Keys: the round wrench button is now a Keys button under the toolbar with a 3x2 panel. Corner dragging,
+  the Command, Touch/Cursor and Help keys are gone from it. New: `GHOST_IOSKeys.hh`, `wm_keys_ios.cc`,
+  `view3d_select_keys_ios.cc`. New setting key `GHOST_IOSKeysButton`, shown by default.
+- Undo is dimmed while any modal operator runs, add-on ones included. The knife gets its own undo.
+- A finger on the button or a key no longer counts as a finger on the view.
+
+**Sizes**, from the region layout of `area.cc` in a test view 820 x 1100 at interface scale 1, in points:
+tabs bar 64 x 260 (four tabs); open sidebar 358 wide; it ends 8 after its sections (sections ending 420
+down gave 426) and is never shorter than the tabs. Before, the sidebar was 347 wide and 1100 high. A long
+toolbar ended 8 above the bottom before, and ends 84 above it now, 8 above the Keys button. Section heights
+were given to the test, not measured from real settings.
+
+**Tests.** 760 pass. New: `test_sidebar_ios_runtime.py`,
+`test_ghost_keys_view_ios.py` (the real view through Mac Catalyst), `test_keys_names_and_selection_ios.py`.
+Changed files compile for iPad; nothing was linked or built into an app. `simulator_modifier_belt.py` and
+`simulator_modal_confirm.py` were updated for the new controls and have not been run.
+
+**Open.** `drawer-move` (moving the wrench) and the `key-once` / `key-lock` clips in the user guide still
+show the old controls.

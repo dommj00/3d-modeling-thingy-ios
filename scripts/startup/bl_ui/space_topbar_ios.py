@@ -270,7 +270,7 @@ def draw_statusbar_toggle(layout):
 
 
 def _draw_finger_settings(layout):
-    """What the round button with the wrench did that has no other place."""
+    """Touch or Cursor, the Keys button and the user guide."""
     touch = _ios_setting("enabled")
     layout.label(text="Finger Control")
     for text, is_touch in (("Touch", True), ("Cursor", False)):
@@ -304,7 +304,7 @@ class WM_OT_ios_finger_control(Operator):
 class WM_OT_ios_on_screen_keys_toggle(Operator):
     bl_idname = "wm.ios_on_screen_keys_toggle"
     bl_label = "On-Screen Keys"
-    bl_description = "Show the round button with Shift, Ctrl, Alt, Cmd, Esc and Return"
+    bl_description = "Show the Keys button with Shift, Control, Option, Undo, Cancel and Done"
     bl_options = {'INTERNAL'}
 
     def execute(self, _context):
