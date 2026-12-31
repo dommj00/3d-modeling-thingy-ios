@@ -14,7 +14,7 @@
 #include "GHOST_IOSStrip.hh"
 #include "GHOST_WindowIOS.hh"
 
-/** A column of rows that takes touches on its rows only, not on the space around them. */
+/** A column of rows that takes touches on its rows and between them, not on the space beside them. */
 @interface GHOSTIOSStripView : UIStackView {
  @public
   UIStackView *tool_row;
@@ -35,18 +35,26 @@
 
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event
 {
+  UIView *above = nil;
   for (UIView *row in self.arrangedSubviews) {
-    if (!row.hidden && [row pointInside:[self convertPoint:point toView:row] withEvent:event]) {
+    if (row.hidden) {
+      continue;
+    }
+    if ([row pointInside:[self convertPoint:point toView:row] withEvent:event]) {
       return YES;
     }
+    /* The gap under the row above is the strip's too. */
+    if (above) {
+      const CGRect both = CGRectUnion(above.frame, row.frame);
+      if (point.y >= CGRectGetMaxY(above.frame) && point.y < CGRectGetMinY(row.frame) &&
+          point.x >= CGRectGetMinX(both) && point.x < CGRectGetMaxX(both))
+      {
+        return YES;
+      }
+    }
+    above = row;
   }
   return NO;
-}
-
-- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event
-{
-  UIView *hit = [super hitTest:point withEvent:event];
-  return hit == self ? nil : hit;
 }
 
 - (void)tapCancel
@@ -135,6 +143,12 @@
 @end
 
 static const char strip_key = 0;
+
+bool GHOST_IOSStrip_containsView(UIView *canvas, UIView *view)
+{
+  UIView *strip = canvas ? objc_getAssociatedObject(canvas, &strip_key) : nil;
+  return strip != nil && view != nil && [view isDescendantOfView:strip];
+}
 
 static NSString *text_or_empty(const char *text)
 {

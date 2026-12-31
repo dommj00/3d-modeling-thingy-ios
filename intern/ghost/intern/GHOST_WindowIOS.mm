@@ -15,6 +15,7 @@
 #include "GHOST_IOSKeyLayout.hh"
 #include "GHOST_IOSModifierBelt.hh"
 #include "GHOST_IOSModifierLatch.hh"
+#include "GHOST_IOSStrip.hh"
 #include "GHOST_IOSPencilContact.hh"
 #include "GHOST_IOSFinger.hh"
 #include "GHOST_IOSTouchMode.hh"
@@ -40,6 +41,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <unordered_set>
 #include <unordered_map>
 
 // #define IOS_INPUT_LOGGING
@@ -113,6 +115,8 @@ typedef struct UserInputEvent {
 static uint64_t g_finger_down_count = 0;
 static bool g_finger_claimed = false;
 static int g_touch_count = 0;
+/* Touches that landed on the floating strip. They stay the strip's until they end. */
+static std::unordered_set<const void *> g_strip_touches;
 
 uint64_t GHOST_IOSFinger_downCount()
 {
@@ -561,6 +565,7 @@ static GHOST_TabletData finger_data(const float kind)
 - (void)handleTap4F:(GHOSTUITapGestureRecognizer *)sender;
 - (void)handlePan:(GHOSTUIPanGestureRecognizer *)sender;
 - (void)handleFingerHold:(GHOSTUILongPressGestureRecognizer *)sender;
+- (bool)beganOnStrip:(UITouch *)touch;
 - (void)trackFingers:(UIEvent *)event;
 - (void)handlePencilDrag:(GHOSTUIPanGestureRecognizer *)sender;
 - (void)handlePan2f:(GHOSTUIPanGestureRecognizer *)sender;
@@ -1584,6 +1589,9 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
   if (GHOST_IOSModifierBelt_containsView(modifier_belt, touch.view)) {
     return NO;
   }
+  if (GHOST_IOSStrip_containsView(window ? window->getView() : nil, touch.view)) {
+    return NO;
+  }
   return YES;
 }
 
@@ -1628,6 +1636,20 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
 /* Pointer buttons must reach Blender before UIKit decides whether a movement is a pan.
  * With pointer lock, GameController owns mouse input. Without it, UIKit supplies absolute
  * pointing and a snapshot of all held buttons, including secondary and middle buttons. */
+/** Whether a touch landed on the floating strip, which decides for as long as it lasts. */
+- (bool)beganOnStrip:(UITouch *)touch
+{
+  if (touch.phase == UITouchPhaseBegan) {
+    if (GHOST_IOSStrip_containsView(window->getView(), touch.view)) {
+      g_strip_touches.insert(touch);
+    }
+    else {
+      g_strip_touches.erase(touch);
+    }
+  }
+  return g_strip_touches.count(touch) != 0;
+}
+
 - (void)trackFingers:(UIEvent *)event
 {
   UIView *canvas = window->getView();
@@ -1635,7 +1657,13 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
   int touching = 0;
   bool landed = false;
   for (UITouch *touch in event.allTouches) {
+    /* The strip's own touches are no finger on Blender: its buttons must stay under them. */
+    const bool on_strip = [self beganOnStrip:touch];
     if (touch.phase == UITouchPhaseEnded || touch.phase == UITouchPhaseCancelled) {
+      g_strip_touches.erase(touch);
+      continue;
+    }
+    if (on_strip) {
       continue;
     }
     touching++;
@@ -1690,7 +1718,7 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
            (touch.view == close_window_button ||
             [touch.view isDescendantOfView:close_window_button])) ||
           GHOST_IOSFileAccess_containsView(file_access_controls, touch.view) ||
-          GHOST_IOSModifierBelt_containsView(modifier_belt, touch.view))
+          GHOST_IOSModifierBelt_containsView(modifier_belt, touch.view) || [self beganOnStrip:touch])
       {
         continue;
       }
@@ -1755,7 +1783,8 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
   [super touchesBegan:touches withEvent:event];
 
   for (UITouch *touch in touches) {
-    if (touch.type == UITouchTypePencil) {
+    /* A row of the strip passes its touches up to here. */
+    if (touch.type == UITouchTypePencil && !(window && [self beganOnStrip:touch])) {
       [self updateTabletDataFromTouch:touch];
       const CGPoint point = [self scaledPencilPoint:touch];
       pencil_contact.touchBegan(point.x, point.y);

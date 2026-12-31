@@ -36,3 +36,10 @@ struct GHOST_IOSStripState {
  * \return true if the button to stop the job was tapped since the last call.
  */
 bool GHOST_IOSStrip_update(void *ghost_window, const GHOST_IOSStripState &state);
+
+#ifdef __OBJC__
+@class UIView;
+
+/** Whether a view is the strip of this canvas, or in it. Touches there are not for Blender. */
+bool GHOST_IOSStrip_containsView(UIView *canvas, UIView *view);
+#endif

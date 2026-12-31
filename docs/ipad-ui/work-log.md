@@ -580,15 +580,14 @@ All of step 8.
 
 ### Status
 
-Parts A to F are written, with the five changes from the plan approval. Desktop tests pass (733) and the
-changed C++ and Objective-C++ files compile for iPad and Mac. Nothing was linked, no iPad build was made,
-and nothing of step 9 is confirmed on iPad.
+Parts A to F are written, with the five changes from the plan approval, and the two strip bugs below are
+fixed. Desktop tests pass (736) and the changed C++ and Objective-C++ files compile for iPad. Nothing was
+linked, no iPad build was made, and nothing of step 9 is confirmed on iPad.
 
-### Not as approved: the lowest 20 points
+### The lowest 20 points: decided
 
-The approved plan said that editors reach the screen edge but nothing tappable sits in the lowest 20 points,
-where the home indicator is. The first half is built. The second is not: a list row or button at the very
-bottom can sit under the indicator. Open until the user decides.
+The approved plan also said that nothing tappable sits in the lowest 20 points, where the home indicator is.
+That half was not built. Mani decided to leave the lowest 20 points as they are, with no empty strip.
 
 ### What was built
 
@@ -643,4 +642,17 @@ From Blender's usual keys, not tried on iPad.
 - The new bevel header line read a name before it was set, which crashed the test run of the real code.
 - The iPad settings file no longer built on a Mac, which one test does.
 
+### Two bugs found in review of the floating strip, fixed
 
+1. The strip hid its own buttons under the finger. A touch on the strip counted as a finger on Blender, so
+   the next pass of the main loop saw a touch and took Cancel and Done away. With a message or job shown too,
+   the row closed up and the tap ended outside the button. Fix: a touch that lands on the strip is remembered
+   until it ends and counts neither as a touch, as a new finger, nor as a second finger.
+2. Touches on the strip could reach Blender, because only the close button, file access controls and on-screen
+   keys were excluded. Fix: the new `GHOST_IOSStrip_containsView()` excludes the strip from the gesture
+   recognizers and the mouse (indirect pointer) handling, and from the window's Pencil handler, which gets
+   touches passed up by the message and progress rows. The 6-point gaps between rows are now part of the
+   strip. Beside a narrow row, touches still go to the view.
+
+`test_ghost_strip_touches_ios.py` runs the real methods with stand-in views and touches. It failed before the
+fix. Pointer hover and trackpad scrolling over the strip are not touches and were not changed.
