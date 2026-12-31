@@ -72,8 +72,10 @@ bool GHOST_IOSSaveSheet_open(void *ghost_window, const GHOST_IOSSaveSheetState &
  */
 GHOST_IOSSaveResult GHOST_IOSSaveSheet_update(void *ghost_window,
                                               const std::vector<GHOST_IOSSaveFolder> &folders);
-/** Change the name in the open sheet. */
-void GHOST_IOSSaveSheet_setName(void *ghost_window, const std::string &name);
+/** Change the name and the extension in the open sheet. */
+void GHOST_IOSSaveSheet_setName(void *ghost_window,
+                                const std::string &name,
+                                const std::string &extension);
 void GHOST_IOSSaveSheet_close(void *ghost_window);
 
 /** The folder a file was last saved in, one for `.blend` files and one for exports. */

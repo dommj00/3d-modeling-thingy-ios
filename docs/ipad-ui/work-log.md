@@ -859,3 +859,20 @@ and rerun. Parts A and B had tests that failed first. New: `test_keys_window_ios
 `test_file_places_ios.py`, `test_save_sheet_events_ios.py`, `test_save_sheet_view_ios.py`, and the
 simulator case `save-sheet` (`simulator_save_sheet.py`), **not run yet**. Changed files compile for iPad;
 nothing was linked. Simulator libraries build under `/Volumes/BuildDrive/build/simulator`.
+
+### Review of step 12, parts A to C: four fixes (2026-12-31, not confirmed on iPad)
+
+Each was reproduced by a failing test first, with stand-ins (not inside the app).
+
+1. **An extension that changed on Save** did not reach the sheet, so a second tap wrote over a file without
+   asking. The sheet now gets the new extension and shows Replace.
+2. **`/private/var` and `/var`** made a second Documents row showing the container ID. Folders are compared
+   without `/private` (`plain_path()` moved to `intern/ghost/GHOST_IOSPlainPath.hh` so both sides use it).
+   A granted Documents gets no second row, and container IDs are never shown.
+3. **Browsing for a render output folder** opened the save sheet. The two browse buttons now get the file
+   screen. The other operators marked as saving do write a file.
+4. **An unreachable folder** stayed dimmed. The open sheet looks again every 2 seconds and when a folder is
+   picked, including whether it can now be written.
+
+792 tests pass. Changed files compile for iPad; nothing was linked. The simulator save case has not run:
+the app is not built yet.

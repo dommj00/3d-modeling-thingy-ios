@@ -84,6 +84,9 @@ class SaveSheetEventsTest(unittest.TestCase):
     def test_a_failed_save_says_so_in_plain_words(self):
         self.run_case('errors')
 
+    def test_a_folder_is_the_same_however_it_is_written(self):
+        self.run_case('spelling')
+
     def test_several_files_and_folders_get_the_file_screen(self):
         self.run_case('several')
 

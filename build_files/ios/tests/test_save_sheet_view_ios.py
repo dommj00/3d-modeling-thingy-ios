@@ -172,6 +172,42 @@ int main()
     CHECK(CGRectGetMaxY(on_screen(sheet, sheet->save_button)) < 392);
     CHECK(sheet->scroll.contentSize.height > sheet->scroll.bounds.size.height);
 
+    /* Documents written the other way is still "Blender folder". */
+    NSString *real = [NSString stringWithUTF8String:realpath(documents.UTF8String, nullptr)];
+    CHECK([real hasPrefix:@"/private/var/"]);
+    state.folders[0].path = [real substringFromIndex:8].UTF8String;
+    state.folder = real.UTF8String;
+    sheet = open(state);
+    CHECK(rgb(rows(sheet)[0].backgroundColor, 0x24365e) && sheet->save_button.enabled);
+    [sheet documentPicker:nil didPickDocumentsAtURLs:@[ [NSURL fileURLWithPath:real] ]];
+    settle(sheet);
+    CHECK(rows(sheet).count == 3 && sheet->claiming.empty() && sheet->save_button.enabled);
+    CHECK(rgb(rows(sheet)[0].backgroundColor, 0x24365e));
+
+    /* A folder that comes back can be used again, in the sheet that is open. */
+    NSString *drive = [real.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"drive"];
+    state.folders.push_back({drive.UTF8String, "Drive", "Files", false, false});
+    state.folder = drive.UTF8String;
+    GHOST_WindowIOS window;
+    window.view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 820, 1180)];
+    sheet = open(state);
+    objc_setAssociatedObject(window.view, &sheet_key, sheet, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    CHECK(!((UIControl *)rows(sheet)[2]).enabled && !sheet->save_button.enabled);
+    [NSFileManager.defaultManager createDirectoryAtPath:drive withIntermediateDirectories:YES attributes:nil error:nil];
+    for (int i = 0; i < 16; i++) {
+      GHOST_IOSSaveSheet_update(&window, state.folders);
+      settle(sheet);
+    }
+    CHECK(((UIControl *)rows(sheet)[2]).enabled && sheet->save_button.enabled);
+    /* And picked again. */
+    [NSFileManager.defaultManager removeItemAtPath:drive error:nil];
+    sheet = open(state);
+    CHECK(!((UIControl *)rows(sheet)[2]).enabled);
+    [NSFileManager.defaultManager createDirectoryAtPath:drive withIntermediateDirectories:YES attributes:nil error:nil];
+    [sheet documentPicker:nil didPickDocumentsAtURLs:@[ [NSURL fileURLWithPath:drive] ]];
+    settle(sheet);
+    CHECK(((UIControl *)rows(sheet)[2]).enabled && sheet->save_button.enabled);
+
     [sheet cancelTapped];
     CHECK(sheet->result.action == GHOST_IOSSaveAction::Cancel);
     sheet->result = {};
@@ -189,7 +225,8 @@ class SaveSheetViewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='blender-save-view-') as temporary:
             directory = Path(temporary).resolve()
             for name in ('intern/GHOST_IOSSaveSheet.mm', 'intern/GHOST_IOSColors.hh',
-                         'intern/GHOST_IOSFileAccess.hh', 'GHOST_IOSSaveSheet.hh'):
+                         'intern/GHOST_IOSFileAccess.hh', 'GHOST_IOSSaveSheet.hh',
+                         'GHOST_IOSPlainPath.hh'):
                 shutil.copy(GHOST / name, directory)
             (directory / 'GHOST_WindowIOS.hh').write_text(
                 '#pragma once\n#import <UIKit/UIKit.h>\nstruct GHOST_IWindow {};\n'

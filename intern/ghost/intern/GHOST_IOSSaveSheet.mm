@@ -14,8 +14,11 @@
 #import <objc/runtime.h>
 
 #include <algorithm>
+#include <cstdlib>
+#include <unistd.h>
 
 #import "GHOST_IOSColors.hh"
+#include "GHOST_IOSPlainPath.hh"
 #import "GHOST_IOSFileAccess.hh"
 #import "GHOST_WindowIOS.hh"
 
@@ -46,12 +49,9 @@ std::string utf8(NSString *string)
   return chars ? chars : "";
 }
 
-std::string without_slash(std::string path)
+bool same_folder(const std::string &a, const std::string &b)
 {
-  while (path.size() > 1 && path.back() == '/') {
-    path.pop_back();
-  }
-  return path;
+  return GHOST_IOS_plainPath(a) == GHOST_IOS_plainPath(b);
 }
 
 using ghost_ios_colors::color;
@@ -111,6 +111,11 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
   bool is_folder;
   std::string checked_path;
   std::vector<std::string> unreachable;
+  /** Rows that Blender could not write to when it claimed them, and can now. */
+  std::vector<std::string> writable_again;
+  /** Folders being looked at: a provider that hangs is not asked again meanwhile. */
+  std::vector<std::string> checking;
+  CFTimeInterval checked_at;
 
   UIView *card;
   UIView *bar;
@@ -120,6 +125,7 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
   UIButton *save_button;
   UIView *field;
   UITextField *name_field;
+  UILabel *extension_label;
   UILabel *exists_label;
   UIStackView *folder_group;
   UISwitch *smaller_switch;
@@ -334,6 +340,7 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
        forControlEvents:UIControlEventEditingChanged];
   UILabel *extension = label(state.extension, 19.0, ghost_ios_colors::TEXT_SECONDARY,
                              UIFontWeightRegular);
+  extension_label = extension;
   [extension setContentCompressionResistancePriority:UILayoutPriorityRequired
                                              forAxis:UILayoutConstraintAxisHorizontal];
   [extension setContentHuggingPriority:UILayoutPriorityRequired
@@ -476,7 +483,7 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
 - (const GHOST_IOSSaveFolder *)chosen
 {
   for (const GHOST_IOSSaveFolder &folder : state.folders) {
-    if (without_slash(folder.path) == without_slash(state.folder)) {
+    if (same_folder(folder.path, state.folder)) {
       return &folder;
     }
   }
@@ -486,6 +493,12 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
 - (bool)isUnreachable:(const std::string &)path
 {
   return std::find(unreachable.begin(), unreachable.end(), path) != unreachable.end();
+}
+
+- (bool)canWrite:(const GHOST_IOSSaveFolder &)folder
+{
+  return folder.writable || std::find(writable_again.begin(), writable_again.end(), folder.path) !=
+                                writable_again.end();
 }
 
 - (void)rebuildFolders
@@ -498,12 +511,12 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
     rows.push_back({claiming, claiming_name, "", false, false});
   }
   for (const GHOST_IOSSaveFolder &folder : rows) {
-    const bool chosen = without_slash(folder.path) == without_slash(state.folder);
+    const bool chosen = same_folder(folder.path, state.folder);
     const bool waiting = folder.path == claiming;
     const bool gone = [self isUnreachable:folder.path];
     std::string detail = gone ? state.labels.unreachable :
-                         (!folder.writable && !waiting) ? state.labels.read_only :
-                                                          folder.detail;
+                         (![self canWrite:folder] && !waiting) ? state.labels.read_only :
+                                                                 folder.detail;
     UIView *mark = chosen ? symbol(@"checkmark", ghost_ios_colors::ACTIVE_OUTLINE) : nil;
     if (waiting) {
       UIActivityIndicatorView *spinner = [[[UIActivityIndicatorView alloc]
@@ -519,7 +532,7 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
                                separator:true];
     row->path = folder.path;
     row.backgroundColor = chosen ? color(ROW_CHOSEN) : UIColor.clearColor;
-    row.enabled = !gone && (folder.writable || waiting);
+    row.enabled = !gone && ([self canWrite:folder] || waiting);
     row.alpha = row.enabled ? 1.0 : 0.4;
     if (chosen) {
       row.accessibilityTraits |= UIAccessibilityTraitSelected;
@@ -565,7 +578,7 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
 - (std::string)path
 {
   const std::string name = [self fileName];
-  return name.empty() ? "" : without_slash(state.folder) + "/" + name;
+  return name.empty() ? "" : GHOST_IOS_plainPath(state.folder) + "/" + name;
 }
 
 /** Look in the background whether the name is taken: a provider can be slow. */
@@ -599,7 +612,7 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
 {
   const GHOST_IOSSaveFolder *folder = [self chosen];
   const std::string path = [self path];
-  return !path.empty() && claiming.empty() && folder && folder->writable &&
+  return !path.empty() && claiming.empty() && folder && [self canWrite:*folder] &&
          ![self isUnreachable:folder->path] && checked_path == path && !is_folder;
 }
 
@@ -621,22 +634,63 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
   }
 }
 
+/** Look in the background whether each folder is there and, if it was not writable, is now. */
 - (void)checkReachable
 {
+  checked_at = CACurrentMediaTime();
   for (const GHOST_IOSSaveFolder &folder : state.folders) {
+    if (std::find(checking.begin(), checking.end(), folder.path) != checking.end()) {
+      continue;
+    }
+    checking.push_back(folder.path);
     NSString *path = text(folder.path);
+    const bool try_writing = !folder.writable;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
       BOOL directory = NO;
-      const BOOL found = [NSFileManager.defaultManager fileExistsAtPath:path
-                                                            isDirectory:&directory];
-      if (!(found && directory)) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-          unreachable.push_back(utf8(path));
-          [self rebuildFolders];
-          [self refresh];
-        });
+      const bool found = [NSFileManager.defaultManager fileExistsAtPath:path
+                                                            isDirectory:&directory] &&
+                         directory;
+      bool written = false;
+      if (found && try_writing) {
+        std::string file = utf8(path) + "/.blender_write_XXXXXX";
+        const int handle = mkstemp(file.data());
+        if (handle >= 0) {
+          close(handle);
+          unlink(file.c_str());
+          written = true;
+        }
       }
+      dispatch_async(dispatch_get_main_queue(), ^{
+        [self checked:utf8(path) found:found written:written];
+      });
     });
+  }
+}
+
+- (void)checked:(const std::string &)path found:(bool)found written:(bool)written
+{
+  checking.erase(std::remove(checking.begin(), checking.end(), path), checking.end());
+  const bool was_gone = [self isUnreachable:path];
+  bool changed = was_gone == found;
+  if (changed) {
+    if (found) {
+      unreachable.erase(std::remove(unreachable.begin(), unreachable.end(), path),
+                        unreachable.end());
+    }
+    else {
+      unreachable.push_back(path);
+    }
+  }
+  if (written &&
+      std::find(writable_again.begin(), writable_again.end(), path) == writable_again.end())
+  {
+    writable_again.push_back(path);
+    changed = true;
+  }
+  if (changed) {
+    [self rebuildFolders];
+    /* Whether the name is taken there, too. */
+    [self nameChanged];
   }
 }
 
@@ -709,6 +763,7 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
   const std::string path = utf8(url.path);
   state.folder = path;
   claiming = "";
+  [self checkReachable];
   if ([self chosen] == nullptr) {
     /* Selected, but Save waits until it is claimed and tried. */
     claiming = path;
@@ -793,25 +848,34 @@ GHOST_IOSSaveResult GHOST_IOSSaveSheet_update(void *ghost_window,
     changed = folders[i].path != sheet->state.folders[i].path ||
               folders[i].writable != sheet->state.folders[i].writable;
   }
+  if (!changed && CACurrentMediaTime() - sheet->checked_at > 2.0) {
+    /* A drive can be plugged in, or a provider come back, while the sheet is open. */
+    [sheet checkReachable];
+  }
   if (changed) {
     sheet->state.folders = folders;
     for (const GHOST_IOSSaveFolder &folder : folders) {
-      if (without_slash(folder.path) == without_slash(sheet->claiming)) {
+      if (same_folder(folder.path, sheet->claiming)) {
         sheet->claiming = "";
       }
     }
     [sheet rebuildFolders];
     [sheet nameChanged];
+    [sheet checkReachable];
   }
   const GHOST_IOSSaveResult result = sheet->result;
   sheet->result = {};
   return result;
 }
 
-void GHOST_IOSSaveSheet_setName(void *ghost_window, const std::string &name)
+void GHOST_IOSSaveSheet_setName(void *ghost_window,
+                                const std::string &name,
+                                const std::string &extension)
 {
   GHOSTIOSSaveSheetController *sheet = sheet_of(ghost_window);
   if (sheet) {
+    sheet->state.extension = extension;
+    sheet->extension_label.text = text(extension);
     sheet->name_field.text = text(name);
     [sheet nameChanged];
   }

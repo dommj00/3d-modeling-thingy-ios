@@ -45,6 +45,8 @@ namespace fs = std::filesystem;
 
 namespace blender {
 
+typedef unsigned char uchar;
+
 struct CLG_LogRef {
   const char *name;
 };
@@ -324,7 +326,19 @@ static void WM_operator_name_call(bContext *, const char *, wm::OpCallContext, v
 /* The folders, and the native sheet. */
 static std::string documents, granted;
 const char *BKE_appdir_folder_default() { return documents.c_str(); }
-std::vector<IOSGrantedFolder> ED_fsmenu_ios_granted_folders() { return {{granted, "3D characters", true}}; }
+static std::vector<IOSGrantedFolder> more_granted;
+std::vector<IOSGrantedFolder> ED_fsmenu_ios_granted_folders()
+{
+  std::vector<IOSGrantedFolder> folders = {{granted, "3D characters", true}};
+  folders.insert(folders.end(), more_granted.begin(), more_granted.end());
+  return folders;
+}
+/* `/var` is a link to `/private/var`: the same folder is written both ways. */
+static std::string short_spelling(const std::string &path)
+{
+  CHECK(path.compare(0, 13, "/private/var/") == 0);
+  return path.substr(8);
+}
 bool ED_file_places_restored_ios() { return true; }
 static std::vector<std::string> recent_folders;
 void ED_file_recent_folder_add_ios(const char *dir) { recent_folders.push_back(dir); }
@@ -350,7 +364,11 @@ GHOST_IOSSaveResult GHOST_IOSSaveSheet_update(void *, const std::vector<GHOST_IO
   tapped = {};
   return result;
 }
-void GHOST_IOSSaveSheet_setName(void *, const std::string &name) { shown.name = name; }
+void GHOST_IOSSaveSheet_setName(void *, const std::string &name, const std::string &extension)
+{
+  shown.name = name;
+  shown.extension = extension;
+}
 void GHOST_IOSSaveSheet_close(void *) { sheet_is_open = false; }
 std::string GHOST_IOSSaveSheet_lastFolder(bool is_blend) { return remembered[is_blend]; }
 void GHOST_IOSSaveSheet_rememberFolder(bool is_blend, const std::string &folder) { remembered[is_blend] = folder; }
@@ -569,6 +587,28 @@ int main(int, char **argv)
     format = ".jpg";
     tap(GHOST_IOSSaveAction::Save);
     CHECK(sheet_is_open && op->ran == 0 && read(documents + "/picture.jpg") == "old");
+    /* The sheet has the new extension, so it shows Replace for the file that is there. */
+    CHECK(shown.name == "picture" && shown.extension == ".jpg");
+    tap(GHOST_IOSSaveAction::Save);
+    CHECK(!sheet_is_open && op->ran == 1 && read(documents + "/picture.jpg") == "written");
+    CHECK(!fs::exists(documents + "/picture.png"));
+  }
+  if (which == "spelling") {
+    /* A file opened from the Files app is `/private/var/...`, Documents `/var/...`. */
+    const std::string here = documents;
+    documents = short_spelling(here);
+    add_fileselect(new_operator(save_type, here + "/a.blend"));
+    CHECK(shown.folders.size() == 2);
+    /* Granting Documents itself adds no second row. */
+    more_granted = {{here, "Documents", true}};
+    add_fileselect(new_operator(save_type, here + "/a.blend"));
+    CHECK(shown.folders.size() == 2 && shown.folders[0].name == "Blender folder");
+    /* The ID of a container is never shown. */
+    const std::string temporary = root + "/Containers/Data/Application/ECDD887B-1234-4321-ABCD-0123456789AB/tmp";
+    fs::create_directories(temporary);
+    add_fileselect(new_operator(save_type, temporary + "/a.blend"));
+    CHECK(shown.folders.size() == 3 && shown.folders[1].name == "tmp");
+    CHECK(shown.folders[1].detail.find("ECDD887B") == std::string::npos);
   }
   if (which == "waiting") {
     for (const bool save : {false, true}) {
@@ -609,6 +649,14 @@ int main(int, char **argv)
       const int before = file_screens;
       add_fileselect(op);
       CHECK(!sheet_is_open && sheets_opened == 0 && file_screens == before + 1);
+    }
+    /* A button that only picks an output path saves nothing. */
+    for (const char *idname : {"BUTTONS_OT_file_browse", "BUTTONS_OT_directory_browse"}) {
+      wmOperatorType browse = {idname, "Select File", 0, nullptr, write_file, note_cancel};
+      const int before = file_screens;
+      add_fileselect(new_operator(browse, documents + "/renders/"));
+      CHECK(!sheet_is_open && sheets_opened == 0 && file_screens == before + 1);
+      runtime.modalhandlers.items.clear();
     }
   }
   if (which == "errors") {

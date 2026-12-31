@@ -297,6 +297,7 @@ class FilePlacesTest(unittest.TestCase):
         cls.program = root / 'main'
         build = subprocess.run(['xcrun', 'clang++', '-std=c++20', '-w', '-g', '-fsanitize=address,undefined',
                                 '-fno-sanitize-recover=all', '-I', str(root), '-I', str(EDITORS / 'include'),
+                                '-I', str(EDITORS.parents[2] / 'intern' / 'ghost'),
                                 str(root / 'main.cc'), '-o', str(cls.program)],
                                capture_output=True, text=True, timeout=300)
         if build.returncode:

@@ -42,6 +42,7 @@
 #  include "WM_api.hh"
 #  include "WM_types.hh"
 
+#  include "GHOST_IOSPlainPath.hh"
 #  include "GHOST_IOSSaveSheet.hh"
 
 #  include "wm_event_system.hh"
@@ -112,12 +113,45 @@ static std::string documents_folder()
 /** \name The Folders of "Save In"
  * \{ */
 
+/** Whether a name is the ID that iOS gives a container, which says nothing to anyone. */
+static bool is_container_id(const std::string &name)
+{
+  if (name.size() != 36) {
+    return false;
+  }
+  for (size_t i = 0; i < name.size(); i++) {
+    const bool dash = i == 8 || i == 13 || i == 18 || i == 23;
+    if (dash ? name[i] != '-' : !isxdigit(uchar(name[i]))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static const GHOST_IOSSaveFolder *find_folder(const std::vector<GHOST_IOSSaveFolder> &folders,
+                                              const std::string &path)
+{
+  for (const GHOST_IOSSaveFolder &folder : folders) {
+    if (GHOST_IOS_plainPath(folder.path) == GHOST_IOS_plainPath(path)) {
+      return &folder;
+    }
+  }
+  return nullptr;
+}
+
 static std::vector<GHOST_IOSSaveFolder> save_folders()
 {
   std::vector<GHOST_IOSSaveFolder> folders;
   folders.push_back({documents_folder(), IFACE_("Blender folder"), IFACE_("On My iPad")});
   for (const IOSGrantedFolder &granted : ED_fsmenu_ios_granted_folders()) {
     GHOST_IOSSaveFolder folder = {without_slash(granted.path), granted.name, ""};
+    /* Documents, when it was also picked in Apple's picker, has its row already. */
+    if (find_folder(folders, folder.path)) {
+      continue;
+    }
+    if (is_container_id(folder.name)) {
+      folder.name = IFACE_("Folder");
+    }
     if (folder.path.find("/Mobile Documents/") != std::string::npos) {
       folder.detail = "iCloud Drive";
       folder.cloud = true;
@@ -136,19 +170,20 @@ static std::vector<GHOST_IOSSaveFolder> save_folders()
     folders.push_back(folder);
   }
   /* A folder inside one of these, where the file is. */
-  if (!sheet.other_folder.empty()) {
-    for (const GHOST_IOSSaveFolder &folder : folders) {
-      if (folder.path == sheet.other_folder) {
-        return folders;
-      }
-    }
+  if (!sheet.other_folder.empty() && !find_folder(folders, sheet.other_folder)) {
+    const std::string path = GHOST_IOS_plainPath(sheet.other_folder);
+    const std::string parent = name_of(parent_of(path));
     GHOST_IOSSaveFolder other = {sheet.other_folder, name_of(sheet.other_folder), ""};
-    other.detail = name_of(parent_of(sheet.other_folder));
+    other.detail = is_container_id(parent) ? std::string(IFACE_("On My iPad")) : parent;
     for (const GHOST_IOSSaveFolder &folder : folders) {
-      if (sheet.other_folder.compare(0, folder.path.size() + 1, folder.path + "/") == 0) {
+      const std::string above = GHOST_IOS_plainPath(folder.path) + "/";
+      if (path.compare(0, above.size(), above) == 0) {
         other.detail = folder.name;
         other.cloud = folder.cloud;
       }
+    }
+    if (is_container_id(other.name)) {
+      other.name = IFACE_("Folder");
     }
     folders.insert(folders.begin() + 1, other);
   }
@@ -170,6 +205,12 @@ static bool bool_property(wmOperator *op, const char *name)
 
 static bool saves_one_file(wmOperator *op)
 {
+  /* The browse buttons beside a path ask about existing files for output paths, they save nothing. */
+  if (STREQ(op->type->idname, "BUTTONS_OT_file_browse") ||
+      STREQ(op->type->idname, "BUTTONS_OT_directory_browse"))
+  {
+    return false;
+  }
   if (!bool_property(op, "check_existing") || !RNA_struct_find_property(op->ptr, "filepath") ||
       RNA_struct_find_property(op->ptr, "files") || bool_property(op, "use_batch"))
   {
@@ -413,9 +454,9 @@ static bool apply(bContext *C, wmEventHandler_Op *handler, const GHOST_IOSSaveRe
   if (!checked.empty() && result.name + sheet.extension != file && BLI_exists(checked.c_str())) {
     const char *extension = BLI_path_extension(file);
     sheet.extension = extension ? extension : "";
-    GHOST_IOSSaveSheet_setName(
-        sheet.win->runtime->ghostwin,
-        std::string(file).substr(0, strlen(file) - sheet.extension.size()));
+    GHOST_IOSSaveSheet_setName(sheet.win->runtime->ghostwin,
+                               std::string(file).substr(0, strlen(file) - sheet.extension.size()),
+                               sheet.extension);
     return false;
   }
   return true;

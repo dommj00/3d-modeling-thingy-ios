@@ -18,27 +18,16 @@
 #  include <sys/stat.h>
 
 #  include "ED_file_places_ios.hh"
+#  include "GHOST_IOSPlainPath.hh"
 
 namespace blender {
 
 const char *BKE_appdir_folder_default();
 
-/** The same folder, however it was written: `/var` is a link to `/private/var`. */
-static std::string plain_path(std::string path)
-{
-  if (path.compare(0, 13, "/private/var/") == 0) {
-    path.erase(0, 8);
-  }
-  while (path.size() > 1 && path.back() == '/') {
-    path.pop_back();
-  }
-  return path;
-}
-
 static std::string documents_path()
 {
   const char *documents = BKE_appdir_folder_default();
-  return documents ? plain_path(documents) : std::string();
+  return documents ? GHOST_IOS_plainPath(documents) : std::string();
 }
 
 static bool is_inside(const std::string &path, const std::string &folder)
@@ -55,17 +44,17 @@ bool ED_file_place_remap_ios(char *path, const size_t path_maxncpy)
   const std::string given = path;
   const size_t ids = given.find(containers);
   if (documents_ids == std::string::npos || ids == std::string::npos ||
-      is_inside(plain_path(given), documents))
+      is_inside(GHOST_IOS_plainPath(given), documents))
   {
     return false;
   }
   const size_t id_end = given.find('/', ids + containers.size());
-  if (id_end == std::string::npos || !is_inside(plain_path(given.substr(id_end)), "/Documents")) {
+  if (id_end == std::string::npos || !is_inside(GHOST_IOS_plainPath(given.substr(id_end)), "/Documents")) {
     return false;
   }
   /* The granted folder of another app looks the same, leave that. */
   for (const IOSGrantedFolder &folder : ED_fsmenu_ios_granted_folders()) {
-    if (is_inside(plain_path(given), plain_path(folder.path))) {
+    if (is_inside(GHOST_IOS_plainPath(given), GHOST_IOS_plainPath(folder.path))) {
       return false;
     }
   }
@@ -84,12 +73,12 @@ bool ED_file_place_remap_ios(char *path, const size_t path_maxncpy)
 
 bool ED_file_place_is_top_ios(const char *dir)
 {
-  const std::string path = plain_path(dir);
+  const std::string path = GHOST_IOS_plainPath(dir);
   if (path == documents_path()) {
     return true;
   }
   for (const IOSGrantedFolder &folder : ED_fsmenu_ios_granted_folders()) {
-    if (path == plain_path(folder.path)) {
+    if (path == GHOST_IOS_plainPath(folder.path)) {
       return true;
     }
   }
@@ -98,9 +87,9 @@ bool ED_file_place_is_top_ios(const char *dir)
 
 bool ED_file_place_writable_ios(const char *dir)
 {
-  const std::string path = plain_path(dir);
+  const std::string path = GHOST_IOS_plainPath(dir);
   for (const IOSGrantedFolder &folder : ED_fsmenu_ios_granted_folders()) {
-    if (is_inside(path, plain_path(folder.path))) {
+    if (is_inside(path, GHOST_IOS_plainPath(folder.path))) {
       return folder.writable;
     }
   }
