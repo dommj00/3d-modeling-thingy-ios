@@ -132,6 +132,7 @@ set(SRC
   interface_dropdown_icons_ios.hh
   interface_dropdown_ios.hh
   interface_icon_bar_ios.hh
+  interface_icons_ios.hh
   interface_target_ios.hh
   interface_text_button_ios.hh
   interface_text_ios.hh

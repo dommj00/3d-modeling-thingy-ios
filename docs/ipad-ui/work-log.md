@@ -374,3 +374,120 @@ Actions and the finger's position:
 - The bar is about as high as the two rows it replaces (60 instead of about 64 points), so the 3D view gets only about 4 points. All other editors that touch the bar get about 28 points less.
 - Simulator tests that tap at fixed places near the top, such as `BANNER` in `simulator_quick_setup.py`, may need new positions. Not checked.
 - The names in "Workspace and Scene" can't be double-tapped to rename, or dragged. Renaming and ordering are in the menus.
+
+### iPad test, 2026-12-30
+
+Mani built step 5 and tested it on the iPad in portrait.
+
+- OK: every bar icon opens its menu or does its action, scrolling a long menu, tapping outside closes, turning the iPad with a menu open, text style.
+- Broken: all new icons are a red "missing icon" mark, a tall menu covers the bar and the icon that opened it, and the app freezes after scrolling long menus. See step 6.
+
+### Not confirmed on iPad
+
+Back rows, two 3D views, the mode buttons in the second row.
+
+## Step 6: menu fixes (2026-12-30)
+
+Done in code and tests on the Mac. Nothing here is confirmed on the iPad yet.
+
+### Freeze (part 4)
+
+- Cause: a menu from the bar remembers the 3D view as the place it belongs to. Pressing a row, moving a slider or opening a submenu made `button_activate_state` (`interface_handlers.cc`) add a second event handler for that 3D view. It came first, found no active button there, and still answered "handled" to every event, so nothing in the app got any. A plain tap on an ordinary row was enough, scrolling wasn't needed.
+- Fix: no second handler for a menu that already has one (`menu_has_handler_ios` in `interface_target_ios.cc`).
+- Reproduced with Blender's real event code in `test_menu_events_ios_runtime.py`: fails with the old code, passes now. Menus without a 3D view as target never froze.
+
+### Dragging (part 3)
+
+- A drag from any row scrolls and uses nothing. Before, ordinary rows used the drag themselves.
+- A drag over the bar no longer opens another menu. Pop-overs no longer scroll by themselves after a tap near an end. Checkboxes and choices in pop-overs act when the finger is lifted.
+- Left as Blender does it: a section title in a pop-over opens or closes when pressed, and dragging from it toggles the other titles.
+
+### Scroll arrow (part 4a, done together with step 7)
+
+- Cause: step 5 turned off the timer that scrolls while the pointer is at the end of a menu, and part 3 did the same for pop-overs. Rows below the arrow can't be hit, so a tap there did nothing.
+- A tap scrolls by what is visible, less one row. Holding it for 0.4 seconds keeps scrolling at 500 points per second until the finger is lifted or the end is reached. Works at both ends, in menus, submenus and pop-overs.
+- Only a finger that is put down on the arrow starts it. One that arrives there by dragging doesn't. Dragging away from the arrow scrolls as from any row.
+- The arrow is drawn about 17 points high but can be hit up to 30 points from the end, where a row is partly covered by it. Rows that can be seen as a whole are still used by a tap.
+- Files: `interface_dropdown_ios.{hh,cc}`, `interface_dropdown_button_ios.hh`, one more call in `interface_handlers.cc`.
+- Test `arrow` in `test_menu_events_ios_runtime.py` uses Blender's real event code and fails with the old code. `no_arrow` checks the first and last row of a menu that fits.
+
+### Position (part 2)
+
+- From the bar: always starts at the bar's bottom edge, ends at the bottom margin at the latest, the rest scrolls. Submenus stay below the bar at every level.
+- From other buttons: below if it fits, else on the side with the most room, never higher than that side. A menu that opens beside its button stays beside it.
+- A pop-over keeps its side when something in it changes. Below its button it gets longer or shorter at the bottom. Above its button it keeps its size, because growing would move what was just touched or cover the button: the rest scrolls.
+- Not changed: tool groups, menus of tab tiles, context menus at the finger, pie menus, dialogs.
+- Rule: `popup_range_ios` and `popup_place_in_range_ios` in `interface_popup_fit_ios.hh`, used by `dropdown_place_ios`. The part of the screen is chosen when a menu opens and kept in its handle (`range_ios`).
+- Tests `place_bar`, `place_button` and `place_finger` use Blender's real position code: 820x1180 and 1180x820 points, 1 to 80 rows, first, middle and last icon, three levels, buttons at every height. The first two fail with the old rule.
+
+### Icons (parts 1 and 5)
+
+- Part 1: `init_internal_icons` and `svg_icon_bitmap` (`interface_icons.cc`) stopped at Blender's last SVG icon, before those of the iPad. `icon_is_ios` in `interface_icons_ios.hh` adds them. Other code that compares icon numbers uses the end of the whole list, which was right. `test_icons_ios_runtime.py` runs the real table, loop and CMake rule: all 222 fail with the old code.
+- Part 5: every row of the menus named in step 6, and of the menus they open, has an icon. `test_menu_row_icons_ios.py` opens them in every mode. 30 new icons in `release/ios/icons_svg/`, 252 in all. Each was drawn once with the SVG reader that Blender uses.
+- An icon can now also belong to an operator or menu instead of a name, for rows whose name is made by the user or means something else elsewhere, see `interface_dropdown_icons_ios.hh`.
+- New SVG files are found when CMake runs. `interface/CMakeLists.txt` changed, so the next build does that by itself.
+- Without an icon: rows of the user's own assets, rows of add-ons that don't come with Blender, and 199 rows in other menus (`step-05-rows-without-icon.md`).
+
+### Changed folders
+
+`source/blender/editors/interface/`, `source/blender/editors/include/`, `release/ios/icons_svg/`, `build_files/ios/tests/`, `docs/ipad-ui/`.
+
+### Tests
+
+- Full suite: 645 run, 645 passed (618 before this step).
+- The changed C++ files compile for iPad and desktop without warnings. Nothing was linked, and no iPad build was made.
+- Not tested without an iPad: how it looks and feels, and that the freeze is gone there.
+
+## Step 7: Material tab freeze (2026-12-30)
+
+Done in code and tests on the Mac. Nothing here is confirmed on the iPad yet. **Why the GPU stops with an error is still unknown.** The log of part 2 is there to find out.
+
+### Cause
+
+- From the hang log: the thumbnail job holds the draw lock and waits in `MTLWorkInFlight::begin_work()` for a signal of the GPU. The main thread waits for that lock.
+- On the Mac, a command buffer (a package of work for the GPU) that ends with an error never gives its signal, and the wait goes on forever. The same happens on the iPad if the GPU starts again or refuses work in the background. That this is what happened on Mani's iPad is likely, not proven.
+- Found with the test: after two errors, Metal refused everything else from the same command queue, for as long as it was watched. Blender has one queue for everything, so the screen would have stayed frozen even with the lock free. Seen on the Mac, not known for the iPad.
+
+### Part 1: no endless wait
+
+- The signal is now also given when a command buffer is finished with an error, never before it is finished (`mtl_signal_when_finished_ios`). `mtl_work_in_flight.mm` itself didn't have to change.
+- The GPU's own waits for a fence (`MTLFence`) had the same problem and use the same fix.
+- A refused queue is replaced by a new one (`mtl_queue_ios`), for drawing and for showing the frame.
+- Checked, no change needed: the other waits in `gpu/metal/` end on an error too, because Metal reports every command buffer as finished. `GHOST_ContextIOS.mm` has no wait that could be endless.
+- A render with EEVEE, Workbench or Grease Pencil that fails stops, shows "The GPU stopped with an error, not finished", isn't saved, and ends an animation. A viewport render reports it too.
+
+### Part 2: log
+
+- Each kind of error is written once per start of the app: code, description, and which part of the drawing failed if Metal knows. Also date, iPad model and iPadOS version.
+- On the iPad: Files app, On My iPad, Blender, "Blender GPU errors.txt". Hold the file, then Share. The file only exists after an error.
+- Metal needs extra work to name the part. The screen only gets that after the first error, thumbnails and renders always.
+
+### Part 3: thumbnails
+
+- A material that can't be rendered shows a dot in its viewport color and isn't tried again until the app restarts. It isn't saved in the file as its thumbnail.
+- The large Preview shows "The preview could not be rendered. Close and open this panel to try again."
+
+### Limits
+
+- Each material that fails can hold up the screen once, until the GPU gives up.
+- A thumbnail that fails because the app went to the background also stays a dot until the restart.
+- The large Preview isn't tried again when the material is changed, only when the panel is opened again.
+- What the GPU lost in an error, such as a texture, isn't made again. Something may look wrong until it is drawn again.
+- Cycles has its own code for Metal, which wasn't looked at.
+
+### Tests
+
+- `test_gpu_failure_ios_runtime.py`: a real GPU, real errors, and Blender's own functions for the wait, the signal, the fence and the render loop. With the old code it waits forever at the fourth sample, like in the hang log. Now the wait ends, the lock is free and the next frame draws. Also: the wait never ends before the work is finished.
+- `test_preview_failed_ios_runtime.py`: the dot, the message, trying again, saving, and that desktop files only changed inside `#if OS_IOS`.
+- Not tested together: the material list itself with a failed thumbnail. Its rules and the drawing of the dot are tested, the list needs the app.
+- Full suite: 661 run, 661 passed. The changed C++ files compile for iPad and desktop without warnings. Nothing was linked, and no iPad build was made.
+
+### Changed folders, steps 6 and 7 together
+
+- `source/blender/editors/interface/`, `source/blender/editors/include/`, `source/blender/editors/render/`
+- `source/blender/gpu/`, `source/blender/gpu/metal/`
+- `source/blender/draw/`, `source/blender/draw/intern/`, `source/blender/draw/engines/eevee/`
+- `source/blender/blenkernel/`, `source/blender/blenkernel/intern/`
+- `release/ios/icons_svg/`, `build_files/ios/tests/`, `docs/ipad-ui/`
+
+New files that the build needs: `interface_icons_ios.hh`, `ED_preview_ios.hh`, `render_preview_ios.{hh,cc}`, `render_preview_failed_ios.hh`, `GPU_failure_ios.hh`, `mtl_failure_ios.{hh,mm}`, `draw_render_ios.hh`, `BKE_preview_image_ios.hh`, 30 icons.

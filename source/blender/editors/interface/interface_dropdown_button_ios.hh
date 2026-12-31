@@ -35,10 +35,15 @@ struct PopupBlockHandle;
 
 #if OS_IOS
 
-/** The icon of a menu entry without one, #ICON_BLANK1 if there is no good match. */
-BIFIconID dropdown_icon_ios(StringRef name);
+/**
+ * The icon of a menu entry without one, #ICON_BLANK1 if there is no good match.
+ * \param idname: The operator or menu that it is for.
+ */
+BIFIconID dropdown_icon_ios(StringRef name, StringRef idname = "");
 /** Rows are used when the finger is lifted, and nothing opens by pointing at it. */
 bool dropdown_is_touch_ios(const Block *block);
+/** Menus and pop-overs, which don't scroll by themselves when the pointer is near an end. */
+bool dropdown_scrolls_by_drag_ios(const Block *block);
 /** Of lists of search results, in pixels. */
 int dropdown_row_height_ios();
 /** False without a keyboard. */
@@ -63,7 +68,8 @@ bool dropdown_is_covered_ios(const ARegion *region);
 void dropdown_window_check_ios(const bContext *C, const ARegion *region);
 
 /**
- * \param is_modal: Something in the menu is being edited.
+ * \param is_modal: Something in the menu is being edited, or a submenu is open. Not for a row that
+ * waits for the finger to be lifted.
  * \param r_scroll: How far to move the rows.
  * \return True if the rows and the menu should not handle the event.
  */
@@ -74,6 +80,14 @@ bool dropdown_event_ios(const wmWindow *window,
                         bool inside,
                         int *r_scroll);
 
+/** After each event: scrolls on while a finger holds an arrow at the end of a long menu. */
+void dropdown_arrow_timer_ios(const bContext *C, PopupBlockHandle *menu);
+
+/** The finger scrolls this menu, or was just lifted after that: no other menu opens below it. */
+bool dropdown_has_finger_ios(const PopupBlockHandle *menu, const wmEvent *event);
+/** A checkbox or choice in a pop-over: used when the finger is lifted, like the rows of menus. */
+bool dropdown_is_popover_row_ios(const Button *but);
+
 /** True if a tick is drawn for the current choice, in place of the highlight. */
 bool dropdown_has_tick_ios(const Button *but);
 /** Draws the tick, and removes its space from `rect`. */
@@ -83,11 +97,15 @@ void checkbox_rect_ios(rcti *rect, float zoom);
 
 #else
 
-inline BIFIconID dropdown_icon_ios(const StringRef /*name*/)
+inline BIFIconID dropdown_icon_ios(const StringRef /*name*/, const StringRef /*idname*/ = "")
 {
   return ICON_BLANK1;
 }
 inline bool dropdown_is_touch_ios(const Block * /*block*/)
+{
+  return false;
+}
+inline bool dropdown_scrolls_by_drag_ios(const Block * /*block*/)
 {
   return false;
 }

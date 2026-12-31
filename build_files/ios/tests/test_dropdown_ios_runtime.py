@@ -22,7 +22,7 @@ class DropdownSourceTests(unittest.TestCase):
                      'regions/interface_region_popover.cc', 'regions/interface_region_search.cc'):
             text = (INTERFACE / name).read_text(encoding='utf-8')
             self.assertIn('interface_dropdown_button_ios.hh', text)
-            hooks = r'dropdown_(?!icon_|is_touch_|row_height_|text_scale_)\w+_ios\(|checkbox_rect_ios|is_menu_back_ios'
+            hooks = r'dropdown_(?!icon_|is_touch_|row_height_|text_scale_|scrolls_by_drag_)\w+_ios\(|checkbox_rect_ios|is_menu_back_ios'
             self.assertRegex(text, r'dropdown_\w+_ios\(')
             self.assertNotRegex(without_ios_blocks(text.replace('#else\n  UNUSED_VARS(zoom);\n#endif', '#endif')), hooks)
 

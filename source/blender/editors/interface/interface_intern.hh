@@ -1154,6 +1154,9 @@ struct PopupBlockHandle {
   /** A submenu is drawn over this menu. */
   bool is_covered_ios = false;
   int window_size_ios[2] = {0, 0};
+  PopupRangeIOS range_ios;
+  /** The bottom of the icon bar if the first menu is from there, else the top of the screen. */
+  float limit_ios = 0.0f;
   /** The viewport that a menu of the icon bar works on. */
   ViewTargetIOS target_ios;
 #endif

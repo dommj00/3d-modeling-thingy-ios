@@ -10,6 +10,8 @@
 
 #include "CLG_log.h"
 
+#include "BLI_build_config.hh"
+
 #include "BLI_enum_flags.hh"
 #include "BLI_function_ref.hh"
 #include "BLI_listbase.hh"
@@ -87,6 +89,9 @@
 #include "draw_color_management.hh"
 #include "draw_common_c.hh"
 #include "draw_context_private.hh"
+#if OS_IOS
+#  include "draw_render_ios.hh"
+#endif
 #include "draw_handle.hh"
 #include "draw_manager_text.hh"
 #include "draw_shader.hh"
@@ -2079,12 +2084,18 @@ void DRW_render_gpencil(RenderEngine *engine, Depsgraph *depsgraph)
     BLI_rcti_init(&render_rect, 0, draw_ctx.size[0], 0, draw_ctx.size[1]);
   }
 
+#if OS_IOS
+  const int gpu_failures_ios = GPU_failure_count_ios(true);
+#endif
   for (RenderView *render_view = render_result->views.first(); render_view != nullptr;
        render_view = render_view->next)
   {
     RE_SetActiveRenderView(render, render_view->name);
     gpencil::Engine::render_to_image(engine, render_layer, render_rect);
   }
+#if OS_IOS
+  render_check_ios(engine, gpu_failures_ios, (scene->r.scemode & R_BUTS_PREVIEW) != 0);
+#endif
 
   command::StateSet::set();
 
@@ -2145,12 +2156,18 @@ void DRW_render_to_image(
                                                        view_layer->name,
                                                        /*RR_ALL_VIEWS*/ nullptr);
   RenderLayer *render_layer = render_result->layers.first();
+#if OS_IOS
+  const int gpu_failures_ios = GPU_failure_count_ios(true);
+#endif
   for (RenderView *render_view = render_result->views.first(); render_view != nullptr;
        render_view = render_view->next)
   {
     RE_SetActiveRenderView(render, render_view->name);
     render_view_cb(engine, render_layer, render_rect);
   }
+#if OS_IOS
+  render_check_ios(engine, gpu_failures_ios, (scene->r.scemode & R_BUTS_PREVIEW) != 0);
+#endif
 
   RE_engine_end_result(engine, render_result, false, false, false);
 

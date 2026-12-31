@@ -17,12 +17,15 @@ set(SRC
   render_opengl.cc
   render_ops.cc
   render_preview.cc
+  render_preview_ios.cc
   render_shading.cc
   render_texture_cache.cc
   render_update.cc
   render_view.cc
 
   render_intern.hh
+  render_preview_failed_ios.hh
+  render_preview_ios.hh
 )
 
 set(LIB

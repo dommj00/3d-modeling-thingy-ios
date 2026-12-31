@@ -6,6 +6,7 @@
  * \ingroup gpu
  */
 
+#include "BLI_build_config.hh"
 #include "BLI_math_base_c.hh"
 #include "BLI_math_bits.hh"
 
@@ -565,7 +566,12 @@ void MTLFence::signal()
   if (mtl_event_ == nil) {
     MTLContext *ctx = MTLContext::get();
     BLI_assert(ctx);
+#if OS_IOS
+    /* Can also be signaled after an error, see #mtl_signal_when_finished_ios. */
+    mtl_event_ = [ctx->device newSharedEvent];
+#else
     mtl_event_ = [ctx->device newEvent];
+#endif
   }
   MTLContext *ctx = MTLContext::get();
   BLI_assert(ctx);

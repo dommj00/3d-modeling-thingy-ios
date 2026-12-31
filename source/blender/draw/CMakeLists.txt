@@ -170,6 +170,7 @@ set(SRC
   intern/draw_common.hh
   intern/draw_common_c.hh
   intern/draw_context_private.hh
+  intern/draw_render_ios.hh
   intern/draw_curves_private.hh
   intern/draw_debug.hh
   intern/draw_debug_shared.hh

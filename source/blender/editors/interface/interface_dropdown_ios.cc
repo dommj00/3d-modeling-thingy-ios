@@ -41,6 +41,7 @@
 #  include "interface_dropdown_icons_ios.hh"
 #  include "interface_dropdown_ios.hh"
 #  include "interface_intern.hh"
+#  include "interface_tabs_ios.hh"
 
 /* In `GHOST_IOSModifierBelt.mm`. */
 extern "C" bool GHOST_IOS_HasHardwareKeyboard();
@@ -75,7 +76,7 @@ static StringRef name_without_dots(StringRef name)
   return name.trim();
 }
 
-BIFIconID dropdown_icon_ios(const StringRef name)
+BIFIconID dropdown_icon_ios(const StringRef name, const StringRef idname)
 {
   /* Names are translated before they get here, so the table has to be as well. */
   static Map<std::string, BIFIconID> icons;
@@ -91,15 +92,28 @@ BIFIconID dropdown_icon_ios(const StringRef name)
       for (const char *context : {BLT_I18NCONTEXT_DEFAULT_BPYRNA, BLT_I18NCONTEXT_OPERATOR_DEFAULT})
       {
         for (const DropdownIcon &item : dropdown_icons) {
+          const StringRef key = item.name;
+          const int64_t name_start = key.find(':') + 1;
           for (const char *dots : {"", "..."}) {
-            const std::string english = std::string(item.name) + dots;
-            icons.add(name_without_dots(CTX_IFACE_(context, english.c_str())), item.icon);
+            const std::string english = key.drop_prefix(name_start) + dots;
+            icons.add(key.substr(0, name_start) +
+                          name_without_dots(CTX_IFACE_(context, english.c_str())),
+                      item.icon);
           }
         }
       }
     }
   }
-  return icons.lookup_default_as(name_without_dots(name), ICON_BLANK1);
+  const StringRef short_name = name_without_dots(name);
+  if (!idname.is_empty()) {
+    if (const BIFIconID *icon = icons.lookup_ptr(idname + ":" + short_name)) {
+      return *icon;
+    }
+    if (const BIFIconID *icon = icons.lookup_ptr_as(idname)) {
+      return *icon;
+    }
+  }
+  return icons.lookup_default_as(short_name, ICON_BLANK1);
 }
 
 /** \} */
@@ -259,32 +273,125 @@ float dropdown_popover_width_ios(const float width)
 /** \name Place
  * \{ */
 
+static bool is_menu_or_popover(const Block *block)
+{
+  return block->is_dropdown_ios || block_is_popover(block);
+}
+
+static bool is_in_icon_bar(const Button *but)
+{
+  for (const Button &other : but->block->buttons()) {
+    if (other.is_icon_bar_ios) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Only when it opens: refreshing it doesn't move it to another side. */
+static void range_init(const ARegion *butregion,
+                       const Button *but,
+                       const Block *block,
+                       const float gap,
+                       const float low[2],
+                       const float high[2])
+{
+  PopupBlockHandle *menu = block->handle;
+  const PopupBlockHandle *parent = but->block->handle;
+  menu->limit_ios = parent && parent->limit_ios != 0.0f ? parent->limit_ios : high[1];
+  if (is_in_icon_bar(but)) {
+    menu->limit_ios = std::min(float(butregion->winrct.ymin), high[1]);
+    menu->range_ios = {low[1], menu->limit_ios - gap, false};
+    menu->prev_dir1 = UI_DIR_DOWN;
+    return;
+  }
+  if (parent && parent->is_covered_ios) {
+    menu->range_ios = parent->range_ios;
+    return;
+  }
+  const rctf &button = menu->prev_butrct;
+  if (ELEM(menu->prev_dir1, UI_DIR_LEFT, UI_DIR_RIGHT)) {
+    /* It is beside the button, unless there was no room for that. */
+    const float width = BLI_rctf_size_x(&block->rect);
+    const float xmin = std::max(std::min(block->rect.xmin, high[0] - width), low[0]);
+    if (xmin + width <= button.xmin + 2.0f * U.pixelsize ||
+        xmin >= button.xmax - 2.0f * U.pixelsize)
+    {
+      const float offset = popup_fit_offset_ios(
+          block->rect.ymin, block->rect.ymax, low[1], menu->limit_ios);
+      menu->range_ios = {low[1], block->rect.ymax + offset, false};
+      return;
+    }
+  }
+  menu->range_ios = popup_range_ios(button.ymin - gap,
+                                    button.ymax + gap,
+                                    BLI_rctf_size_y(&block->rect),
+                                    low[1],
+                                    menu->limit_ios);
+  menu->prev_dir1 = menu->range_ios.is_above ? UI_DIR_UP : UI_DIR_DOWN;
+}
+
 void dropdown_place_ios(const wmWindow *window, ARegion *butregion, Button *but, Block *block)
 {
   const int2 size = WM_window_native_pixel_size(window);
   PopupBlockHandle *menu = block->handle;
+  const float low[2] = {float(UI_SCREEN_MARGIN), float(UI_SCREEN_MARGIN)};
+  const float high[2] = {float(size[0] - UI_SCREEN_MARGIN), float(size[1] - UI_POPUP_MENU_TOP)};
   if (!menu->refresh) {
     menu->window_size_ios[0] = size[0];
     menu->window_size_ios[1] = size[1];
+    /* For submenus of what stays where Blender put it. */
+    menu->range_ios = {low[1], high[1], false};
   }
-  if (but == nullptr || !block->is_dropdown_ios) {
+  if (but == nullptr || !is_menu_or_popover(block) || tab_tile_is_ios(but)) {
     return;
   }
-  const float low[2] = {float(UI_SCREEN_MARGIN), float(UI_SCREEN_MARGIN)};
-  const float high[2] = {float(size[0] - UI_SCREEN_MARGIN), float(size[1] - UI_POPUP_MENU_TOP)};
 
-  if (dropdown_is_touch_ios(but->block) && but->block->handle) {
-    rctf parent;
-    block_to_window_rctf(butregion, but->block, &parent, &but->block->rect);
-    float offset[2];
-    submenu_offset(parent, block->rect, low, high, offset);
-    block_translate(block, offset[0], offset[1]);
+  if (block->is_dropdown_ios && !dropdown_is_touch_ios(block)) {
+    /* The tools of a group, beside the toolbar. */
+    block_translate(
+        block, 0, popup_fit_offset_ios(block->rect.ymin, block->rect.ymax, low[1], high[1]));
+    return;
+  }
+
+  const bool is_submenu = block->is_dropdown_ios && dropdown_is_touch_ios(but->block) &&
+                          but->block->handle;
+  if (is_submenu) {
     but->block->handle->is_covered_ios = true;
     ED_region_tag_redraw(butregion);
+  }
+  if (!menu->refresh) {
+    /* The arrow of a pop-over is in the gap. */
+    const float gap = block->is_dropdown_ios ? 0.0f : 0.5f * U.widget_unit / block->aspect;
+    range_init(butregion, but, block, gap, low, high);
+  }
+  const PopupRangeIOS &range = menu->range_ios;
+
+  if (is_submenu) {
+    rctf parent;
+    block_to_window_rctf(butregion, but->block, &parent, &but->block->rect);
+    const float range_low[2] = {low[0], range.low}, range_high[2] = {high[0], range.high};
+    float offset[2];
+    submenu_offset(parent, block->rect, range_low, range_high, offset);
+    block_translate(block, offset[0], offset[1]);
+    block->rect.ymin = std::max(block->rect.ymin, range.low);
     return;
   }
-  block_translate(
-      block, 0, popup_fit_offset_ios(block->rect.ymin, block->rect.ymax, low[1], high[1]));
+
+  float ymin = block->rect.ymin, ymax = block->rect.ymax;
+  popup_place_in_range_ios(range, ymin, ymax);
+  if (menu->refresh && range.is_above) {
+    /* It can't grow down over its button, and growing up would move what was just touched. */
+    ymin = menu->prev_block_rect.ymin;
+    ymax = menu->prev_block_rect.ymax;
+  }
+  block_translate(block, 0, ymax - block->rect.ymax);
+  block->rect.ymin = ymin;
+  if (ELEM(menu->prev_dir1, UI_DIR_UP, UI_DIR_DOWN)) {
+    /* For the arrow of a pop-over, and which corners are round. */
+    block->direction = menu->prev_dir1 | (block->direction & (UI_DIR_LEFT | UI_DIR_RIGHT));
+    menu->direction = block->direction;
+  }
 }
 
 void dropdown_closed_ios(const PopupBlockHandle *handle)
@@ -314,11 +421,6 @@ static bool window_was_turned(const wmWindow *window, const PopupBlockHandle *me
          (menu->window_size_ios[0] != size[0] || menu->window_size_ios[1] != size[1]);
 }
 
-static bool is_menu_or_popover(const Block *block)
-{
-  return block->is_dropdown_ios || block_is_popover(block);
-}
-
 void dropdown_window_check_ios(const bContext *C, const ARegion *region)
 {
   wmWindow *window = CTX_wm_window(C);
@@ -336,6 +438,65 @@ void dropdown_window_check_ios(const bContext *C, const ARegion *region)
 /* -------------------------------------------------------------------- */
 /** \name Events
  * \{ */
+
+bool dropdown_scrolls_by_drag_ios(const Block *block)
+{
+  return dropdown_is_touch_ios(block) || block_is_popover(block);
+}
+
+bool dropdown_has_finger_ios(const PopupBlockHandle *menu, const wmEvent *event)
+{
+  return menu && (menu->touch_ios.is_down || drag_ended_at(menu->touch_ios, event->xy));
+}
+
+bool dropdown_is_popover_row_ios(const Button *but)
+{
+  return block_is_popover(but->block) && but->extra_op_icons.is_empty() &&
+         ELEM(but->type,
+              ButtonType::Row,
+              ButtonType::Toggle,
+              ButtonType::ToggleN,
+              ButtonType::IconToggle,
+              ButtonType::IconToggleN,
+              ButtonType::Checkbox,
+              ButtonType::CheckboxN);
+}
+
+static int arrow_at_finger(const ARegion *region, const Block *block, const int xy[2])
+{
+  float x = xy[0], y = xy[1];
+  window_to_block_fl(region, block, &x, &y);
+  const rctf *row = nullptr;
+  for (const Button &but : block->buttons()) {
+    if (!ELEM(but.type, ButtonType::Sepr, ButtonType::SeprLine) && BLI_rctf_isect_pt(&but.rect, x, y))
+    {
+      row = &but.rect;
+      break;
+    }
+  }
+  return arrow_at(block->rect,
+                  y,
+                  block->flag & BLOCK_CLIPTOP,
+                  block->flag & BLOCK_CLIPBOTTOM,
+                  UI_MENU_SCROLL_MOUSE / block->aspect,
+                  points_to_pixels(ARROW_HEIGHT),
+                  row);
+}
+
+void dropdown_arrow_timer_ios(const bContext *C, PopupBlockHandle *menu)
+{
+  if (!dropdown_scrolls_by_drag_ios(menu->region->runtime->uiblocks.first())) {
+    return;
+  }
+  wmWindowManager *wm = CTX_wm_manager(C);
+  if (menu->touch_ios.arrow && menu->scrolltimer == nullptr) {
+    menu->scrolltimer = WM_event_timer_add(wm, CTX_wm_window(C), TIMER, 1.0 / 60.0);
+  }
+  else if (menu->touch_ios.arrow == 0 && menu->scrolltimer) {
+    WM_event_timer_remove(wm, CTX_wm_window(C), menu->scrolltimer);
+    menu->scrolltimer = nullptr;
+  }
+}
 
 bool dropdown_event_ios(const wmWindow *window,
                         const wmEvent *event,
@@ -366,6 +527,16 @@ bool dropdown_event_ios(const wmWindow *window,
   if (!is_popover && !dropdown_is_touch_ios(block)) {
     return false;
   }
+  if (event->type == TIMER) {
+    if (menu->scrolltimer == nullptr || event->customdata != menu->scrolltimer) {
+      return false;
+    }
+    *r_scroll = arrow_hold(menu->touch_ios,
+                           menu->scrolltimer->time_duration,
+                           menu->scrolltimer->time_delta,
+                           points_to_pixels(ARROW_SPEED));
+    return true;
+  }
 
   TouchEvent touch_event;
   if (event->type == MOUSEMOVE) {
@@ -381,12 +552,24 @@ bool dropdown_event_ios(const wmWindow *window,
     return false;
   }
 
+  const float arrow_height = UI_MENU_SCROLL_MOUSE / block->aspect;
+  if (touch_event == TouchEvent::Press && inside) {
+    if (const int arrow = arrow_at_finger(menu->region, block, event->xy)) {
+      arrow_press(menu->touch_ios, event->xy, arrow);
+      return true;
+    }
+  }
+  const int tapped_arrow = menu->touch_ios.arrow_is_held ? 0 : menu->touch_ios.arrow;
+
   const Button *parent = menu->popup_create_vars.but;
   const bool is_submenu = !is_popover && parent && parent->block->handle &&
                           parent->block->handle->is_covered_ios;
-  const bool can_drag = touch_event == TouchEvent::Press &&
-                        button_find_mouse_over_ex(
-                            menu->region, event->xy, false, false, nullptr, nullptr) == nullptr;
+  const Button *but = is_popover && touch_event == TouchEvent::Press ?
+                          button_find_mouse_over_ex(
+                              menu->region, event->xy, false, false, nullptr, nullptr) :
+                          nullptr;
+  const bool can_drag = but == nullptr || dropdown_is_popover_row_ios(but) ||
+                        ELEM(but->type, ButtonType::But, ButtonType::ButMenu);
   const TouchResult result = touch_handle(menu->touch_ios,
                                           touch_event,
                                           event->xy,
@@ -398,6 +581,10 @@ bool dropdown_event_ios(const wmWindow *window,
                                           r_scroll);
   if (result == TouchResult::Close) {
     menu->menuretval = RETURN_CANCEL;
+  }
+  if (touch_event == TouchEvent::Release && tapped_arrow) {
+    *r_scroll = tapped_arrow *
+                arrow_page(block->rect, arrow_height, points_to_pixels(ROW_HEIGHT));
   }
   return result != TouchResult::Pass;
 }

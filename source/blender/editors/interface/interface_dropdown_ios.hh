@@ -30,6 +30,11 @@ constexpr float POPOVER_WIDTH = 300.0f;
 constexpr float TITLE_HEIGHT = 30.0f;
 /** A finger that moves further than this scrolls, and doesn't pick what is below it. */
 constexpr float DRAG_DISTANCE = 12.0f;
+/** The arrows at the ends of a long menu can be hit up to here, they are drawn smaller. */
+constexpr float ARROW_HEIGHT = 30.0f;
+/** Per second, while an arrow is held for longer than `ARROW_HOLD` seconds. */
+constexpr float ARROW_SPEED = 500.0f;
+constexpr double ARROW_HOLD = 0.4;
 
 struct Range {
   float ymin, ymax;
@@ -93,7 +98,78 @@ struct Touch {
   bool is_drag = false;
   int start_xy[2] = {0, 0};
   int last_y = 0;
+  /** Where the last drag ended, until the next touch or move. */
+  bool has_ended = false;
+  int end_xy[2] = {0, 0};
+  /** Pressed on an arrow: 1 for the one at the bottom, -1 for the one at the top. */
+  int arrow = 0;
+  bool arrow_is_held = false;
 };
+
+/**
+ * After a drag the pointer stays where the finger was lifted. What is there wasn't touched, so it
+ * is not used, highlighted or opened.
+ */
+inline bool drag_ended_at(const Touch &touch, const int xy[2])
+{
+  return touch.has_ended && touch.end_xy[0] == xy[0] && touch.end_xy[1] == xy[1];
+}
+
+/**
+ * Which arrow is at `y`, see #Touch.arrow. Next to the arrow only a row that is cut off by it
+ * counts as the arrow, others can be used.
+ *
+ * \param arrow_height: How much the menu itself keeps free of rows for the arrow.
+ * \param row: What is at `y`, null if nothing.
+ */
+inline int arrow_at(const rctf &menu,
+                    const float y,
+                    const bool has_top,
+                    const bool has_bottom,
+                    const float arrow_height,
+                    const float touch_height,
+                    const rctf *row)
+{
+  if (has_bottom) {
+    const float end = menu.ymin + arrow_height;
+    if (y < end || (y < menu.ymin + touch_height && row && row->ymin < end)) {
+      return 1;
+    }
+  }
+  if (has_top) {
+    const float end = menu.ymax - arrow_height;
+    if (y > end || (y > menu.ymax - touch_height && row && row->ymax > end)) {
+      return -1;
+    }
+  }
+  return 0;
+}
+
+inline void arrow_press(Touch &touch, const int xy[2], const int arrow)
+{
+  touch = {};
+  touch.is_down = true;
+  touch.start_xy[0] = xy[0];
+  touch.start_xy[1] = touch.last_y = xy[1];
+  touch.arrow = arrow;
+}
+
+/** For a tap: what is visible, with one row of it still there to go on from. */
+inline int arrow_page(const rctf &menu, const float arrow_height, const float row_height)
+{
+  return int(std::max(menu.ymax - menu.ymin - 2.0f * arrow_height - row_height, row_height));
+}
+
+/** How far to scroll while the finger stays on the arrow. */
+inline int arrow_hold(Touch &touch, const double duration, const double delta, const float speed)
+{
+  if (!touch.arrow || duration < ARROW_HOLD) {
+    return 0;
+  }
+  touch.arrow_is_held = true;
+  /* After a slow redraw it goes on from there, instead of skipping rows. */
+  return touch.arrow * std::max(1, int(speed * float(std::min(delta, 0.05))));
+}
 
 enum class TouchEvent { Press, Move, Release };
 enum class TouchResult {
@@ -132,16 +208,21 @@ inline TouchResult touch_handle(Touch &touch,
       return TouchResult::Pass;
     case TouchEvent::Move:
       if (!touch.is_down) {
+        if (drag_ended_at(touch, xy)) {
+          return TouchResult::Handled;
+        }
+        touch.has_ended = false;
         return TouchResult::Pass;
       }
       if (!touch.is_drag) {
         if (std::hypot(float(xy[0] - touch.start_xy[0]), float(xy[1] - touch.start_xy[1])) <=
             drag_distance)
         {
-          return TouchResult::Pass;
+          return touch.arrow ? TouchResult::Handled : TouchResult::Pass;
         }
         /* Start from here, so the rows don't jump. */
         touch.is_drag = true;
+        touch.arrow = 0;
         touch.last_y = xy[1];
       }
       *r_scroll = xy[1] - touch.last_y;
@@ -150,7 +231,10 @@ inline TouchResult touch_handle(Touch &touch,
     case TouchEvent::Release: {
       const Touch before = touch;
       touch = {};
-      if (before.is_drag) {
+      if (before.is_drag || before.arrow) {
+        touch.has_ended = true;
+        touch.end_xy[0] = xy[0];
+        touch.end_xy[1] = xy[1];
         return TouchResult::Handled;
       }
       /* The finger that opened the menu, now over one of its rows. */

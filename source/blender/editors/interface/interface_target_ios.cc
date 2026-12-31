@@ -58,6 +58,11 @@ ViewTargetIOS view_target_for_popup_ios(const bContext *C, const Button *but)
   return {none, none};
 }
 
+bool menu_has_handler_ios(const Block *block)
+{
+  return bool(view_target_of_block_ios(block));
+}
+
 bool view_target_is_gone_ios(const bContext *C, const PopupBlockHandle *menu)
 {
   return menu->target_ios && !view_target_ios::find(CTX_wm_screen(C), menu->target_ios);

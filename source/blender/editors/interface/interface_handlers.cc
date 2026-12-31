@@ -5730,8 +5730,8 @@ static int do_but_SEARCH_UNLINK(
 static int do_but_TOG(bContext *C, Button *but, HandleButtonData *data, const wmEvent *event)
 {
 #if OS_IOS
-  /* Tab tiles are used when the finger is lifted, so a swipe can scroll them instead. */
-  if (tab_tile_is_ios(but) && event->type == LEFTMOUSE) {
+  /* Used when the finger is lifted, so a swipe can scroll instead. */
+  if ((tab_tile_is_ios(but) || dropdown_is_popover_row_ios(but)) && event->type == LEFTMOUSE) {
     if (data->state == BUTTON_STATE_HIGHLIGHT && ELEM(event->val, KM_PRESS, KM_DBL_CLICK)) {
       data->dragchange = false;
       button_activate_state(C, but, BUTTON_STATE_WAIT_RELEASE);
@@ -9731,7 +9731,14 @@ static void button_activate_state(bContext *C, Button *but, HandleButtonState st
 
   /* Add a blocking ui handler at the window handler for blocking, modal states
    * but not for popups, because we already have a window level handler. */
-  if (!(but->block->handle && but->block->handle->popup)) {
+#if OS_IOS
+  if (menu_has_handler_ios(but->block)) {
+    /* Pass. */
+  }
+  else
+#endif
+      if (!(but->block->handle && but->block->handle->popup))
+  {
     if (button_modal_state(state)) {
       if (!button_modal_state(data->state)) {
         WM_event_add_ui_handler(C,
@@ -11803,7 +11810,8 @@ static int handle_menu_event(bContext *C,
                   dropdown_event_ios(CTX_wm_window(C),
                                      event,
                                      menu,
-                                     but && button_modal_state(but->active->state),
+                                     but && button_modal_state(but->active->state) &&
+                                         but->active->state != BUTTON_STATE_WAIT_RELEASE,
                                      inside,
                                      &scroll))
   {
@@ -11817,6 +11825,7 @@ static int handle_menu_event(bContext *C,
     }
     retval = WM_UI_HANDLER_BREAK;
   }
+  dropdown_arrow_timer_ios(C, menu);
 #endif
   if (retval != WM_UI_HANDLER_CONTINUE) {
   }
@@ -11846,7 +11855,7 @@ static int handle_menu_event(bContext *C,
       }
 
       /* add menu scroll timer, if needed */
-      if (menu_scroll_test(block, {mx, my}) && !dropdown_is_touch_ios(block)) {
+      if (menu_scroll_test(block, {mx, my}) && !dropdown_scrolls_by_drag_ios(block)) {
         if (menu->scrolltimer == nullptr) {
           menu->scrolltimer = WM_event_timer_add(
               CTX_wm_manager(C), CTX_wm_window(C), TIMER, MENU_SCROLL_INTERVAL);
@@ -13195,6 +13204,9 @@ static int handler_region_menu(bContext *C, const wmEvent *event, void * /*userd
     HandleButtonData *data = but->active;
 
     if ((data->state == BUTTON_STATE_MENU_OPEN) &&
+#if OS_IOS
+        !dropdown_has_finger_ios(data->menu, event) &&
+#endif
         /* Make sure this popup isn't dragging a button.
          * can happen with popovers (see #67882). */
         (region_find_active_but(data->menu->region) == nullptr) &&

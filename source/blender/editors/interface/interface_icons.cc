@@ -54,6 +54,7 @@
 
 #include "CLG_log.h"
 
+#include "interface_icons_ios.hh"
 #include "interface_intern.hh"
 
 #include <fmt/format.h>
@@ -937,7 +938,10 @@ static void icon_verify_datatoc(IconImage *iimg)
 static void init_internal_icons()
 {
   /* Define icons. */
-  for (int x = ICON_NONE; x < ICON_BLANK_LAST_SVG_ITEM; x++) {
+  for (int x = ICON_NONE; x < BIFICONID_LAST_STATIC; x++) {
+    if (x >= ICON_BLANK_LAST_SVG_ITEM && !icon_is_ios(x)) {
+      continue;
+    }
     const IconType icontype = icontypes[x];
     if (!ELEM(icontype.type, ICON_TYPE_SVG_MONO, ICON_TYPE_SVG_COLOR)) {
       continue;
@@ -2314,7 +2318,7 @@ void icon_draw_ex(float x,
 
 ImBuf *svg_icon_bitmap(uint icon_id, float size, bool multicolor)
 {
-  if (icon_id >= ICON_BLANK_LAST_SVG_ITEM) {
+  if (icon_id >= ICON_BLANK_LAST_SVG_ITEM && !icon_is_ios(icon_id)) {
     return nullptr;
   }
 

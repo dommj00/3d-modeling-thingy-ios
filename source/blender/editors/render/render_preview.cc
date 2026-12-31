@@ -6,6 +6,8 @@
  * \ingroup edrend
  */
 
+#include "BLI_build_config.hh"
+
 /* global includes */
 
 #include <algorithm>
@@ -98,6 +100,12 @@
 
 #include "UI_interface_icons.hh"
 
+#if OS_IOS
+#  include "BKE_preview_image_ios.hh"
+#  include "GPU_failure_ios.hh"
+#  include "render_preview_ios.hh"
+#endif
+
 #include "ANIM_action.hh"
 #include "ANIM_pose.hh"
 
@@ -160,6 +168,9 @@ struct IconPreview {
 
   /* Sizes the job was stopped before it finished rendering. */
   bool cancelled[NUM_ICON_SIZES];
+#if OS_IOS
+  bool is_dot_ios[NUM_ICON_SIZES];
+#endif
 };
 
 static bool preview_kill_jobs_for_undo = false;
@@ -764,6 +775,15 @@ void ED_preview_draw(
     int newx = BLI_rcti_size_x(rect);
     int newy = BLI_rcti_size_y(rect);
 
+#if OS_IOS
+    if (preview_large_message_ios(id, ui_preview, rect)) {
+      if (sbuts != nullptr) {
+        sbuts->preview = 0;
+      }
+      return;
+    }
+#endif
+
     newrect.xmin = rect->xmin;
     newrect.xmax = rect->xmin;
     newrect.ymin = rect->ymin;
@@ -1336,6 +1356,9 @@ static void shader_preview_startjob(void *customdata, bool *stop, bool *do_updat
   sp->stop = stop;
   sp->do_update = do_update;
 
+#if OS_IOS
+  GPU_render_failed_set_ios(false);
+#endif
   if (sp->parent) {
     shader_preview_render(sp, sp->id, 1, 1);
     shader_preview_render(sp, sp->parent, 1, 0);
@@ -1343,6 +1366,11 @@ static void shader_preview_startjob(void *customdata, bool *stop, bool *do_updat
   else {
     shader_preview_render(sp, sp->id, 0, 0);
   }
+#if OS_IOS
+  if (sp->pr_method == PR_BUTS_RENDER && GPU_render_failed_ios()) {
+    preview_large_failed_ios(sp->id);
+  }
+#endif
 
   *do_update = true;
 }
@@ -1547,6 +1575,13 @@ static void other_id_types_preview_render(const PreviewImage *prv_img,
                                           const ePreviewRenderMethod pr_method,
                                           wmJobWorkerStatus *worker_status)
 {
+#if OS_IOS
+  if (preview_dot_ios(ip->bmain, ip->id, prv_img, icon_size)) {
+    ip->is_dot_ios[icon_size] = true;
+    return;
+  }
+  GPU_render_failed_set_ios(false);
+#endif
   ShaderPreview *sp = MEM_new_zeroed<ShaderPreview>("Icon ShaderPreview");
 
   /* These types don't use the ShaderPreview mess, they have their own types and functions. */
@@ -1583,6 +1618,12 @@ static void other_id_types_preview_render(const PreviewImage *prv_img,
 
   common_preview_startjob(sp, worker_status);
   shader_preview_free(sp);
+#if OS_IOS
+  if (ip->id && GPU_render_failed_ios()) {
+    preview_thumbnail_failed_ios(ip->bmain, ip->id, prv_img, icon_size);
+    ip->is_dot_ios[icon_size] = true;
+  }
+#endif
 }
 
 /* exported functions */
@@ -1701,6 +1742,9 @@ static void icon_preview_endjob(void *customdata)
          * cancellations (e.g. starting an F12 render) there is not yet any mechanism
          * to restart them. These remain marked as finished. */
         const bool cancel = ip->cancelled[i] && preview_kill_jobs_for_undo;
+#if OS_IOS
+        BKE_previewimg_dot_set_ios(prv_img, i, ip->is_dot_ios[i]);
+#endif
 
         BKE_previewimg_render_end(prv_img,
                                   eIconSizes(i),

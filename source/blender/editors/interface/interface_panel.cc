@@ -17,6 +17,7 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "BLI_build_config.hh"
 #include "BLI_listbase.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_string.hh"
@@ -40,6 +41,7 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
+#include "ED_preview_ios.hh"
 #include "ED_screen.hh"
 
 #include "UI_interface_c.hh"
@@ -2373,6 +2375,11 @@ static void handle_panel_header(const bContext *C,
     }
 
     SET_FLAG_FROM_TEST(panel->flag, !panel_is_closed(panel), PNL_CLOSED);
+#if OS_IOS
+    if (!panel_is_closed(panel) && panel->type) {
+      ED_preview_panel_opened_ios(panel->type->idname);
+    }
+#endif
 
     if (event_type == LEFTMOUSE) {
       panel_drag_collapse_handler_add(C, panel_is_closed(panel));

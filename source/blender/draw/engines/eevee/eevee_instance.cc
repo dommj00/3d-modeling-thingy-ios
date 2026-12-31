@@ -15,6 +15,7 @@
 #include "BKE_object.hh"
 #include "BKE_scene.hh"
 
+#include "BLI_build_config.hh"
 #include "BLI_rect.hh"
 #include "BLI_time.hh"
 #include "BLI_timecode.hh"
@@ -30,6 +31,9 @@
 #include "ED_screen.hh"
 #include "ED_view3d.hh"
 #include "GPU_context.hh"
+#if OS_IOS
+#  include "GPU_failure_ios.hh"
+#endif
 #include "GPU_pass.hh"
 #include "GPU_work_in_flight.hh"
 #include "IMB_imbuf_types.hh"
@@ -694,8 +698,17 @@ void Instance::render_frame(RenderEngine *engine, RenderLayer *render_layer, con
 
   /* TODO: Break on RE_engine_test_break(engine) */
   double start_time = BLI_time_now_seconds();
+#if OS_IOS
+  const int gpu_failures_ios = GPU_failure_count_ios(false);
+#endif
   while (!sampling.finished()) {
     samples_in_flight->begin_work();
+#if OS_IOS
+    if (GPU_failure_count_ios(false) != gpu_failures_ios) {
+      /* The image can't be used any more, see #render_check_ios. */
+      break;
+    }
+#endif
     this->render_sample();
 
     if ((sampling.sample_index() == 1) || ((sampling.sample_index() % 25) == 0) ||
@@ -810,13 +823,26 @@ void Instance::draw_viewport_image_render()
     return;
   }
 
+#if OS_IOS
+  const int gpu_failures_ios = GPU_failure_count_ios(true);
+#endif
   do {
     /* Render at least once to blit the finished image. */
     samples_in_flight->begin_work();
+#if OS_IOS
+    if (GPU_failure_count_ios(false) != gpu_failures_ios) {
+      break;
+    }
+#endif
     this->render_sample();
     samples_in_flight->end_work();
     sampling.update_time();
   } while (!sampling.finished_viewport());
+#if OS_IOS
+  if (GPU_failure_count_ios(true) != gpu_failures_ios) {
+    GPU_render_failed_set_ios(true);
+  }
+#endif
   velocity.step_swap();
 
   if (is_viewport_compositor_used) {

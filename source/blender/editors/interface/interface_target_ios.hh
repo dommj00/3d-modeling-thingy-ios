@@ -38,6 +38,12 @@ using ViewTargetScopeIOS = view_target_ios::Scope;
 ViewTargetIOS view_target_of_block_ios(const Block *block);
 /** The target for a new menu. \param but: What opens it, null for menus opened by an action. */
 ViewTargetIOS view_target_for_popup_ios(const bContext *C, const Button *but);
+/**
+ * True for everything in the menus of the icon bar. The handler of the icon already gets all events
+ * for them. One more would look for its button in the viewport that the menu works on, never find
+ * it, and block all events: the whole app would be stuck.
+ */
+bool menu_has_handler_ios(const Block *block);
 /** The viewport of an open menu was closed: the menu can only close as well. */
 bool view_target_is_gone_ios(const bContext *C, const PopupBlockHandle *menu);
 /** See #view_target_ios::clamp_to_view. */

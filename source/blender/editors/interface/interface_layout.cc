@@ -1434,7 +1434,7 @@ static Button *uiItemFullO_ptr_ex(Layout *layout,
   }
 
   if (layout->root()->type == LayoutType::Menu && !icon) {
-    icon = dropdown_icon_ios(*name);
+    icon = dropdown_icon_ios(*name, ot ? ot->idname : "");
   }
 
   block_layout_set_current(block, layout);
@@ -3066,7 +3066,7 @@ void Layout::menu(MenuType *mt, const std::optional<StringRef> name_opt, int ico
   const StringRef name = name_opt.value_or(CTX_IFACE_(mt->translation_context, mt->label));
 
   if (root_->type == LayoutType::Menu && !icon) {
-    icon = dropdown_icon_ios(name);
+    icon = dropdown_icon_ios(name, mt->idname);
   }
 
   item_menu(this,

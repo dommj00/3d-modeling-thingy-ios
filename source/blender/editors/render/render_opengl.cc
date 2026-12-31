@@ -50,6 +50,11 @@
 
 #include "DRW_engine.hh"
 
+#include "BLI_build_config.hh"
+#if OS_IOS
+#  include "GPU_failure_ios.hh"
+#endif
+
 #include "WM_api.hh"
 #include "WM_types.hh"
 
@@ -344,6 +349,9 @@ static void screen_opengl_render_doit(OGLRender *oglrender, RenderResult *rr)
 
     BKE_scene_graph_evaluated_ensure(depsgraph, oglrender->bmain);
 
+#if OS_IOS
+    GPU_render_failed_set_ios(false);
+#endif
     if (v3d != nullptr) {
       ARegion *region = oglrender->region;
       ibuf_view = ED_view3d_draw_offscreen_imbuf(depsgraph,
@@ -386,6 +394,11 @@ static void screen_opengl_render_doit(OGLRender *oglrender, RenderResult *rr)
       camera = scene->camera;
     }
 
+#if OS_IOS
+    if (GPU_render_failed_ios()) {
+      BKE_report(oglrender->reports, RPT_ERROR, "The GPU stopped with an error, not finished");
+    }
+#endif
     if (ibuf_view) {
       ibuf_result = ibuf_view;
     }
