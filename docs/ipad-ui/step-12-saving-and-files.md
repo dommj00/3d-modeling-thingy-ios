@@ -11,6 +11,8 @@ Mani on 2026-12-31, using the build of step 11 in portrait. Add it to the work l
 
 Mockups (`docs/ipad-ui/mockups/`, base64 WebP): `save-sheet`, `save-replace`, `file-browser`. Names of files and folders in them are examples.
 
+**Mani approved the mockups on 2026-12-31: "perfect! I need this exact ui".** Build them as drawn: same layout, order, wording, sizes, colors and corners. `save-screens.html` is their source and has every value (1 CSS pixel = 1 point, each screen is 820 x 1180). Use the matching SF Symbols or the app's own icons. Only these may differ: the names of files and folders, the starting value of "Make the file smaller", the system's font, and what a smaller window or the on-screen keyboard needs. Anything else that can't match: stop and ask Mani first (rule 4). At the end, compare a simulator screenshot of each screen with its mockup, side by side, and list every difference.
+
 Order: **A, B, C, D.** A and B are faults: write a failing test first. Mark anything you can't reproduce or verify. Line numbers are from commit `13361462`. If something here is wrong, say so.
 
 ## Part A: The Keys button covers the file screen
@@ -93,7 +95,7 @@ Still needed for Open, Append, Link, Import, choosing folders, and "More options
 - Everything can be reached at the smallest and the largest interface scale. No button is under 44 points.
 - The Asset Browser and a File Browser used as a normal editor keep what they have. Files saved here open normally on a computer.
 
-If Part D gets much larger than A to C, finish A to C, report, and propose a plan for D.
+Part D is part of the approved design. If it is too large for one go, finish and report A to C first, then continue with D. Don't simplify it.
 
 ## Tests
 
