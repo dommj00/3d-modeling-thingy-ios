@@ -17,6 +17,7 @@
 #include "BKE_global.hh"
 #include "BKE_layers_panel_ios.hh"
 #include "BKE_screen.hh"
+#include "BKE_wm_runtime.hh"
 #include "BLI_math_base_c.hh"
 #include "BLI_rand.hh"
 #include "DNA_userdef_types.h"
@@ -67,6 +68,7 @@ static rcti g_window = {0, 1640, 0, 2360};
 static rcti g_screen_rect = {0, 1640, 0, 2250};
 static wmWindow g_win = {};
 static ScrArea *ctx_area = nullptr;
+static ARegion *ctx_region = nullptr;
 
 static void dump()
 {
@@ -103,7 +105,11 @@ void WM_window_screen_rect_calc(const wmWindow * /*win*/, rcti *r_rect)
 }
 wmWindowManager *CTX_wm_manager(const bContext * /*C*/)
 {
-  return nullptr;
+  /* Only its empty message bus is read. */
+  alignas(bke::WindowManagerRuntime) static char runtime[sizeof(bke::WindowManagerRuntime)] = {};
+  static wmWindowManager wm = {};
+  wm.runtime = reinterpret_cast<bke::WindowManagerRuntime *>(runtime);
+  return &wm;
 }
 wmWindow *CTX_wm_window(const bContext * /*C*/)
 {
@@ -119,14 +125,23 @@ ScrArea *CTX_wm_area(const bContext * /*C*/)
 }
 ARegion *CTX_wm_region(const bContext * /*C*/)
 {
-  return nullptr;
+  return ctx_region;
 }
 void CTX_wm_window_set(bContext * /*C*/, wmWindow * /*win*/) {}
 void CTX_wm_area_set(bContext * /*C*/, ScrArea *area)
 {
   ctx_area = area;
+  ctx_region = nullptr;
 }
-void CTX_wm_region_set(bContext * /*C*/, ARegion * /*region*/) {}
+void CTX_wm_region_set(bContext * /*C*/, ARegion *region)
+{
+  ctx_region = region;
+}
+void WM_event_modal_handler_region_replace(wmWindow * /*win*/, const ARegion * /*a*/, ARegion * /*b*/)
+{
+}
+void WM_draw_region_free(ARegion * /*region*/) {}
+void WM_msgbus_clear_by_owner(wmMsgBus * /*mbus*/, void * /*owner*/) {}
 void WM_event_remove_handlers(bContext * /*C*/, ListBaseT<wmEventHandler> * /*handlers*/) {}
 void WM_event_modal_handler_area_replace(wmWindow * /*win*/, const ScrArea * /*a*/, ScrArea * /*b*/)
 {
@@ -164,13 +179,29 @@ static SpaceLink *space_new(const int type, const int mode)
   space->spacetype = char(type);
   return space;
 }
+static ARegion *region_new()
+{
+  ARegion *region = MEM_new<ARegion>("region");
+  region->runtime = MEM_new<bke::ARegionRuntime>("region runtime");
+  static ARegionType type = {};
+  region->runtime->type = &type;
+  return region;
+}
 void ED_area_data_copy(ScrArea *area_dst, ScrArea *area_src, const bool /*do_free*/)
 {
   area_dst->spacetype = area_src->spacetype;
   const SpaceAction *action = timeline_get(*area_src);
   BLI_addtail(&area_dst->spacedata, space_new(area_src->spacetype, action ? action->mode : 3));
+  BLI_addtail(&area_dst->regionbase, region_new());
 }
-void BKE_screen_area_free(ScrArea * /*area*/) {}
+void BKE_screen_area_free(ScrArea *area)
+{
+  for (ARegion &region : area->regionbase.items_mutable()) {
+    MEM_delete(region.runtime);
+    MEM_delete(&region);
+  }
+  area->regionbase.clear_no_delete();
+}
 void BKE_spacedata_freelist(ListBaseT<SpaceLink> *spacedata)
 {
   spacedata->clear_no_delete();
@@ -216,6 +247,7 @@ static ScrArea *new_area(const int type, const int mode)
   ScrArea *area = MEM_new<ScrArea>("area");
   area->spacetype = char(type);
   BLI_addtail(&area->spacedata, space_new(type, mode));
+  BLI_addtail(&area->regionbase, region_new());
   return area;
 }
 
@@ -484,9 +516,14 @@ static void split_at(ScrArea *area, const eScreenAxis axis, const float shown)
   CHECK(fabsf(expected - border) <= 2.5f * UI_SCALE_FAC + ED_area_headersize() * 0.1f);
 }
 
-static void case_split()
+/** In four parts that run at the same time, since this is the slowest case. */
+template<int part> static void case_split()
 {
+  int number = 0;
   for (const auto &[name, rects] : layouts) {
+    if (number++ % 4 != part) {
+      continue;
+    }
     for (int index = 0; index < int(rects.size()); index++) {
       for (const eScreenAxis axis : {SCREEN_AXIS_H, SCREEN_AXIS_V}) {
         for (const float shown : {0.02f, 0.1f, 0.3f, 0.5f, 0.8f, 0.97f}) {
@@ -676,6 +713,10 @@ static void case_mixed()
       ScrArea *area = shown[rng.get_int32(int(shown.size()))];
       ScrArea *other = shown[rng.get_int32(int(shown.size()))];
       const int action = rng.get_int32(6);
+      /* Any editor can be the current one, and the pointer can be over any editor. */
+      ScrArea *hovered = shown[rng.get_int32(int(shown.size()))];
+      CTX_wm_area_set(C, shown[rng.get_int32(int(shown.size()))]);
+      g_screen->active_region = hovered->regionbase.first();
       steps += " " + std::to_string(action);
       current = steps;
       if (action == 0 && shown.size() < 12) {
@@ -711,6 +752,15 @@ static void case_mixed()
                       0.6f);
         }
       }
+      /* Neither is left pointing at an editor that was closed. */
+      bool region_found = g_screen->active_region == nullptr;
+      for (const ScrArea &a : g_screen->areabase) {
+        region_found |= BLI_findindex(&a.regionbase, g_screen->active_region) != -1;
+      }
+      CHECK(region_found || action == 5);
+      CHECK(!ctx_area || action == 5 || BLI_findindex(&g_screen->areabase, ctx_area) != -1);
+      CTX_wm_area_set(C, nullptr);
+      g_screen->active_region = nullptr;
       refresh();
       refresh();
       long long total = 0;
@@ -918,7 +968,10 @@ int main(int argc, char **argv)
   U.border_width = 2;
   const std::string name = argc > 1 ? argv[1] : "";
   const std::map<std::string, void (*)()> cases = {{"toggle", case_toggle},
-                                                   {"split", case_split},
+                                                   {"split0", case_split<0>},
+                                                   {"split1", case_split<1>},
+                                                   {"split2", case_split<2>},
+                                                   {"split3", case_split<3>},
                                                    {"join", case_join},
                                                    {"close", case_close},
                                                    {"move", case_move},

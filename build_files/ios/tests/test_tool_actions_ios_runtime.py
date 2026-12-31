@@ -16,6 +16,8 @@ VIEW3D = BLENDER / 'editors/space_view3d'
 
 @unittest.skipUnless(platform.system() == 'Darwin', 'requires the Xcode compiler')
 class ToolActionsTests(unittest.TestCase):
+    flags = ()
+
     def test_duplicate_waits_for_a_drag(self):
         with tempfile.TemporaryDirectory(prefix='blender-tool-actions-') as directory:
             root = Path(directory)
@@ -37,7 +39,7 @@ class ToolActionsTests(unittest.TestCase):
                             'makesdna', 'makesrna', 'nodes', 'python', 'render', 'sequencer', 'windowmanager')),
                         GUARDED, *(REPOSITORY / 'intern' / name for name in ('atomic', 'profile', 'clog', 'ghost')),
                         REPOSITORY / 'extern/fmtlib/include']
-            compiler = ['xcrun', '--sdk', 'macosx', 'clang++', '-O0', '-w', '-funsigned-char']
+            compiler = ['xcrun', '--sdk', 'macosx', 'clang++', '-O0', '-w', '-funsigned-char', *self.flags]
 
             def compile_file(source):
                 output = root / (source.stem + '.o')
@@ -58,6 +60,12 @@ class ToolActionsTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr[:4000])
             result = subprocess.run([str(program)], capture_output=True, text=True, timeout=60)
             self.assertEqual((result.returncode, result.stdout), (0, 'PASS\n'), result.stderr)
+
+
+class ToolActionsSanitizerTests(ToolActionsTests):
+    """The same case, stopping at any use of something that was freed."""
+    flags = ('-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+             '-fno-sanitize=alignment')  # The thread data of guardedalloc needs 128 bytes, ASan gives 64.
 
 
 if __name__ == '__main__':

@@ -66,6 +66,8 @@ def layouts_source():
 
 @unittest.skipUnless(platform.system() == 'Darwin', 'requires the Xcode compiler')
 class CharacterModeRuntimeTests(unittest.TestCase):
+    flags = ()
+
     @classmethod
     def setUpClass(cls):
         cls.directory = tempfile.TemporaryDirectory(prefix='blender-character-mode-')
@@ -110,7 +112,7 @@ class CharacterModeRuntimeTests(unittest.TestCase):
                         'makesdna', 'makesrna', 'nodes', 'python', 'render', 'sequencer', 'windowmanager')),
                     GUARDED, *(REPOSITORY / 'intern' / name for name in ('atomic', 'profile', 'clog', 'ghost')),
                     REPOSITORY / 'extern' / 'fmtlib' / 'include']
-        compiler = ['xcrun', '--sdk', 'macosx', 'clang++', '-O1', '-w', '-funsigned-char']
+        compiler = ['xcrun', '--sdk', 'macosx', 'clang++', '-O1', '-w', '-funsigned-char', *cls.flags]
 
         def compile_file(source):
             output = root / (source.stem + '.o')
@@ -139,7 +141,8 @@ class CharacterModeRuntimeTests(unittest.TestCase):
         # They don't depend on each other, so run them at the same time.
         def run(case):
             return subprocess.run([str(cls.executable), case], capture_output=True, text=True, timeout=120)
-        cases = ('toggle', 'split', 'join', 'close', 'move', 'mixed', 'keep', 'swap', 'lines', 'windows')
+        cases = ('split0', 'split1', 'split2', 'split3', 'toggle', 'join', 'close', 'move', 'mixed', 'keep',
+                 'swap', 'lines', 'windows')
         with ThreadPoolExecutor(4) as pool:
             cls.results = dict(zip(cases, pool.map(run, cases)))
 
@@ -152,7 +155,8 @@ class CharacterModeRuntimeTests(unittest.TestCase):
         self.run_case('toggle')
 
     def test_splitting(self):
-        self.run_case('split')
+        for part in range(4):
+            self.run_case(f'split{part}')
 
     def test_joining(self):
         self.run_case('join')
@@ -177,6 +181,12 @@ class CharacterModeRuntimeTests(unittest.TestCase):
 
     def test_two_windows(self):
         self.run_case('windows')
+
+
+class CharacterModeSanitizerTests(CharacterModeRuntimeTests):
+    """The same cases, stopping at any use of an editor that was closed."""
+    flags = ('-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+             '-fno-sanitize=alignment')  # The thread data of guardedalloc needs 128 bytes, ASan gives 64.
 
 
 class CharacterModeFileTests(unittest.TestCase):

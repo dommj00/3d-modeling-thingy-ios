@@ -542,7 +542,20 @@ Plan approved by Mani with five additions. All parts are built in the code. No i
 - `test_menu_tick_drawing_ios.py`: the strip. It fails with the old code.
 - Changed: `text_ios_runtime.cc` (names of tools are 11 points), `test_ios_tool_names.py` (stand-in for `bpy`).
 - Full suite: 685 run, 685 passed. All changed C++ files compile for iPad and desktop without warnings. Nothing was linked.
+- After the memory fix below: 696 run, 696 passed. The 11 new ones are the sanitizer runs.
 - Only compiled, not run: dimming without a selection, what Mirror and Delete do, the drawing of the bar and the pill, and how high Blender makes the buttons. These need the app.
+
+### Memory fix after step 8 (2026-12-31)
+
+Found by Mani with `-fsanitize=address`, before the iPad build: `screen_area_join_ex` read `sa1` after it was freed.
+
+- Cause: Character Mode changes which neighbor takes a closed editor's place. Closing the pieces left over from a join can then split and close others, and that can delete `sa1` itself.
+- `screen_edit.cc`, `screen_area_join_ex`: `sa1` is only read if it is still in `screen->areabase`, in both places. The second piece (`side2`) is checked the same way before it is closed, since closing the first could delete it. The tests never made that happen.
+- `screen_edit.cc`, `screen_delarea`: deleting an editor now also clears the context's area and `screen->active_region` if they belong to it. Before, both could stay behind, and Blender reads the context's area once more when an operator finishes. This also applies on desktop.
+- Checked, no change needed: the timeline loop at the end of `screen_area_join_ex`, `screen_area_join`, `screen_area_close`, the callers in `screen_ops.cc` (close, join, dock, drag out to a new window), and `screen_layers_panel_ios.cc`. After the call they only compare addresses or look the editors up again.
+- Limit: the check compares addresses. A new editor could get the address of a deleted one. That is safe to read, but it could be taken for the old one. It did not happen in the tests.
+- Tests: `CharacterModeSanitizerTests` and `ToolActionsSanitizerTests` run the same cases with `-fsanitize=address,undefined`. `mixed` failed before the fix. It now also checks the context's area and the active region after each step. The active region check failed before `screen_delarea` was changed. The run stopped there, so the context check was never seen failing on its own. The `split` case runs in four parts at the same time, with the same coverage.
+- Changed folders: `source/blender/editors/screen`, `build_files/ios/tests`, `docs/ipad-ui`.
 
 ### Changed folders
 
