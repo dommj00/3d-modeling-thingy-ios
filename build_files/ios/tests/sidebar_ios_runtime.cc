@@ -282,10 +282,14 @@ static void case_width()
   CHECK(sidebar->sizey == toolbar_ios::WIDTH_IS_CHOSEN && !ED_sidebar_tabs_only_ios(sidebar));
   CHECK(sidebar->sizex > 0);
   /* A chosen width is used again, and stays in the file as it was chosen. */
-  sidebar->sizex = 200;
+  sidebar->sizex = 300;
   layout();
-  CHECK(sidebar->winx == int(U.scale_factor * 200.5f));
-  CHECK(sidebar->sizex == 200 && sidebar->sizey == toolbar_ios::WIDTH_IS_CHOSEN);
+  CHECK(sidebar->winx == int(U.scale_factor * 300.5f));
+  CHECK(sidebar->sizex == 300 && sidebar->sizey == toolbar_ios::WIDTH_IS_CHOSEN);
+  /* One too narrow for the sections, as saved by an earlier build, opens at the normal width. */
+  sidebar->sizex = 1;
+  layout();
+  CHECK(sidebar->winx > int(U.scale_factor * 250.0f));
 }
 
 static void category_add(const char *name)

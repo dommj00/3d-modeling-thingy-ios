@@ -37,6 +37,7 @@
 #  include "WM_types.hh"
 
 #  include "screen_intern.hh"
+#  include "screen_panel_handle_ios.hh"
 
 namespace blender {
 
@@ -401,6 +402,7 @@ void screen_layers_panel_refresh_ios(bContext *C, wmWindow *win, bScreen *screen
   const PanelAreas panel = find_areas(*screen);
   if (panel.any()) {
     update_width(*screen, panel, state.width, UI_SCALE_FAC, int(AREAMINX * UI_SCALE_FAC));
+    screen_panel_handle_widen_ios(screen);
   }
 
   if (panel.any() && window_is_portrait(win) && sidebar_is_open(screen)) {

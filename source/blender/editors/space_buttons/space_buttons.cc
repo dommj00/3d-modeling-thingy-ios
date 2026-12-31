@@ -154,6 +154,10 @@ static void buttons_main_region_init(wmWindowManager *wm, ARegion *region)
   wmKeyMap *keymap;
 
   ED_region_panels_init(wm, region);
+#if OS_IOS
+  /* A size update after the layout runs this again, the settings never show scroll bars. */
+  region->v2d.scroll &= ~(V2D_SCROLL_VERTICAL | V2D_SCROLL_HORIZONTAL);
+#endif
 
   region->flag |= RGN_FLAG_INDICATE_OVERFLOW;
 

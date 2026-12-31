@@ -23,6 +23,7 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "BLI_build_config.hh"
 #include "BLI_listbase.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
@@ -980,6 +981,12 @@ static void wm_draw_area_offscreen(bContext *C, wmWindow *win, ScrArea *area, bo
   GPU_debug_group_begin(wm_area_name(area));
 
   bool is_any_region_drawn = false;
+
+#if OS_IOS
+  /* A tab of the sidebar changes the width of its region, lay the settings out for the new one
+   * and not the one it had. Does nothing unless a size update was asked for. */
+  ED_area_update_region_sizes(wm, win, area);
+#endif
 
   /* Compute UI layouts for dynamically size regions. */
   for (ARegion &region : area->regionbase) {

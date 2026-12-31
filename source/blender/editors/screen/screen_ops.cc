@@ -15,6 +15,9 @@
 #include "MEM_guardedalloc.h"
 
 #include "BLI_build_config.hh"
+#if OS_IOS
+#  include "GHOST_IOSFinger.hh"
+#endif
 #include "BLI_listbase.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
@@ -98,6 +101,7 @@
 #include "screen_intern.hh" /* own module include */
 #include "screen_character_mode_ios.hh"
 #include "screen_layers_panel_ios.hh"
+#include "screen_panel_handle_ios.hh"
 
 namespace blender {
 
@@ -2484,6 +2488,9 @@ static void area_move_exit(bContext *C, wmOperator *op)
   ED_workspace_status_text(C, nullptr);
 
   screen_modal_action_end();
+#if OS_IOS
+  GHOST_IOSFinger_setClaimed(false);
+#endif
 }
 
 static wmOperatorStatus area_move_exec(bContext *C, wmOperator *op)
@@ -2521,6 +2528,9 @@ static wmOperatorStatus area_move_invoke(bContext *C, wmOperator *op, const wmEv
   /* add temp handler */
   screen_modal_action_begin();
   WM_event_add_modal_handler(C, op);
+#if OS_IOS
+  GHOST_IOSFinger_setClaimed(true);
+#endif
 
   return OPERATOR_RUNNING_MODAL;
 }
@@ -2537,6 +2547,14 @@ static void area_move_cancel(bContext *C, wmOperator *op)
 static wmOperatorStatus area_move_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   sAreaMoveData *md = static_cast<sAreaMoveData *>(op->customdata);
+
+#if OS_IOS
+  /* As for the region resize: don't wait for a release that will never come. */
+  if (event->type == WINDEACTIVATE || (event->type == LEFTMOUSE && event->val == KM_PRESS)) {
+    area_move_exit(C, op);
+    return OPERATOR_FINISHED | OPERATOR_PASS_THROUGH;
+  }
+#endif
 
   /* execute the events */
   switch (event->type) {
@@ -3323,7 +3341,14 @@ static void region_scale_exit(wmOperator *op)
   op->customdata = nullptr;
 
   screen_modal_action_end();
+#if OS_IOS
+  GHOST_IOSFinger_setClaimed(false);
+#endif
 }
+
+#if OS_IOS
+static wmOperatorStatus region_scale_modal(bContext *C, wmOperator *op, const wmEvent *event);
+#endif
 
 static wmOperatorStatus region_scale_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
@@ -3335,6 +3360,16 @@ static wmOperatorStatus region_scale_invoke(bContext *C, wmOperator *op, const w
   }
 
   AZone *az = sad->az;
+
+#if OS_IOS
+  if (az->region && ED_sidebar_zone_only_shows_ios(sad->sa1, az->region)) {
+    if (az->region->flag & RGN_FLAG_HIDDEN) {
+      ui::view2d_curRect_validate(&az->region->v2d);
+      region_toggle_hidden(C, az->region, true);
+    }
+    return OPERATOR_FINISHED;
+  }
+#endif
 
   if (az->region) {
     RegionMoveData *rmd = MEM_new_zeroed<RegionMoveData>("RegionMoveData");
@@ -3401,6 +3436,18 @@ static wmOperatorStatus region_scale_invoke(bContext *C, wmOperator *op, const w
 
     /* add temp handler */
     screen_modal_action_begin();
+#if OS_IOS
+    /* The press in the action zone reaches here through an event queued behind a release that
+     * already happened, after a quick tap. No other release would ever come, so act on it now. */
+    if (!GHOST_IOSPointer_isLeftDown()) {
+      wmEvent release = *event;
+      release.type = LEFTMOUSE;
+      release.val = KM_RELEASE;
+      return region_scale_modal(C, op, &release);
+    }
+    /* A second finger ends the drag. */
+    GHOST_IOSFinger_setClaimed(true);
+#endif
     WM_event_add_modal_handler(C, op);
 
     return OPERATOR_RUNNING_MODAL;
@@ -3491,6 +3538,17 @@ static wmOperatorStatus region_scale_modal(bContext *C, wmOperator *op, const wm
   RegionMoveData *rmd = static_cast<RegionMoveData *>(op->customdata);
   int delta;
 
+#if OS_IOS
+  /* Leaving the app loses the release, and so would a new press while this still runs. */
+  if (event->type == WINDEACTIVATE || (event->type == LEFTMOUSE && event->val == KM_PRESS)) {
+    screen_layers_panel_region_shown_ios(C, rmd->area, rmd->region);
+    region_scale_exit(op);
+    WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+    /* The press still belongs to what it touched. */
+    return OPERATOR_FINISHED | OPERATOR_PASS_THROUGH;
+  }
+#endif
+
   /* execute the events */
   switch (event->type) {
     case MOUSEMOVE: {
@@ -3544,6 +3602,9 @@ static wmOperatorStatus region_scale_modal(bContext *C, wmOperator *op, const wm
         if (rmd->region->flag & RGN_FLAG_NO_USER_RESIZE) {
           rmd->region->sizex = rmd->origval;
         }
+#if OS_IOS
+        ED_sidebar_resize_width_ios(rmd->region);
+#endif
 
         if (rmd->region->sizex != rmd->origval) {
           size_changed = true;
@@ -8086,6 +8147,9 @@ void ED_operatortypes_screen()
   WM_operatortype_append(SCREEN_OT_area_join);
   WM_operatortype_append(SCREEN_OT_area_close);
   screen_layers_panel_operatortypes_ios();
+#if OS_IOS
+  screen_panel_handle_operatortypes_ios();
+#endif
   screen_character_mode_operatortypes_ios();
   WM_operatortype_append(SCREEN_OT_area_options);
   WM_operatortype_append(SCREEN_OT_area_dupli);

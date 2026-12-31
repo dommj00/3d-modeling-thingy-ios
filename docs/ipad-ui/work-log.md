@@ -745,3 +745,61 @@ Fixed (not confirmed on iPad):
   outline to a key that is on for the next touch only.
 
 762 tests pass. `GHOST_IOSModifierBelt.mm` and `GHOST_IOSStrip.mm` compile for iPad; nothing was linked.
+
+## Step 11: sidebar crash and resize handle
+
+### iPad test of step 10, 2026-12-31 (portrait)
+
+Mani tested step 10 on iPad portrait 2026-12-31: the app crashes when he taps any tab of the sidebar; the
+arrow doesn't look like the mockup; a long light line stays beside the arrow; Keys button is there with
+right colors; rest not mentioned.
+
+### Reproduced with a test, then fixed (not confirmed on iPad)
+
+The test presses through `region_handler()`, the real button handlers, operators, layout and drawing,
+with address and undefined-behaviour checkers. Only GPU drawing and look-ups are stand-ins.
+
+- **The crash of the logs: reproduced.** Same place: `panel_categories_tab_is_mouse_over()` reads a block
+  that the two bars don't have. The bars now skip all of the desktop's tab handling. So the sidebar has no
+  Ctrl+Tab, wheel or period-key tab switching any more.
+- **Sidebar stuck partway: reproduced.** A tap or drag on the arrow saved a width of 0 (opened 1 point
+  wide), and a drag past the bar left it 199 pixels wide. The arrow now only shows the tabs, sizes too
+  narrow for the sections are not used, and saved ones are repaired.
+- **Layout before resize.** Sections were laid out for the old width (down to negative) and drawn in the
+  new one. iPad now updates region sizes before the layout.
+- **A quick tap left the resize running** (the release had already happened), for the sidebar's edge and
+  arrow and for the toolbar's. It waited for a release and took the next touch. It now ends at once, and
+  also when the app is left, on a new press, or when a second finger lands. The same guards for moving an
+  editor border.
+- **Scroll bars** came back after a size update. Toolbar, sidebar and settings now turn them off there too.
+
+### Also changed (no failing test first; not seen on screen)
+
+- The arrow has the app's background and a chevron (two new icons), sits 20 points down, and the ">"
+  button uses the same chevron. The view's rotate gizmo moves left of the arrow while the sidebar is hidden.
+- The square toolbar corners: the panel inside painted its own square background over the rounded bar.
+
+### Layers panel edge and handle (new, `screen_panel_handle_ios.{hh,cc}`; not confirmed on iPad)
+
+| What | Value |
+|---|---|
+| Panel and 3D view | Touch: no gap, line or rounded corners along that edge |
+| Handle | 6 x 48 points with a 2 point border around it, blue while dragged, only while the panel is open |
+| Touch area | 32 x 88 around the handle, 6 to each side on the rest of the edge |
+| Tap, or under 4 points of movement | Nothing |
+| Narrowest panel | 260 points, so the buttons at its top fit. Narrower saved ones are widened |
+| 3D view | Keeps at least 300 points |
+
+It has its own drag (`SCREEN_OT_ios_panel_resize`): without a gap the object list would take the press,
+and Blender's border move has no such limits. It does not snap to the grid. The width is remembered as
+before: one width, for both orientations.
+
+**Not verified:** how any of this looks, and whether the icons cut off in Mani's screenshot were cut off
+only because the panel was narrow. 260 points was worked out from the button sizes, not measured.
+
+### Tests
+
+772 pass. New: `test_panel_handle_ios.py` and `test_sidebar_press_ios.py` (needs the built
+dependencies for the `fmt` headers, otherwise it is skipped). Updated `sidebar_ios_runtime.cc`,
+`character_mode_runtime.cc` and `test_ios_load_ui_runtime.py`. Changed files compile for iPad; nothing was
+linked or built into an app.

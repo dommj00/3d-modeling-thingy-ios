@@ -17,6 +17,8 @@
 #  include "BKE_character_mode_ios.hh"
 #  include "BKE_context.hh"
 #  include "BKE_screen.hh"
+#  include "BKE_theme_ios.hh"
+#  include "BLI_math_color_c.hh"
 
 #  include "BLI_listbase.hh"
 #  include "BLI_rect.hh"
@@ -70,6 +72,12 @@ static bool is_sidebar_of_view(const ScrArea *area, const ARegion *region)
          ELEM(RGN_ALIGN_ENUM_FROM_MASK(region->alignment), RGN_ALIGN_LEFT, RGN_ALIGN_RIGHT);
 }
 
+/** The smallest width of the open sidebar, in the unit of #ARegion.sizex. */
+static short size_min()
+{
+  return short(std::ceil(float(open_min_width(point_size())) / UI_SCALE_FAC));
+}
+
 bool ED_sidebar_is_bars_ios(const ARegion *region)
 {
   return region->runtime->sidebar_ios;
@@ -103,7 +111,8 @@ int ED_sidebar_width_ios(const ScrArea *area, const ARegion *region, const int p
   if (ED_sidebar_tabs_only_ios(region)) {
     return tabs_width(point_size());
   }
-  if (region->sizey == toolbar_ios::WIDTH_IS_CHOSEN) {
+  /* A width too small for the sections is not a choice, files saved with one open normally. */
+  if (region->sizey == toolbar_ios::WIDTH_IS_CHOSEN && region->sizex >= size_min()) {
     return int(UI_SCALE_FAC * (float(region->sizex) + 0.5f));
   }
   return open_width(point_size());
@@ -163,6 +172,22 @@ void ED_sidebar_place_ios(const ScrArea *area,
   region->winrct.ymin = top - height + 1;
 }
 
+bool ED_sidebar_zone_only_shows_ios(const ScrArea *area, const ARegion *region)
+{
+  return is_sidebar_of_view(area, region) &&
+         ((region->flag & RGN_FLAG_HIDDEN) || ED_sidebar_tabs_only_ios(region));
+}
+
+void ED_sidebar_resize_width_ios(ARegion *region)
+{
+  if (!region->runtime->sidebar_ios) {
+    return;
+  }
+  /* Dragging it out again after it was hidden on the way shows the tabs, keep it open instead. */
+  region->runtime->sidebar_tabs_only_ios = false;
+  region->sizex = std::max(region->sizex, size_min());
+}
+
 void ED_sidebar_resize_begin_ios(ARegion *region)
 {
   if (!region->runtime->sidebar_ios) {
@@ -173,6 +198,7 @@ void ED_sidebar_resize_begin_ios(ARegion *region)
                              region->winx :
                              open_width(point_size())) /
                         UI_SCALE_FAC);
+  region->sizex = std::max(region->sizex, size_min());
   region->sizey = toolbar_ios::WIDTH_IS_CHOSEN;
 }
 
@@ -229,7 +255,17 @@ rcti ED_sidebar_tabs_rect_ios(const ARegion *region)
 
 int ED_sidebar_margin_ios(const ARegion *region, const int margin_other)
 {
-  return region->runtime->sidebar_ios ? margin(point_size()) : margin_other;
+  if (!region->runtime->sidebar_ios) {
+    return margin_other;
+  }
+  const float point = point_size();
+  if (region->runtime->sidebar_tabs_only_ios) {
+    return margin(point);
+  }
+  /* An editor too small for the sidebar lets the sections reach under the tabs, rather than
+   * laying them out with a width below the smallest or below zero. */
+  return std::min(margin(point),
+                  int(BLI_rctf_size_x(&region->v2d.cur)) - int(PANEL_MIN_WIDTH * point));
 }
 
 int ED_sidebar_top_ios(const ARegion *region, const int top)
@@ -422,7 +458,8 @@ bool ED_sidebar_tabs_draw_ios(const bContext *C, ARegion *region, const char *ca
                                    ui::ButtonType::But,
                                    "SCREEN_OT_region_toggle",
                                    wm::OpCallContext::InvokeRegionWin,
-                                   is_right(region) ? ICON_TRIA_RIGHT : ICON_TRIA_LEFT,
+                                   is_right(region) ? ICON_IOS_CHEVRON_RIGHT :
+                                                      ICON_IOS_CHEVRON_LEFT,
                                    x,
                                    int(top - HIDE_HEIGHT * point),
                                    int(TAB_WIDTH * point),
@@ -488,7 +525,7 @@ bool ED_sidebar_arrow_ios(const ScrArea *area, const ARegion *region, AZone *az)
     az->x2 = region->winrct.xmax + width;
   }
   /* Below the top of the toolbar, as far as it is below the headers. */
-  az->y2 = region->winrct.ymax - int(2.0f * toolbar_ios::GAP * point);
+  az->y2 = region->winrct.ymax - int(ARROW_TOP * point);
   az->y1 = az->y2 - int(ARROW_HEIGHT * point);
   BLI_rcti_init(&az->rect, az->x1, az->x2, az->y1, az->y2);
   return true;
@@ -502,8 +539,12 @@ bool ED_sidebar_arrow_draw_ios(const ScrArea *area, const ARegion *region, const
   const float point = point_size();
   const bool right = is_right(region);
   GPU_blend(GPU_BLEND_ALPHA);
+  /* Not from the theme: this is drawn with the theme of the viewport, where the background is
+   * that of the 3D view. */
+  uchar solid[3];
+  bke::theme_ios::set_rgb(solid, bke::theme_ios::BACKGROUND);
   float back[4];
-  ui::theme::get_color_4fv(TH_BACK, back);
+  rgb_uchar_to_float(back, solid);
   back[3] = 1.0f;
   rctf rect;
   BLI_rctf_init(&rect, float(az->x1), float(az->x2), float(az->y1), float(az->y2));
@@ -511,17 +552,30 @@ bool ED_sidebar_arrow_draw_ios(const ScrArea *area, const ARegion *region, const
                                        (ui::CNR_TOP_RIGHT | ui::CNR_BOTTOM_RIGHT));
   ui::draw_roundbox_4fv(&rect, true, 10.0f * point, back);
   const float size = 16.0f * point;
+  uchar color[4] = {0, 0, 0, 255};
+  bke::theme_ios::set_rgb(color, bke::theme_ios::TEXT_SECONDARY);
   ui::icon_draw_ex((rect.xmin + rect.xmax - size) / 2.0f,
                    (rect.ymin + rect.ymax - size) / 2.0f,
-                   right ? ICON_TRIA_LEFT : ICON_TRIA_RIGHT,
+                   right ? ICON_IOS_CHEVRON_LEFT : ICON_IOS_CHEVRON_RIGHT,
                    float(ICON_DEFAULT_HEIGHT) / size,
                    1.0f,
                    0.0f,
-                   nullptr,
+                   color,
                    false,
                    UI_NO_ICON_OVERLAY_TEXT);
   GPU_blend(GPU_BLEND_NONE);
   return true;
+}
+
+int ED_sidebar_gizmo_room_ios(const ScrArea *area)
+{
+  const ARegion *region = area ? BKE_area_find_region_type(area, RGN_TYPE_UI) : nullptr;
+  if (!region || !is_sidebar_of_view(area, region) || !is_right(region) ||
+      !(region->flag & RGN_FLAG_HIDDEN))
+  {
+    return 0;
+  }
+  return int(ARROW_WIDTH * point_size());
 }
 
 bool ED_sidebar_category_hidden_ios(const char *category)

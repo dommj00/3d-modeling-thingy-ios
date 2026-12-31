@@ -73,6 +73,7 @@
 #include "screen_intern.hh"
 #include "screen_character_mode_ios.hh"
 #include "screen_layers_panel_ios.hh"
+#include "screen_panel_handle_ios.hh"
 
 namespace blender {
 
@@ -269,7 +270,7 @@ static void draw_azone_arrow(float x1, float y1, float x2, float y2, AZEdge edge
 static void region_draw_azone_tab_arrow(ScrArea *area, ARegion *region, AZone *az)
 {
 #if OS_IOS
-  if (ED_sidebar_arrow_draw_ios(area, region, az)) {
+  if (ED_sidebar_arrow_draw_ios(area, az->region, az)) {
     return;
   }
 #endif
@@ -2211,6 +2212,7 @@ static void area_calc_totrct(const bScreen *screen, ScrArea *area, const rcti *w
     else {
       area->totrct.ymax -= px_edge;
     }
+    screen_panel_handle_place_ios(screen, area);
   }
   /* Although the following asserts are correct they lead to a very unstable Blender.
    * And the asserts would fail even in 2.7x
@@ -4137,6 +4139,13 @@ void ED_region_panels_init(wmWindowManager *wm, ARegion *region)
     region->v2d.scroll &= ~V2D_SCROLL_LEFT;
     region->v2d.scroll |= V2D_SCROLL_RIGHT;
   }
+
+#if OS_IOS
+  /* Here too: a size update after the layout runs this again. */
+  if (ED_toolbar_is_bar_ios(region) || ED_sidebar_is_bars_ios(region)) {
+    region->v2d.scroll &= ~(V2D_SCROLL_VERTICAL | V2D_SCROLL_HORIZONTAL);
+  }
+#endif
 
   wmKeyMap *keymap = WM_keymap_ensure(
       wm->runtime->defaultconf, "View2D Buttons List", SPACE_EMPTY, RGN_TYPE_WINDOW);

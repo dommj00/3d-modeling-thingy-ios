@@ -31,3 +31,8 @@ bool GHOST_IOSFinger_isTouching();
  * ends that drag.
  */
 void GHOST_IOSFinger_setClaimed(bool claimed);
+/**
+ * Whether a finger, the Pencil or a mouse holds the left button right now. Events still waiting to
+ * be handled have happened already, so a release can be among them.
+ */
+bool GHOST_IOSPointer_isLeftDown();

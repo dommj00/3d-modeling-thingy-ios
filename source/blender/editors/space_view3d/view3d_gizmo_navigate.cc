@@ -6,6 +6,7 @@
  * \ingroup spview3d
  */
 
+#include "BLI_build_config.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_utildefines.hh"
 
@@ -14,6 +15,7 @@
 
 #include "ED_gizmo_library.hh"
 #include "ED_screen.hh"
+#include "ED_sidebar_ios.hh"
 
 #include "UI_interface.hh"
 #include "UI_resources.hh"
@@ -293,6 +295,12 @@ static void WIDGETGROUP_navigate_draw_prepare(const bContext *C, wmGizmoGroup *g
   }
 
   navgroup->state.rect_visible = *rect_visible;
+#if OS_IOS
+  /* The arrow of the hidden sidebar is where the gizmo would be. */
+  rcti rect_gizmo = *rect_visible;
+  rect_gizmo.xmax -= ED_sidebar_gizmo_room_ios(CTX_wm_area(C));
+  rect_visible = &rect_gizmo;
+#endif
   navgroup->state.rv3d.is_persp = rv3d->is_persp;
   navgroup->state.rv3d.is_camera = (rv3d->persp == RV3D_CAMOB);
   navgroup->state.rv3d.viewlock = RV3D_LOCK_FLAGS(rv3d);

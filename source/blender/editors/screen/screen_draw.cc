@@ -34,6 +34,7 @@
 
 #include "screen_character_mode_ios.hh"
 #include "screen_intern.hh"
+#include "screen_panel_handle_ios.hh"
 
 namespace blender {
 
@@ -100,16 +101,26 @@ static gpu::Batch *batch_screen_edges_get(int *corner_len)
 /**
  * \brief Screen edges drawing.
  */
-static void drawscredge_area(const ScrArea &area, float edge_thickness)
+static void drawscredge_area(const bScreen *screen, const ScrArea &area, float edge_thickness)
 {
   rctf rect;
   BLI_rctf_rcti_copy(&rect, &area.totrct);
   BLI_rctf_pad(&rect, edge_thickness, edge_thickness);
+  rcti clip;
+  int scissor[4];
+  const bool clipped = screen_panel_handle_clip_ios(screen, area, &rect, &clip);
+  if (clipped) {
+    GPU_scissor_get(scissor);
+    GPU_scissor(clip.xmin, clip.ymin, BLI_rcti_size_x(&clip), BLI_rcti_size_y(&clip));
+  }
 
   gpu::Batch *batch = batch_screen_edges_get(nullptr);
   GPU_batch_program_set_builtin(batch, GPU_SHADER_2D_AREA_BORDERS);
   GPU_batch_uniform_4fv(batch, "rect", (float *)&rect);
   GPU_batch_draw(batch);
+  if (clipped) {
+    GPU_scissor(scissor[0], scissor[1], scissor[2], scissor[3]);
+  }
 }
 
 void ED_screen_draw_edges(wmWindow *win)
@@ -200,7 +211,7 @@ void ED_screen_draw_edges(wmWindow *win)
     if (screen_character_mode_is_hidden_ios(&area)) {
       continue;
     }
-    drawscredge_area(area, edge_thickness);
+    drawscredge_area(screen, area, edge_thickness);
   }
 
   float outline1[4];
@@ -217,6 +228,13 @@ void ED_screen_draw_edges(wmWindow *win)
     }
     BLI_rctf_rcti_copy(&bounds, &area.totrct);
     BLI_rctf_pad(&bounds, padding, padding);
+    rcti clip;
+    int scissor[4];
+    const bool clipped = screen_panel_handle_clip_ios(screen, area, &bounds, &clip);
+    if (clipped) {
+      GPU_scissor_get(scissor);
+      GPU_scissor(clip.xmin, clip.ymin, BLI_rcti_size_x(&clip), BLI_rcti_size_y(&clip));
+    }
     ui::draw_roundbox_4fv_ex(&bounds,
                              nullptr,
                              nullptr,
@@ -224,10 +242,14 @@ void ED_screen_draw_edges(wmWindow *win)
                              (&area == active_area) ? outline2 : outline1,
                              U.pixelsize,
                              EDITORRADIUS);
+    if (clipped) {
+      GPU_scissor(scissor[0], scissor[1], scissor[2], scissor[3]);
+    }
   }
 
   GPU_blend(GPU_BLEND_NONE);
   GPU_scissor_test(false);
+  screen_panel_handle_draw_ios(win);
 }
 
 void screen_draw_move_highlight(const wmWindow *win,

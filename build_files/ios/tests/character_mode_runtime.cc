@@ -28,6 +28,7 @@
 
 #include "screen_character_mode_ios.hh"
 #include "screen_intern.hh"
+#include "screen_panel_handle_ios.hh"
 
 using namespace blender;
 using namespace blender::character_mode_ios;
@@ -205,6 +206,15 @@ void BKE_screen_area_free(ScrArea *area)
 void BKE_spacedata_freelist(ListBaseT<SpaceLink> *spacedata)
 {
   spacedata->clear_no_delete();
+}
+/* The layers panel's edge has a test of its own. */
+void screen_panel_handle_place_ios(const bScreen * /*screen*/, ScrArea * /*area*/) {}
+bool screen_panel_handle_clip_ios(const bScreen * /*screen*/,
+                                  const ScrArea & /*area*/,
+                                  rctf * /*rect*/,
+                                  rcti * /*clip*/)
+{
+  return false;
 }
 #include "screen_parts.inc"
 #include "area_parts.inc"
@@ -888,6 +898,8 @@ static void draw_roundbox_4fv_ex(
 #define GPU_batch_program_set_builtin(batch, shader)
 #define GPU_batch_uniform_4fv(batch, name, val) border_add(name, val)
 #define GPU_batch_draw(batch)
+static void GPU_scissor_get(int * /*coords*/) {}
+static void GPU_scissor(int /*x*/, int /*y*/, int /*width*/, int /*height*/) {}
 #include "screen_draw_parts.inc"
 }  // namespace lines
 

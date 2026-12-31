@@ -40,12 +40,16 @@ constexpr float TAB_GAP = 2.0f;
 constexpr float HIDE_HEIGHT = 36.0f;
 constexpr float PADDING = 4.0f;
 constexpr float PANEL_WIDTH = 288.0f;
+/** The narrowest the bar with the settings can be made, and ever is laid out. */
+constexpr float PANEL_MIN_WIDTH = 220.0f;
 constexpr float BARS_GAP = 6.0f;
 constexpr float TOOLBAR_GAP = 6.0f;
 constexpr float TITLE_HEIGHT = 39.0f;
 constexpr float BOTTOM_MARGIN = 8.0f;
 constexpr float ARROW_WIDTH = 28.0f;
 constexpr float ARROW_HEIGHT = 44.0f;
+/** Below the headers, as far as in the design. */
+constexpr float ARROW_TOP = 20.0f;
 
 /** Pixels per point, from #UI_SCALE_FAC. */
 constexpr float pixels_per_point(const float ui_scale)
@@ -72,6 +76,11 @@ inline int margin(const float point)
 inline int open_width(const float point)
 {
   return int(PANEL_WIDTH * point) + margin(point);
+}
+
+inline int open_min_width(const float point)
+{
+  return int(PANEL_MIN_WIDTH * point) + margin(point);
 }
 
 struct Bars {
@@ -134,8 +143,15 @@ void ED_sidebar_place_ios(const ScrArea *area,
                           int alignment,
                           rcti *overlap_remainder,
                           bool is_hidden);
+/**
+ * Whether the arrow or edge of this region only shows it: the sidebar while hidden or with only
+ * its tabs. The bar is only ever hidden, the tabs, or open, so there is nothing to size then.
+ */
+bool ED_sidebar_zone_only_shows_ios(const ScrArea *area, const ARegion *region);
 /** Before the user drags its edge: start with the width that is shown, and keep the result. */
 void ED_sidebar_resize_begin_ios(ARegion *region);
+/** While the edge is dragged: open, and never too narrow for the sections. */
+void ED_sidebar_resize_width_ios(ARegion *region);
 /** The sidebar was shown again, by its arrow or the View menu: with only the tabs. */
 void ED_sidebar_shown_ios(const ScrArea *area, ARegion *region);
 /** What the sidebar covers for other things in the editor, up to the toolbar. */
@@ -163,6 +179,8 @@ void ED_sidebar_tabs_scroll_ios(ARegion *region, int pixels);
 /** The small arrow that shows the hidden sidebar. \return false if this is not the 3D view. */
 bool ED_sidebar_arrow_ios(const ScrArea *area, const ARegion *region, AZone *az);
 bool ED_sidebar_arrow_draw_ios(const ScrArea *area, const ARegion *region, const AZone *az);
+/** How much the view gizmo moves left to stay clear of the arrow, in pixels. */
+int ED_sidebar_gizmo_room_ios(const ScrArea *area);
 /** The tab to show in place of one that is hidden, or null. */
 const char *ED_sidebar_category_ios(const ARegion *region);
 /** Whether a tab is hidden, for example Animation in Character Mode. */

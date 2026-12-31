@@ -1310,6 +1310,13 @@ static void panel_draw_aligned_backdrop(const ARegion *region,
     return;
   }
 
+#if OS_IOS
+  /* The rounded bar behind it is painted already, a square backdrop would cover its corners. */
+  if (!has_header && (ED_toolbar_is_bar_ios(region) || ED_sidebar_is_bars_ios(region))) {
+    return;
+  }
+#endif
+
   const bTheme *btheme = theme::theme_get();
   const float aspect = panel->runtime->block->aspect;
   const float radius = btheme->tui.panel_roundness * U.widget_unit * 0.5f / aspect;
@@ -1717,7 +1724,9 @@ void panel_category_show_tab(const bContext &C, ARegion *region, StringRef categ
 {
   BLI_assert(BKE_regiontype_uses_category_tabs(region->runtime->type));
   const View2D *v2d = &region->v2d;
-  const Block *block = region->runtime->block_name_map.lookup_as(panel_category_tabs_block_name);
+  /* Not every region with categories makes this block, the iPad sidebar draws its own tabs. */
+  const Block *block = region->runtime->block_name_map.lookup_default_as(
+      panel_category_tabs_block_name, nullptr);
   if (!block) {
     return;
   }
@@ -2581,8 +2590,8 @@ static bool panel_categories_tab_is_mouse_over(ARegion *region, const wmEvent *e
   const View2D *v2d = &region->v2d;
   int ymin = region->overlap ? region->v2d.mask.ymax : region->v2d.mask.ymin;
   if (region->overlap) {
-    if (const Block *block = region->runtime->block_name_map.lookup_as(
-            panel_category_tabs_block_name);
+    if (const Block *block = region->runtime->block_name_map.lookup_default_as(
+            panel_category_tabs_block_name, nullptr);
         block && !block->buttons_ptrs.is_empty())
     {
       ymin = std::max(region->v2d.mask.ymin, int(block->buttons_ptrs.last()->rect.ymin));
@@ -2686,7 +2695,12 @@ int handler_panel_region(bContext *C,
   int retval = WM_UI_HANDLER_CONTINUE;
 
   /* Handle category tabs. */
-  if (panel_category_tabs_is_visible(region)) {
+  bool own_tabs = panel_category_tabs_is_visible(region);
+#if OS_IOS
+  /* The iPad sidebar's tabs are buttons of their own, none of what follows applies to them. */
+  own_tabs = own_tabs && !ED_sidebar_is_bars_ios(region);
+#endif
+  if (own_tabs) {
     if (event->type == LEFTMOUSE && event->val == KM_PRESS &&
         panel_categories_tab_is_mouse_over(region, event))
     {

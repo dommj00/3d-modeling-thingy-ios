@@ -4367,6 +4367,11 @@ void wm_event_do_handlers(bContext *C)
       }
 
 #if OS_IOS
+      if (ED_screen_panel_press_ios(C, &win, event)) {
+        BLI_remlink(&win.runtime->event_queue, event);
+        wm_event_free_last_handled(&win, event);
+        continue;
+      }
       if (ui::swipe_event_ios(C, &win, event)) {
         /* It may have put the press it was holding in front of this event, to be handled now. */
         if (win.runtime->event_queue.first() == event) {
