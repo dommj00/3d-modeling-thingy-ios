@@ -43,6 +43,7 @@
 #include "interface_dropdown_button_ios.hh"
 #include "interface_intern.hh"
 #include "interface_regions_intern.hh"
+#include "interface_tool_ios.hh"
 
 namespace blender::ui {
 
@@ -361,6 +362,12 @@ static Block *block_func_POPUP(bContext *C, PopupBlockHandle *handle, void *arg_
     /* in rare cases this is needed since moving the popup
      * to be within the window bounds may move it away from the mouse,
      * This ensures we set an item to be active. */
+#if OS_IOS
+    /* A list of actions has no current one. */
+    if (but_activate && tool_is_action_ios(but_activate)) {
+      but_activate = nullptr;
+    }
+#endif
     if (but_activate) {
       ARegion *region = CTX_wm_region(C);
       if (region && region->regiontype == RGN_TYPE_TOOLS && but_activate->block &&

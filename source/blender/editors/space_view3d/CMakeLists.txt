@@ -38,6 +38,7 @@ set(SRC
   view3d_gizmo_preselect_type.cc
   view3d_gizmo_ruler.cc
   view3d_gizmo_tool_generic.cc
+  view3d_tool_actions_ios.cc
   view3d_header.cc
   view3d_iterators.cc
   view3d_navigate.cc
@@ -69,6 +70,8 @@ set(SRC
 
   view3d_intern.hh
   view3d_navigate.hh
+  view3d_tool_actions_ios.hh
+  view3d_tool_wait_ios.hh
 )
 
 set(LIB

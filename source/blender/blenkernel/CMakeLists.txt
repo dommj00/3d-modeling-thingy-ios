@@ -77,6 +77,7 @@ set(SRC
   intern/bvhutils.cc
   intern/cachefile.cc
   intern/callbacks.cc
+  intern/character_mode_ios.cc
   intern/camera.cc
   intern/cloth.cc
   intern/collection.cc
@@ -441,6 +442,7 @@ set(SRC
   BKE_keyconfig.h
   BKE_lattice.hh
   BKE_layer.hh
+  BKE_character_mode_ios.hh
   BKE_layers_panel_ios.hh
   BKE_region_id_ios.hh
   BKE_view_target_ios.hh

@@ -47,6 +47,11 @@
 
 #include "BLO_read_write.hh"
 
+#include "BLI_build_config.hh"
+#if OS_IOS
+#  include "BKE_character_mode_ios.hh"
+#endif
+
 /* TODO(@JulianEisel): For asset shelf region reading/writing. Region read/write should be done via
  * a #ARegionType callback. */
 #include "../editors/asset/ED_asset_shelf.hh"
@@ -1211,10 +1216,14 @@ ScrArea *BKE_screen_area_map_find_area_xy(const ScrAreaMap *areamap,
                                           const int xy[2])
 {
   for (ScrArea &area : areamap->areabase) {
+#if OS_IOS
+    if (character_mode_ios::area_contains(area, xy)) {
+#else
     /* Test area's outer screen verts, not inner `area->totrct`. */
     if (xy[0] >= area.v1->vec.x && xy[0] <= area.v4->vec.x && xy[1] >= area.v1->vec.y &&
         xy[1] <= area.v2->vec.y)
     {
+#endif
       if (ELEM(spacetype, SPACE_TYPE_ANY, area.spacetype)) {
         return &area;
       }

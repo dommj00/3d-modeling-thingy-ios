@@ -258,6 +258,9 @@ class TOPBAR_MT_ios_workspace_scene(Menu):
 
     def draw(self, context):
         layout = self.layout
+        # The switch at its end is drawn by `dropdown_switch_draw_ios`.
+        layout.operator("screen.ios_character_mode")
+        layout.separator()
         # A maximized editor has to go back first, as on other platforms.
         if not context.screen.show_fullscreen:
             layout.menu_contents("TOPBAR_MT_ios_workspaces")

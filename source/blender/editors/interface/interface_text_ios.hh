@@ -59,7 +59,6 @@ constexpr float role_points(const Role role)
     case Role::StatusBar:
       return 13.0f;
     case Role::Tool:
-      return 12.0f;
     case Role::Tab:
       return 11.0f;
     case Role::Normal:

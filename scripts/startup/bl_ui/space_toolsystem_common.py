@@ -596,12 +596,14 @@ class ToolSelectPanelHelper:
 
     @staticmethod
     def _layout_generator_single_column(layout, scale_y):
-        col = layout.column(align=True)
+        # Separate buttons on the iPad.
+        align = not space_toolsystem_ios.IS_IOS
+        col = layout.column(align=align)
         col.scale_y = scale_y
         is_sep = False
         while True:
             if is_sep is True:
-                col = layout.column(align=True)
+                col = layout.column(align=align)
                 col.scale_y = scale_y
             elif is_sep is None:
                 yield None
@@ -762,6 +764,9 @@ class ToolSelectPanelHelper:
                     depress=is_active,
                     icon_value=icon_value,
                 ).name = item.idname
+
+        if detect_layout:
+            space_toolsystem_ios.draw_actions(ui_gen, context, show_text)
         # Signal to finish any remaining layout edits.
         ui_gen.send(None)
 
@@ -992,7 +997,7 @@ class WM_MT_toolsystem_submenu(Menu):
         if space_toolsystem_ios.IS_IOS:
             # Compact tiles, icon above name, the same as the tool bar.
             layout.scale_y = space_toolsystem_ios.TOOL_SCALE_Y
-            layout.ui_units_x = 5.0
+            layout.ui_units_x = space_toolsystem_ios.SUBMENU_WIDTH
 
         _cls, item_group = self._tool_group_from_button(context)
         if item_group is None:
@@ -1270,6 +1275,7 @@ def _keymap_from_item(context, item):
 
 classes = (
     WM_MT_toolsystem_submenu,
+    *space_toolsystem_ios.classes,
 )
 
 if __name__ == "__main__":  # only for live edit.

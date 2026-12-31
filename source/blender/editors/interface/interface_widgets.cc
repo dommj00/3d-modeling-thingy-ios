@@ -3089,13 +3089,16 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
   }
 
   const uchar *icon_color = (but->col[3] != 0) ? but->col : wcol->text;
-  const bool stacked_tool = tool_is_stacked_ios(but, rect);
   const bool stacked_tab = tab_tile_is_ios(but);
 #if OS_IOS
   uiFontStyle fstyle_ios = *fstyle;
   const rcti button_rect = *rect;
   button_text_style_ios(but, rect, &fstyle_ios);
   fstyle = &fstyle_ios;
+  if (tool_is_stacked_ios(but, rect)) {
+    tool_stacked_draw_ios(but, fstyle, rect, wcol->text, widget_draw_icon);
+    return;
+  }
 #endif
 
   /* If there's an icon too (made with uiDefIconTextBut) then draw the icon
@@ -3132,27 +3135,20 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
     /* vertically centering text */
     rect->ymin += UI_UNIT_Y / 2;
   }
-  /* iPad tool buttons and tab tiles: icon on top, name centered below. */
-  else if (stacked_tool || stacked_tab) {
+  /* iPad tab tiles: icon on top, name centered below. */
+  else if (stacked_tab) {
     const float text_height = 0.8f * UI_UNIT_Y / but->block->aspect;
-    const float icon_height = ICON_DEFAULT_HEIGHT / (but->block->aspect * UI_INV_SCALE_FAC);
     but->drawflag &= ~(BUT_TEXT_LEFT | BUT_TEXT_RIGHT | BUT_ICON_LEFT);
 
     rcti icon_rect = *rect;
     icon_rect.ymin += round_fl_to_int(text_height);
-    /* Tool icons draw at twice the size, growing to the right of their origin. */
-    if (stacked_tool) {
-      BLI_rcti_translate(&icon_rect, -round_fl_to_int(icon_height / 2.0f), 0);
-    }
     widget_draw_icon(but, button_icon(but), alpha, &icon_rect, icon_color);
 
     rect->ymin += round_fl_to_int(2.0f * UI_SCALE_FAC / but->block->aspect);
     rect->ymax = rect->ymin + round_fl_to_int(text_height);
 
-    if (stacked_tab) {
-      /* The name is known to fit, so don't let the margin for clipping shorten it. */
-      BLI_rcti_pad(rect, round_fl_to_int(UI_TEXT_CLIP_MARGIN), 0);
-    }
+    /* The name is known to fit, so don't let the margin for clipping shorten it. */
+    BLI_rcti_pad(rect, round_fl_to_int(UI_TEXT_CLIP_MARGIN), 0);
     no_left_padding = no_right_padding = true;
   }
   /* Icons on the left with optional text label on the right */
@@ -6203,6 +6199,7 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
     if (has_tick) {
       dropdown_tick_draw_ios(but, wt->wcol.text, rect);
     }
+    dropdown_switch_draw_ios(but, wt->wcol.text, rect);
 #endif
 
     wt->text(fstyle, &wt->wcol, but, rect);

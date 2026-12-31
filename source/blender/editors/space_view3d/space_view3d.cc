@@ -55,6 +55,7 @@
 #include "ED_render.hh"
 #include "ED_icon_bar_ios.hh"
 #include "ED_screen.hh"
+#include "ED_toolbar_ios.hh"
 #include "ED_space_api.hh"
 #include "ED_transform.hh"
 #include "ED_undo.hh"
@@ -1393,6 +1394,9 @@ static void view3d_buttons_region_listener(const wmRegionListenerParams *params)
         case ND_KEYS:
         case ND_MODIFIER:
         case ND_SHADERFX:
+#if OS_IOS
+        case ND_PARTICLE: /* The toolbar has a button that needs a selection. */
+#endif
           ED_region_tag_redraw(region);
           break;
       }
@@ -1741,6 +1745,7 @@ void ED_spacetype_view3d()
   art->snap_size = ED_region_generic_tools_region_snap_size;
   art->init = view3d_tools_region_init;
   art->draw = view3d_tools_region_draw;
+  ED_toolbar_regiontype_ios(art);
   BLI_addhead(&st->regiontypes, art);
 
   /* regions: tool header */

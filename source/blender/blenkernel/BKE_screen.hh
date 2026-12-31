@@ -641,6 +641,8 @@ struct ARegionRuntime {
   uint64_t id_ios = region_id_new_ios();
   /** Shown even though it's hidden, see `ED_icon_bar_ios.hh`. */
   bool is_kept_ios = false;
+  /** Height of the buttons of a toolbar, zero before they were laid out. See `ED_toolbar_ios.hh`. */
+  int toolbar_content_height_ios = 0;
 #endif
 
   /** Runtime for partial redraw, same or smaller than #ARegion::winrct. */

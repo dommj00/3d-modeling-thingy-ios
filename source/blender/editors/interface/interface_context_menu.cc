@@ -466,7 +466,7 @@ static void but_user_menu_add(bContext *C, Button *but, bUserMenu *um)
   if (but->optype) {
     if (drawstr[0] == '\0') {
       /* Hard code overrides for generic operators. */
-      if (but_is_tool(but)) {
+      if (but_is_tool(but) && RNA_struct_find_property(but->opptr, "name")) {
         char idname[64];
         RNA_string_get(but->opptr, "name", idname);
 #ifdef WITH_PYTHON

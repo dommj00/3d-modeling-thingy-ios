@@ -92,6 +92,8 @@ bool dropdown_is_popover_row_ios(const Button *but);
 bool dropdown_has_tick_ios(const Button *but);
 /** Draws the tick, and removes its space from `rect`. */
 void dropdown_tick_draw_ios(const Button *but, const uchar color[4], rcti *rect);
+/** Draws "On" or "Off" at the end of a row that is a switch, and removes its space from `rect`. */
+void dropdown_switch_draw_ios(const Button *but, const uchar color[4], rcti *rect);
 /** The box of a checkbox isn't larger in a higher row. */
 void checkbox_rect_ios(rcti *rect, float zoom);
 

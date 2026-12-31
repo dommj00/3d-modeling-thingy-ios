@@ -42,6 +42,7 @@
 #include "ED_image.hh"
 #include "ED_ime.hh"
 #include "ED_outliner_ios.hh"
+#include "ED_toolbar_ios.hh"
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
 #include "ED_space_api.hh"
@@ -68,6 +69,7 @@
 #include "UI_view2d.hh"
 
 #include "screen_intern.hh"
+#include "screen_character_mode_ios.hh"
 #include "screen_layers_panel_ios.hh"
 
 namespace blender {
@@ -1806,6 +1808,7 @@ static void region_rect_recursive(
   if (icon_bar_height > 0) {
     prefsizey = icon_bar_height;
   }
+  prefsizex = ED_toolbar_width_ios(region, prefsizex);
 #endif
 
   if (is_hidden || (region->flag & RGN_FLAG_POLL_FAILED)) {
@@ -2045,6 +2048,12 @@ static void region_rect_recursive(
     }
   }
 
+#if OS_IOS
+  if (!is_hidden && !(region->flag & RGN_FLAG_POLL_FAILED)) {
+    ED_toolbar_place_ios(region, alignment, overlap_remainder);
+  }
+#endif
+
   /* for speedup */
   region->winx = BLI_rcti_size_x(&region->winrct) + 1;
   region->winy = BLI_rcti_size_y(&region->winrct) + 1;
@@ -2063,7 +2072,7 @@ static void region_rect_recursive(
     region->sizey = (region->winy + 0.5f) / UI_SCALE_FAC;
   }
 #if OS_IOS
-  if (tabs_grid_height > 0 || outliner_header_height > 0) {
+  if (tabs_grid_height > 0 || outliner_header_height > 0 || region->regiontype == RGN_TYPE_TOOLS) {
     region->sizex = saved_size[0];
     region->sizey = saved_size[1];
   }
@@ -2151,6 +2160,10 @@ static void area_calc_totrct(const bScreen *screen, ScrArea *area, const rcti *w
   area->totrct.xmax = area->v4->vec.x;
   area->totrct.ymin = area->v1->vec.y;
   area->totrct.ymax = area->v2->vec.y;
+
+  if (screen_character_mode_place_ios(screen, area)) {
+    return;
+  }
 
   /* Scale down totrct by the border size on all sides not at window edges. */
   if (!ED_area_is_global(area) && screen->state != SCREENFULL && !(screen->temp) &&
@@ -2332,6 +2345,10 @@ void ED_area_update_region_sizes(wmWindowManager *wm, wmWindow *win, ScrArea *ar
   rcti window_rect;
   WM_window_screen_rect_calc(win, &window_rect);
   area_calc_totrct(screen, area, &window_rect);
+  if (screen_character_mode_is_hidden_ios(area)) {
+    area->flag &= ~AREA_FLAG_REGION_SIZE_UPDATE;
+    return;
+  }
 
   /* region rect sizes */
   rcti rect = area->totrct;
@@ -2435,6 +2452,10 @@ void ED_area_init(bContext *C, const wmWindow *win, ScrArea *area)
 
   /* area sizes */
   area_calc_totrct(screen, area, &window_rect);
+  if (screen_character_mode_is_hidden_ios(area)) {
+    screen_character_mode_area_exit_ios(C, win, area);
+    return;
+  }
 
   area_regions_poll(C, screen, area);
 
@@ -3365,6 +3386,7 @@ static void ed_panel_draw(const bContext *C,
   ui::panel_header_buttons_end(panel);
 
   if (open || search_filter_active) {
+    const int panelspace = ED_toolbar_panel_space_ios(pt, style->panelspace);
     ui::LayoutType panelContext;
 
     /* panel context can either be toolbar region or normal panels region */
@@ -3382,9 +3404,9 @@ static void ed_panel_draw(const bContext *C,
         block,
         ui::LayoutDirection::Vertical,
         panelContext,
-        (pt->flag & PANEL_TYPE_LAYOUT_VERT_BAR) ? 0 : style->panelspace,
+        (pt->flag & PANEL_TYPE_LAYOUT_VERT_BAR) ? 0 : panelspace,
         0,
-        (pt->flag & PANEL_TYPE_LAYOUT_VERT_BAR) ? 0 : w - 2 * style->panelspace,
+        (pt->flag & PANEL_TYPE_LAYOUT_VERT_BAR) ? 0 : w - 2 * panelspace,
         em,
         0,
         style);
@@ -3401,10 +3423,10 @@ static void ed_panel_draw(const bContext *C,
 
     if (co.y != 0) {
       h = -co.y;
-      h += style->panelspace;
+      h += panelspace;
       if (!ends_with_layout_panel_header) {
         /* Last layout panel header ends together with the panel. */
-        h += style->panelspace;
+        h += panelspace;
       }
     }
   }
@@ -3955,7 +3977,7 @@ void ED_region_panels_draw(const bContext *C, ARegion *region)
   const float aspect = BLI_rctf_size_y(&region->v2d.cur) /
                        (BLI_rcti_size_y(&region->v2d.mask) + 1);
 
-  if (region->alignment != RGN_ALIGN_FLOAT) {
+  if (region->alignment != RGN_ALIGN_FLOAT && !ED_toolbar_background_ios(C, region, TH_BACK)) {
     ED_region_clear(C,
                     region,
                     (region->runtime->type->regionid == RGN_TYPE_PREVIEW) ? TH_PREVIEW_BACK :
@@ -4788,6 +4810,7 @@ static void region_visible_rect_calc(ARegion *region, rcti *rect)
        * of jumping to the final size at the start or end of the animation. */
       rcti sibling_rect;
       ED_region_blend_rect(region_iter, &sibling_rect);
+      ED_toolbar_covered_rect_ios(region_iter, &sibling_rect);
 
       if (BLI_rcti_isect(rect, &sibling_rect, nullptr)) {
         int alignment = RGN_ALIGN_ENUM_FROM_MASK(region_iter->alignment);

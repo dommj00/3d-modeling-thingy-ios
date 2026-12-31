@@ -388,7 +388,7 @@ Back rows, two 3D views, the mode buttons in the second row.
 
 ## Step 6: menu fixes (2026-12-30)
 
-Done in code and tests on the Mac. Nothing here is confirmed on the iPad yet.
+Built and tested on the iPad by Mani together with step 7, results at the end of step 7.
 
 ### Freeze (part 4)
 
@@ -440,7 +440,7 @@ Done in code and tests on the Mac. Nothing here is confirmed on the iPad yet.
 
 ## Step 7: Material tab freeze (2026-12-30)
 
-Done in code and tests on the Mac. Nothing here is confirmed on the iPad yet. **Why the GPU stops with an error is still unknown.** The log of part 2 is there to find out.
+Built and tested on the iPad by Mani, results at the end of this entry. **Why the GPU stops with an error is still unknown.** The log of part 2 is there to find out.
 
 ### Cause
 
@@ -491,3 +491,68 @@ Done in code and tests on the Mac. Nothing here is confirmed on the iPad yet. **
 - `release/ios/icons_svg/`, `build_files/ios/tests/`, `docs/ipad-ui/`
 
 New files that the build needs: `interface_icons_ios.hh`, `ED_preview_ios.hh`, `render_preview_ios.{hh,cc}`, `render_preview_failed_ios.hh`, `GPU_failure_ios.hh`, `mtl_failure_ios.{hh,mm}`, `draw_render_ios.hh`, `BKE_preview_image_ios.hh`, 30 icons.
+
+### iPad test of steps 6 and 7, 2026-12-30
+
+Mani built both steps and tested them on the iPad in portrait: "everything works pretty smoothly", and the menus are good.
+
+- Seen in the screenshot: all icons, the Object menu below the bar, and the Material tab open with a plain dot.
+- The dot may mean that the thumbnail failed. Mani has not said if there is a "Blender GPU errors.txt".
+
+### Not confirmed on iPad
+
+The large Preview, Render Image, two 3D views, and landscape.
+
+## Step 8: Character Mode, smaller toolbar, tool list (2026-12-30)
+
+Plan approved by Mani with five additions. All parts are built in the code. No iPad build was made.
+
+### Part A: Character Mode
+
+- The first row of the Workspace and Scene menu, with an On/Off pill. It is a setting of the app (`BlenderIOSCharacterMode`), never in a file, and off by default.
+- The saved corners of the layout never change. The timeline is only placed nowhere, and its neighbor is shown over its space. Off gives back the exact layout.
+- A timeline that is opened by hand stays until the mode is turned off and on, a file is opened, or the app restarts. A timeline that is alone, maximized or without a fitting neighbor also stays.
+- Lines and outlines go around what is shown (`totrct`). A hidden timeline is skipped, and so is a border that is covered.
+- Splitting, joining, closing, docking and moving borders use what is shown, then translate it to the saved corners. If the editor above the timeline is closed, a neighbor or the timeline's own space fills the gap.
+- In a layout where the closed editor has only the timeline as a neighbor over its full width, the timeline is taller when the mode is turned off. The geometry allows nothing else.
+
+### Part B: toolbar
+
+- 72 points wide, buttons 64 x 60, icons 24, names 11. Long names use two lines, then smaller text. The bar is as high as its buttons. If it doesn't fit, it ends 8 points above the bottom of the view and scrolls.
+- **Width:** the saved width isn't changed. Wider toolbars are only shown narrow. Only dragging the edge on the iPad saves a width, marked by `sizey == WIDTH_IS_CHOSEN` (-7272). Blender doesn't read the height of a toolbar from there, and a computer writes the real height over it. So a chosen width is shown narrow again after the file was open on a computer.
+- **Duplicate, Mirror, Delete:** `view3d_tool_actions_ios.cc` has what each mode uses, `space_toolsystem_ios.py` which buttons there are. Both tables have to match, a test checks that.
+- **Waiting for the drag:** a handler in every window, not a modal operator, since Blender doesn't save automatically while one runs. A press in the view is held. A drag starts the move from there. A tap is sent again as press and release. Any other tap or key, saving and another mode end the waiting.
+- `MESH_OT_duplicate` has no undo step. Without one, a single Undo would take back the move and the copy. The button adds it.
+
+### Part C: the list beside the toolbar
+
+- 78 points wide, with the same buttons as the toolbar. The tick is small in the top right corner, and which tool is marked is as before.
+- **See-through strip, cause found:** drawing an icon first draws the button that is waiting behind it. The tick did that while blending was off, so the see-through edge of the blue button replaced the black of the list. Only the marked button has a tick, so only that one had the strip. Fixed in `dropdown_tick_draw_ios`, also for the ticks of other menus.
+
+### Rules worth knowing
+
+- Before a direct call of `icon_draw_ex`, use `GPU_blend(GPU_BLEND_ALPHA)`. A test checks this for the iPad's files in `editors/interface`.
+- Before drawing a shape directly on a button, call `widgetbase_draw_cache_flush`, or the button is drawn over it.
+
+### Tests
+
+- `test_character_mode_runtime.py`: Blender's own layout code in every built-in workspace, portrait and landscape: on and off, split, join, close, swap, move, all in random order with the layers panel, two windows, lines and outlines, files, and the switch after a restart.
+- `test_toolbar_ios.py`: length for every mode in 820x1180 and 1180x820, points beside and below the bar, names with the real font, the width, the buttons per mode, their undo steps.
+- `test_tool_actions_ios_runtime.py`: the real code of Duplicate with queues of touches.
+- `test_menu_tick_drawing_ios.py`: the strip. It fails with the old code.
+- Changed: `text_ios_runtime.cc` (names of tools are 11 points), `test_ios_tool_names.py` (stand-in for `bpy`).
+- Full suite: 685 run, 685 passed. All changed C++ files compile for iPad and desktop without warnings. Nothing was linked.
+- Only compiled, not run: dimming without a selection, what Mirror and Delete do, the drawing of the bar and the pill, and how high Blender makes the buttons. These need the app.
+
+### Changed folders
+
+- `build_files/ios/tests/`, `docs/ipad-ui/`, `release/ios/icons_svg/`, `scripts/startup/bl_ui/`
+- `source/blender/blenkernel/`, `source/blender/blenkernel/intern/`, `source/blender/blenloader/intern/`
+- `source/blender/editors/include/`, `source/blender/editors/interface/`, `source/blender/editors/interface/regions/`
+- `source/blender/editors/screen/`, `source/blender/editors/space_action/`, `source/blender/editors/space_image/`, `source/blender/editors/space_node/`, `source/blender/editors/space_sequencer/`, `source/blender/editors/space_view3d/`
+
+New files that the build needs: `BKE_character_mode_ios.hh`, `character_mode_ios.cc`, `screen_character_mode_ios.{hh,cc}`, `ED_toolbar_ios.hh`, `screen_toolbar_ios.cc`, `interface_tool_ios.cc`, `view3d_tool_actions_ios.{hh,cc}`, `view3d_tool_wait_ios.hh`, `ios_person.svg`.
+
+### Not confirmed on iPad
+
+All of step 8.

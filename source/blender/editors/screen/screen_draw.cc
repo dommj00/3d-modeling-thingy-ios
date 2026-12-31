@@ -32,6 +32,7 @@
 #include "UI_interface.hh"
 #include "UI_resources.hh"
 
+#include "screen_character_mode_ios.hh"
 #include "screen_intern.hh"
 
 namespace blender {
@@ -196,6 +197,9 @@ void ED_screen_draw_edges(wmWindow *win)
   GPU_batch_uniform_4fv(batch, "color", col);
 
   for (ScrArea &area : screen->areabase) {
+    if (screen_character_mode_is_hidden_ios(&area)) {
+      continue;
+    }
     drawscredge_area(area, edge_thickness);
   }
 
@@ -208,6 +212,9 @@ void ED_screen_draw_edges(wmWindow *win)
   ui::theme::get_color_4fv(TH_EDITOR_OUTLINE_ACTIVE, outline2);
   ui::draw_roundbox_corner_set(ui::CNR_ALL);
   for (ScrArea &area : screen->areabase) {
+    if (screen_character_mode_is_hidden_ios(&area)) {
+      continue;
+    }
     BLI_rctf_rcti_copy(&bounds, &area.totrct);
     BLI_rctf_pad(&bounds, padding, padding);
     ui::draw_roundbox_4fv_ex(&bounds,
@@ -231,6 +238,9 @@ void screen_draw_move_highlight(const wmWindow *win,
   rctf rect = {SHRT_MAX, SHRT_MIN, SHRT_MAX, SHRT_MIN};
 
   for (const ScrEdge &edge : screen->edgebase) {
+    if (screen_character_mode_edge_is_covered_ios(AREAMAP_FROM_SCREEN(screen), &edge)) {
+      continue;
+    }
     if (edge.v1->editflag && edge.v2->editflag) {
       if (dir_axis == SCREEN_AXIS_H) {
         rect.xmin = std::min({rect.xmin, float(edge.v1->vec.x), float(edge.v2->vec.x)});

@@ -46,6 +46,8 @@
 
 #include "UI_interface_c.hh"
 #include "UI_interface_icons.hh"
+#include "ED_toolbar_ios.hh"
+
 #include "UI_resources.hh"
 #include "UI_view2d.hh"
 
@@ -885,7 +887,7 @@ static void offset_panel_block(Block *block)
   /* Compute bounds and offset. */
   block_bounds_calc(block);
 
-  const int panels_space = style->panelspace;
+  const int panels_space = ED_toolbar_panel_space_ios(block->panel->type, style->panelspace);
   const int ofsy = block->panel->sizey - panels_space;
 
   for (Button &but : block->buttons()) {

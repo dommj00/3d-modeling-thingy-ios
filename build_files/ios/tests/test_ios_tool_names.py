@@ -16,7 +16,10 @@ class ToolNameTests(unittest.TestCase):
     def setUpClass(cls):
         spec = importlib.util.spec_from_file_location('space_toolsystem_ios_test', SOURCE)
         cls.module = importlib.util.module_from_spec(spec)
-        with mock.patch('sys.platform', 'ios'), mock.patch('sys.dont_write_bytecode', True):
+        # Only for the list of the Mirror button, which isn't drawn here.
+        types = SimpleNamespace(Menu=object)
+        with mock.patch('sys.platform', 'ios'), mock.patch('sys.dont_write_bytecode', True), \
+                mock.patch.dict('sys.modules', {'bpy': SimpleNamespace(types=types), 'bpy.types': types}):
             spec.loader.exec_module(cls.module)
 
     def label(self, idname, label):

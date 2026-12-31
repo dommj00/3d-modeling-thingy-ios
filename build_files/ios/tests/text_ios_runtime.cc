@@ -52,7 +52,7 @@ static void case_table()
   CHECK(near(on_screen(Role::Normal), 14.0f) && !role_is_secondary(Role::Normal));
   CHECK(near(on_screen(Role::SettingName), 13.0f) && role_is_secondary(Role::SettingName));
   CHECK(near(on_screen(Role::Value), 13.0f) && !role_is_secondary(Role::Value));
-  CHECK(near(on_screen(Role::Tool), 12.0f));
+  CHECK(near(on_screen(Role::Tool), 11.0f));
   CHECK(near(on_screen(Role::Tab), 11.0f));
   CHECK(near(on_screen(Role::StatusBar), 13.0f));
   /* Titles of the panels inside an editor, and tooltips. */

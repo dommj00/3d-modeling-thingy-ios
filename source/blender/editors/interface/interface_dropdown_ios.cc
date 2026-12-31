@@ -16,6 +16,8 @@
 
 #  include "BLI_listbase_iterator.hh"
 #  include "BLI_map.hh"
+#  include "BLI_math_color_c.hh"
+#  include "BLI_math_vector_c.hh"
 #  include "BLI_rect.hh"
 #  include "BLI_string.hh"
 #  include "BLI_string_ref.hh"
@@ -23,6 +25,9 @@
 #  include "BLT_lang.hh"
 #  include "BLT_translation.hh"
 
+#  include "GPU_state.hh"
+
+#  include "BKE_character_mode_ios.hh"
 #  include "BKE_context.hh"
 #  include "BKE_screen.hh"
 
@@ -42,6 +47,7 @@
 #  include "interface_dropdown_ios.hh"
 #  include "interface_intern.hh"
 #  include "interface_tabs_ios.hh"
+#  include "interface_tool_ios.hh"
 
 /* In `GHOST_IOSModifierBelt.mm`. */
 extern "C" bool GHOST_IOS_HasHardwareKeyboard();
@@ -251,7 +257,8 @@ void dropdown_header_finish_ios(Block *block)
 
 float dropdown_min_width_ios(const Block *block, const Button *but, float width)
 {
-  if (!block->is_dropdown_ios) {
+  /* The lists beside the toolbar are as wide as their buttons. */
+  if (!block->is_dropdown_ios || (block->flag & BLOCK_POPUP_HOLD)) {
     return width;
   }
   width = std::max(width, points_to_pixels(MENU_WIDTH));
@@ -605,9 +612,16 @@ bool dropdown_has_tick_ios(const Button *but)
 
 void dropdown_tick_draw_ios(const Button *but, const uchar color[4], rcti *rect)
 {
+  if (tool_is_stacked_ios(but, rect)) {
+    /* Drawn in the corner, see `tool_stacked_draw_ios`. */
+    return;
+  }
   const float aspect = but->block->aspect * UI_INV_SCALE_FAC;
   const float size = ICON_DEFAULT_HEIGHT / aspect;
   rect->xmax -= int(0.3f * size);
+  /* An icon first draws the button behind it, which is still waiting. Without blending, the
+   * see-through edge of that button replaces the background of the menu. */
+  GPU_blend(GPU_BLEND_ALPHA);
   icon_draw_ex(rect->xmax - size,
                BLI_rcti_cent_y_fl(rect) - size / 2.0f,
                ICON_CHECKMARK,
@@ -617,7 +631,57 @@ void dropdown_tick_draw_ios(const Button *but, const uchar color[4], rcti *rect)
                color,
                false,
                UI_NO_ICON_OVERLAY_TEXT);
+  GPU_blend(GPU_BLEND_NONE);
   rect->xmax -= int(size);
+}
+
+void dropdown_switch_draw_ios(const Button *but, const uchar color[4], rcti *rect)
+{
+  if (!but->block->is_dropdown_ios || !but->optype ||
+      !STREQ(but->optype->idname, "SCREEN_OT_ios_character_mode"))
+  {
+    return;
+  }
+  const bool is_on = BKE_character_mode_enabled_ios();
+  const float zoom = 1.0f / but->block->aspect;
+  const float width = points_to_pixels(44.0f) * zoom;
+  const float height = points_to_pixels(24.0f) * zoom;
+  rect->xmax -= int(points_to_pixels(10.0f) * zoom);
+
+  rctf pill;
+  BLI_rctf_init(&pill,
+                rect->xmax - width,
+                rect->xmax,
+                BLI_rcti_cent_y_fl(rect) - height / 2.0f,
+                BLI_rcti_cent_y_fl(rect) + height / 2.0f);
+  float back[4];
+  uchar text[4] = {255, 255, 255, 255};
+  if (is_on) {
+    /* The blue of the current choice. */
+    rgba_uchar_to_float(back, theme::theme_get()->tui.wcol_tool.inner_sel);
+    back[3] = 1.0f;
+  }
+  else {
+    rgba_uchar_to_float(back, color);
+    back[3] = 0.18f;
+    copy_v4_v4_uchar(text, color);
+  }
+  /* The row behind it is still waiting to be drawn, that would be on top. */
+  GPU_blend(GPU_BLEND_ALPHA);
+  widgetbase_draw_cache_flush();
+  draw_roundbox_corner_set(CNR_ALL);
+  draw_roundbox_4fv(&pill, true, height / 2.0f, back);
+
+  uiFontStyle style = style_get()->widget;
+  style.points *= 0.8f * text_ios::role_scale(text_ios::Role::MenuRow) * zoom;
+  const char *label = is_on ? IFACE_("On") : IFACE_("Off");
+  rcti text_rect;
+  BLI_rcti_rctf_copy_round(&text_rect, &pill);
+  FontStyleDrawParams params{};
+  params.align = UI_STYLE_TEXT_CENTER;
+  fontstyle_draw(&style, &text_rect, label, strlen(label), text, &params);
+
+  rect->xmax -= int(width);
 }
 
 void checkbox_rect_ios(rcti *rect, const float zoom)

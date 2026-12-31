@@ -18,6 +18,7 @@
 #include "WM_message.hh"
 
 #include "ED_screen.hh"
+#include "ED_toolbar_ios.hh"
 
 #include "UI_interface.hh"
 
@@ -48,7 +49,11 @@ int ED_region_generic_tools_region_snap_size(const ARegion *region, int size, in
     const float column = UI_TOOLBAR_COLUMN / aspect;
     const float margin = UI_TOOLBAR_MARGIN / aspect;
     const float snap_units[] = {
+#if OS_IOS
+        toolbar_ios::WIDTH / aspect,
+#else
         column + margin,
+#endif
         (2.0f * column) + margin,
         (2.7f * column) + margin,
     };

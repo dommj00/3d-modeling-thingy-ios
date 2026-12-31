@@ -145,6 +145,7 @@ constexpr DropdownIcon dropdown_icons[] = {
     {"Change Editor", ICON_WINDOW},
     {"Change Keying Set", ICON_IOS_KEYING_SET},
     {"Change Shape", ICON_MESH_CUBE},
+    {"Character Mode", ICON_IOS_PERSON},
     {"Checker Deselect", ICON_IOS_QUAD_VIEW},
     {"Child", ICON_IOS_CHILD},
     {"Children", ICON_IOS_CHILD},

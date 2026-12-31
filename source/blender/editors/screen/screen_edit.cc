@@ -55,6 +55,7 @@
 
 #include "DEG_depsgraph_query.hh"
 
+#include "screen_character_mode_ios.hh"
 #include "screen_intern.hh" /* own module include */
 #include "screen_layers_panel_ios.hh"
 
@@ -548,6 +549,11 @@ static bool screen_area_join_ex(bContext *C,
     /* Force full rebuild. #130732 */
     ED_area_tag_redraw(side1);
     ED_area_tag_redraw(side2);
+    for (ScrArea *side : {side1, side2}) {
+      if (ScrArea *timeline = screen_character_mode_piece_timeline_ios(screen, side, sa1)) {
+        screen_area_join_aligned(C, reports, screen, timeline, side);
+      }
+    }
   }
 
   if (sa1 != CTX_wm_area(C)) {
@@ -590,6 +596,7 @@ bool screen_area_close(
                                        (neighbor.v3->vec.y - neighbor.v1->vec.y);
       /* Calculate the ratio of the lengths of the shared edges. */
       float alignment = std::min(area_length, ar_length) / float(std::max(area_length, ar_length));
+      alignment = screen_character_mode_close_alignment_ios(screen, area, &neighbor, alignment);
       if (alignment > best_alignment) {
         best_alignment = alignment;
         sa2 = &neighbor;

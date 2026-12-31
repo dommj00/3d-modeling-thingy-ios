@@ -16,6 +16,8 @@
 #include "DNA_screen_types.h"
 #include "DNA_space_types.h"
 
+#include "ED_toolbar_ios.hh"
+
 #include "UI_interface_c.hh"
 #include "UI_interface_icons.hh"
 
@@ -33,8 +35,8 @@ inline void blo_update_defaults_region_ios(const ScrArea &area, ARegion &region)
       ELEM(area.spacetype, SPACE_VIEW3D, SPACE_IMAGE, SPACE_NODE, SPACE_SEQ))
   {
     region.alignment = RGN_ALIGN_RIGHT;
-    /* The middle tool bar snap step: room for an icon with its name below. */
-    region.sizex = int(2.0f * UI_TOOLBAR_COLUMN + UI_TOOLBAR_MARGIN);
+    /* Room for an icon with its name below. */
+    region.sizex = toolbar_ios::WIDTH;
   }
 #else
   UNUSED_VARS(area, region);

@@ -25,6 +25,7 @@
 
 #include "WM_api.hh"
 
+#include "screen_character_mode_ios.hh"
 #include "screen_intern.hh"
 
 namespace blender {
@@ -78,6 +79,9 @@ ScrEdge *screen_geom_area_map_find_active_scredge(
   CLAMP_MIN(safety, 2);
 
   for (ScrEdge &se : area_map->edgebase) {
+    if (screen_character_mode_edge_is_covered_ios(area_map, &se)) {
+      continue;
+    }
     if (screen_geom_edge_is_horizontal(&se)) {
       if ((se.v1->vec.y > bounds_rect->ymin) && (se.v1->vec.y < (bounds_rect->ymax - 1))) {
         short min, max;
@@ -100,6 +104,11 @@ ScrEdge *screen_geom_area_map_find_active_scredge(
         }
       }
     }
+  }
+
+  int x = mx, y = my;
+  if (screen_character_mode_edge_point_ios(area_map, &x, &y)) {
+    return screen_geom_area_map_find_active_scredge(area_map, bounds_rect, x, y, safety);
   }
 
   return nullptr;
