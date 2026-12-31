@@ -50,6 +50,54 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent
     </sc-for>
   </div>
 
+  <sc-if value="{{ sideShut }}" hint-placeholder-val="{{ false }}">
+    <button onClick="{{ sideOpen }}" aria-label="Show sidebar" title="Show sidebar" style="position: absolute; right: 80px; top: 80px; width: 28px; height: 44px; background: #1b1c1f; border-radius: 10px 0 0 10px; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 18px"><path d="M15 6l-6 6 6 6"></path></svg></button>
+  </sc-if>
+  <sc-if value="{{ sideShown }}" hint-placeholder-val="{{ true }}">
+    <div role="tablist" aria-label="Sidebar" style="position: absolute; right: 86px; top: 68px; width: 64px; max-height: {{ toolMax }}; overflow-y: auto; scrollbar-width: none; box-sizing: border-box; background: #1b1c1f; border-radius: 14px; padding: 4px; display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{ sideTabs }}" as="t" hint-placeholder-count="4">
+        <button onClick="{{ t.pick }}" role="tab" style="flex: 0 0 52px; min-width: 0; border-radius: 10px; background: {{ t.bg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; line-height: 1.05"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{ t.color }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 20px"><path d="{{ t.icon }}"></path></svg><span>{{ t.label }}</span></button>
+      </sc-for>
+      <button onClick="{{ sideHide }}" aria-label="Hide sidebar" title="Hide sidebar" style="flex: 0 0 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #c4c7ce"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 18px"><path d="M9 6l6 6-6 6"></path></svg></button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ sideWide }}" hint-placeholder-val="{{ true }}">
+    <div role="tabpanel" aria-label="{{ sideTitle }}" style="position: absolute; right: 156px; top: 68px; width: 288px; max-height: {{ toolMax }}; overflow-y: auto; scrollbar-width: none; box-sizing: border-box; background: #1b1c1f; border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 8px">
+      <h3 style="margin: 0; padding: 4px 6px 0; font-size: 15px">{{ sideTitle }}</h3>
+      <sc-for list="{{ sideCards }}" as="c" hint-placeholder-count="2">
+        <div style="flex: 0 0 auto; background: #2b2d31; border-radius: 12px">
+          <button onClick="{{ c.pick }}" style="width: 100%; min-height: 40px; display: flex; align-items: center; gap: 6px; text-align: left; padding: 0 10px; font-size: 14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 16px"><path d="{{ c.arrow }}"></path></svg><span>{{ c.label }}</span></button>
+          <sc-if value="{{ c.open }}" hint-placeholder-val="{{ true }}">
+            <div style="padding: 0 10px 10px; display: flex; flex-direction: column; gap: 6px">
+              <sc-for list="{{ c.rows }}" as="r" hint-placeholder-count="6">
+                <div style="display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; margin-top: {{ r.gap }}">
+                  <span style="flex: 1; min-width: 0; color: #c4c7ce">{{ r.name }}</span>
+                  <sc-if value="{{ r.isValue }}" hint-placeholder-val="{{ true }}"><span style="flex: 0 0 104px; box-sizing: border-box; text-align: right; padding: 5px 8px; border-radius: 8px; background: #44474f">{{ r.value }}</span></sc-if>
+                  <sc-if value="{{ r.isCheck }}" hint-placeholder-val="{{ false }}"><button onClick="{{ r.flip }}" aria-label="{{ r.name }}" style="flex: 0 0 32px; height: 28px; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 20px"><path d="{{ r.icon }}"></path></svg></button></sc-if>
+                  <sc-if value="{{ r.lock }}" hint-placeholder-val="{{ true }}"><button aria-label="Lock" title="Lock" style="flex: 0 0 28px; height: 28px; visibility: {{ r.lockVis }}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 16px"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0"></path></svg></button></sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <div style="position: absolute; right: 8px; bottom: {{ keysBottom }}; width: 72px; box-sizing: border-box; background: #1b1c1f; border-radius: 14px; padding: 4px">
+    <button onClick="{{ toggleKeys }}" aria-label="{{ keysLabel }}" title="Keys" style="width: 64px; height: 60px; border-radius: 10px; background: {{ keysBg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 24px"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"></path></svg><span>Keys</span></button>
+  </div>
+  <sc-if value="{{ keysOpen }}" hint-placeholder-val="{{ true }}">
+    <div role="group" aria-label="Keys" style="position: absolute; right: 86px; bottom: {{ keysBottom }}; box-sizing: border-box; background: #1b1c1f; border-radius: 14px; padding: 6px; display: grid; grid-template-columns: repeat(3, 108px); gap: 6px">
+      <sc-for list="{{ keys }}" as="k" hint-placeholder-count="6">
+        <button onClick="{{ k.pick }}" aria-label="{{ k.say }}" style="position: relative; height: 60px; box-sizing: border-box; border-radius: 10px; border: 2px solid {{ k.edge }}; background: {{ k.bg }}; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; padding: 0 9px; text-align: left">
+          <span style="font-size: 14px; font-weight: 600; line-height: 1.05">{{ k.does }}</span>
+          <span style="display: flex; align-items: center; gap: 5px; font-size: 11px; color: {{ k.sub }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 14px"><path d="{{ k.icon }}"></path></svg>{{ k.name }}</span>
+        </button>
+      </sc-for>
+    </div>
+  </sc-if>
+
   <sc-if value="{{ flyOpen }}" hint-placeholder-val="{{ false }}">
     <div style="position: absolute; right: 86px; top: {{ flyTop }}; width: 78px; max-height: calc(100% - 90px); overflow-y: auto; color-scheme: dark; scrollbar-width: thin; z-index: 5; background: #1b1c1f; border: 1px solid #3d4047; border-radius: 14px; padding: 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
       <sc-for list="{{ flyItems }}" as="f" hint-placeholder-count="4">
@@ -220,7 +268,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":820,"height":1180}}'>
 class Component extends DCLogic {
-  state = { menu: null, tool: 'Select', layers: true, sel: 'Cube', exp: { Collection: true }, off: {}, names: {}, editing: null, find: '', view: 'View Layer', lay: null, note: '', extra: [], opt: { Hide: true, Render: true, Exclude: true, 'Sync selection': true, 'Scroll to active': true, 'All view layers': true, Collections: true, Objects: true, Meshes: true, Lights: true, Cameras: true, Empties: true, Others: true, 'Object children': true, 'Object contents': true }, sort: 0, state: 0, tag: null, open: {}, tab: 'Object', panel: null, panelAt: 17, picks: {}, path: [], mode: 'Object', ws: 'Layout', picked: {}, fly: null, prefs: false, character: true, section: 'Interface', query: '' };
+  state = { menu: null, tool: 'Select', layers: false, side: 1, sideTab: 'Item', sideFlip: {}, keys: true, held: {}, sel: 'Cube', exp: { Collection: true }, off: {}, names: {}, editing: null, find: '', view: 'View Layer', lay: null, note: '', extra: [], opt: { Hide: true, Render: true, Exclude: true, 'Sync selection': true, 'Scroll to active': true, 'All view layers': true, Collections: true, Objects: true, Meshes: true, Lights: true, Cameras: true, Empties: true, Others: true, 'Object children': true, 'Object contents': true }, sort: 0, state: 0, tag: null, open: {}, tab: 'Object', panel: null, panelAt: 17, picks: {}, path: [], mode: 'Object', ws: 'Layout', picked: {}, fly: null, prefs: false, character: true, section: 'Interface', query: '' };
   renderVals() {
     const on = '#3563c9', off = 'transparent';
     const s = this.state;
@@ -422,6 +470,39 @@ class Component extends DCLogic {
       ['Visibility', '#c4c7ce', D.eye]
     ];
     const transform = [['Location X', '0 m'], ['Location Y', '0 m'], ['Location Z', '0 m'], ['Rotation X', '0°'], ['Rotation Y', '0°'], ['Rotation Z', '0°'], ['Rotation Mode', 'XYZ Euler'], ['Scale X', '1.000'], ['Scale Y', '1.000'], ['Scale Z', '1.000']].map(([name, value]) => ({ name, value }));
+    /* ---- Keys ---- */
+    const does = { 'Object': ['Add to selection', 'Remove', 'Pick from list'], 'Edit': ['Add to selection', 'Select path', 'Edge loop'], 'Sculpt': ['Smooth', 'Invert brush', 'Mask'] }[s.mode] || ['Smooth', 'Invert brush', 'Option'];
+    const keys = [
+      ['Shift', does[0], 'M9 19v-7H5l7-8 7 8h-4v7z'], ['Control', does[1], 'M5 14l7-7 7 7'], ['Option', does[2], 'M3 5h5l7 14h6M14 5h7'],
+      ['\u2318 Z', 'Undo', 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6'], ['Esc', 'Cancel', 'M9 4H4v5M4 4l8 8M20 12a8 8 0 1 1-8-8'], ['Return', 'Done', 'M9 10l-5 5 5 5M4 15h11a5 5 0 0 0 5-5V4']
+    ].map(([name, what, icon], i) => {
+      const n = s.held[name] || 0;
+      return { name: n === 2 ? name + ' \u00b7 on' : name, does: what, icon, edge: n ? '#6ea8fe' : 'transparent', bg: n === 2 ? on : '#2b2d31', sub: n === 2 ? '#ffffff' : '#c4c7ce',
+        say: what + ', ' + name + (n === 1 ? ', on for the next tap' : n === 2 ? ', stays on' : ''),
+        pick: () => i < 3 ? this.setState({ held: { ...s.held, [name]: (n + 1) % 3 } }) : this.setState({ held: {} }) };
+    });
+    /* ---- Sidebar ---- */
+    const L = 1, xyz = (n, a, b, c, k) => [[n + ' X', a, k, 1], ['Y', b, k], ['Z', c, k]];
+    const sideData = {
+      Item: [['Transform', true, [...xyz('Location', '0 m', '0 m', '0 m', L), ...xyz('Rotation', '0\u00b0', '0\u00b0', '0\u00b0', L), ['Rotation Mode', 'XYZ Euler'], ...xyz('Scale', '1.000', '1.000', '1.000', L), ...xyz('Dimensions', '2 m', '2 m', '2 m', 0)]], ['Properties', false, []]],
+      Tool: [['Active Tool', true, [['Tool', active]]], ['Options', true, [['Affect Only Origins', false], ['Affect Only Locations', false], ['Affect Only Parents', false]]], ['Workspace', false, []]],
+      View: [['View', true, [['Focal Length', '50 mm'], ['Clip Start', '0.01 m'], ['End', '1000 m'], ['Local Camera', false], ['Render Region', false]]], ['View Lock', true, [['Lock to Object', 'None'], ['To 3D Cursor', false], ['Camera to View', false], ['Rotation', false]]], ['3D Cursor', false, [...xyz('Location', '0 m', '0 m', '0 m', 0), ...xyz('Rotation', '0\u00b0', '0\u00b0', '0\u00b0', 0)]], ['Collections', false, []]],
+      Animation: [['Global Transform', false, []]]
+    };
+    const sideIcons = { Item: tabData[7][2], Tool: tabData[0][2], View: D.eye, Animation: 'M4 5h16v14H4zM8 5v14M16 5v14M4 12h16' };
+    const sideTabs = Object.keys(sideData).filter((x) => !(s.character && x === 'Animation')).map((label) => {
+      const here = s.side === 2 && s.sideTab === label;
+      return { label, icon: sideIcons[label], bg: here ? on : off, color: here ? '#ffffff' : label === 'Item' ? '#f0a05a' : '#c4c7ce',
+        pick: () => this.setState(here ? { side: 1 } : { side: 2, sideTab: label, layers: false, fly: null }) };
+    });
+    const sideCards = sideData[s.sideTab].map(([label, first, rows]) => {
+      const key = 'side' + s.sideTab + label, open = s.open[key] === undefined ? first : s.open[key];
+      return { label, open, arrow: open ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6', pick: () => this.setState({ open: { ...s.open, [key]: !open } }),
+        rows: rows.length ? rows.map(([name, v, lock, gap], i) => {
+          const k = key + name, isCheck = typeof v === 'boolean', yes = s.sideFlip[k] === undefined ? v : s.sideFlip[k];
+          return { name, value: v, isCheck, isValue: !isCheck, lock: rows.some((x) => x[2]), lockVis: lock ? 'visible' : 'hidden', gap: gap && i ? '6px' : '0', icon: yes ? D.boxOn : D.box, flip: () => this.setState({ sideFlip: { ...s.sideFlip, [k]: !yes } }) };
+        }) : [{ name: 'Same settings as today.', isCheck: false, isValue: false, lock: false, gap: '0' }] };
+    });
     const sectionsList = ['Delta Transform', 'Relations', 'Collections', 'Instancing', 'Motion Paths', 'Shading', 'Visibility', 'Viewport Display', 'Line Art', 'Animation', 'Custom Properties'].map((label) => ({
       label, open: !!s.open[label], arrow: s.open[label] ? '\u2304' : '\u203a',
       pick: () => this.setState({ open: { ...s.open, [label]: !s.open[label] } })
@@ -475,7 +556,7 @@ class Component extends DCLogic {
     const rowsM = menuItems.map((m) => ({ ...m, pad: '0', pill: 'transparent', size: '16px', moreColor: '#c4c7ce' }));
     if (inWs && !s.path.length) rowsM.unshift({ label: 'Character Mode', icon: 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5 21c0-5 3-8 7-8s7 3 7 8', more: s.character ? 'On' : 'Off', pad: '5px 11px', pill: s.character ? on : '#44474f', size: '12px', moreColor: '#ffffff', pick: () => this.setState({ character: !s.character }) });
     return {
-      timelineOpen: !s.character, timelineLeft: s.layers ? '304px' : '0px', toolMax: s.character ? 'calc(100% - 76px)' : 'calc(100% - 168px)',
+      timelineOpen: !s.character, timelineLeft: s.layers ? '304px' : '0px', toolMax: s.character ? 'calc(100% - 152px)' : 'calc(100% - 244px)',
       prefsOpen: s.prefs,
       closePrefs: () => this.setState({ prefs: false, query: '' }),
       savePrefs: () => this.setState({ prefs: false, query: '' }),
@@ -506,9 +587,12 @@ class Component extends DCLogic {
       hasBack: s.path.length > 0,
       menuItems: rowsM,
       menuLeft: 'min(calc((100% - 64px) * ' + Math.max(0, index) / 17 + ' + 8px), calc(100% - 272px))',
+      keys, keysOpen: s.keys, keysBg: s.keys ? on : off, keysLabel: s.keys ? 'Hide keys' : 'Show keys', keysBottom: s.character ? '8px' : '100px', toggleKeys: () => this.setState({ keys: !s.keys, held: {} }),
+      sideShut: !s.side, sideShown: !!s.side, sideWide: s.side === 2, sideTabs, sideCards, sideTitle: s.sideTab,
+      sideOpen: () => this.setState({ side: 1 }), sideHide: () => this.setState({ side: 0 }),
       layersOpen: s.layers,
       layersShut: !s.layers,
-      toggleLayers: () => this.setState({ layers: !s.layers }),
+      toggleLayers: () => this.setState({ layers: !s.layers, side: !s.layers && s.side === 2 ? 1 : s.side }),
       tabs: tabData.map(([label, color, icon]) => ({ label, color: s.tab === label ? '#ffffff' : color, icon, bg: s.tab === label ? on : '#2b2d31', pick: () => this.setState({ tab: label }) })),
       propTitle: s.tab,
       isObject: s.tab === 'Object',
