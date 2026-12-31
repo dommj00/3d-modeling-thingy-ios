@@ -20,6 +20,13 @@ wm_event_do_handlers
 
 `panel_categories_tab_is_mouse_over()` in `interface_panel.cc` looks up the block "panel_category_tabs" with `block_name_map.lookup_as()`. The sidebar of step 10 calls its block "panel_category_tabs_ios" and never makes the old one. `Map::lookup_as()` must not be used with a missing key: it reads a null pointer in a release build. A small program with the real `BLI_map.hh` crashes the same way. **So any press on the sidebar crashes, not only one on a tab.**
 
+Mani sent two logs of the same build, 14:10 and 14:14. The stack of the main thread is identical in both, down to the offsets. He got there in two ways, **test both**:
+
+1. He pulled the arrow out and **the tabs got stuck partway**. Then it crashed.
+2. The whole bar of tabs came out. Then it crashed when he tapped any of the tabs.
+
+Being stuck partway is a fault of its own, which the crash fix doesn't solve. The cause is not confirmed. Likely it is the width that follows the finger while the arrow is dragged, or the operator that keeps running (Part C). The bar must only ever be hidden, 64 wide with the tabs, or open. Test a slow drag, a short drag, a drag back, and a finger lifted halfway.
+
 - Don't solve it by using the old name: then the desktop code for a tap on the open tab runs too, which narrows the region and changes its saved width. The sidebar with two bars must skip all of the desktop's handling of tabs in `handler_panel_region()`.
 - `panel_category_show_tab()` has the same lookup. Check everything that reaches it, such as the search in the sidebar and the period key.
 - Make both lookups safe for a missing block (`lookup_default`), and search for the same mistake with other blocks that the iPad code replaced.
