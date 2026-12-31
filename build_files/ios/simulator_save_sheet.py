@@ -63,6 +63,11 @@ def closed(path=None):
         yield from until(lambda: path.exists() and path.stat().st_size > 0, str(path))
 
 def steps():
+    second = Path.home() / "tmp" / "3D characters"
+    second.mkdir(parents=True, exist_ok=True)
+    sheet.blender_test_grant(str(second).encode())
+    for _ in range(20):
+        yield
     windows = len(bpy.context.window_manager.windows)
     run(bpy.ops.wm.save_mainfile)
     yield from opened()

@@ -87,6 +87,9 @@ class SaveSheetEventsTest(unittest.TestCase):
     def test_a_folder_is_the_same_however_it_is_written(self):
         self.run_case('spelling')
 
+    def test_blender_learns_that_a_folder_can_be_written_again(self):
+        self.run_case('writable')
+
     def test_several_files_and_folders_get_the_file_screen(self):
         self.run_case('several')
 

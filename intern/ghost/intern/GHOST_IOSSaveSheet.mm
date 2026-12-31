@@ -644,7 +644,7 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
     }
     checking.push_back(folder.path);
     NSString *path = text(folder.path);
-    const bool try_writing = !folder.writable;
+    const bool try_writing = ![self canWrite:folder];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
       BOOL directory = NO;
       const bool found = [NSFileManager.defaultManager fileExistsAtPath:path
@@ -685,6 +685,7 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
       std::find(writable_again.begin(), writable_again.end(), path) == writable_again.end())
   {
     writable_again.push_back(path);
+    result.writable_again.push_back(path);
     changed = true;
   }
   if (changed) {

@@ -491,6 +491,9 @@ static void sheet_update(bContext *C, wmWindowManager *wm)
   }
   const GHOST_IOSSaveResult result = GHOST_IOSSaveSheet_update(sheet.win->runtime->ghostwin,
                                                                save_folders());
+  for (const std::string &folder : result.writable_again) {
+    ED_file_place_set_writable_ios(folder.c_str());
+  }
   if (result.action == GHOST_IOSSaveAction::None) {
     return;
   }

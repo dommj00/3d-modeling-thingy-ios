@@ -18,6 +18,7 @@ GHOST = REPOSITORY / 'intern' / 'ghost'
 PROGRAM = r'''
 #include "GHOST_IOSSaveSheet.mm"
 #include <cstdio>
+#include <sys/stat.h>
 ''' + CHECK + RGB + r'''
 UIDocumentPickerViewController *GHOST_IOSFileAccess_newFolderPicker(id<UIDocumentPickerDelegate>)
 {
@@ -207,6 +208,28 @@ int main()
     [sheet documentPicker:nil didPickDocumentsAtURLs:@[ [NSURL fileURLWithPath:drive] ]];
     settle(sheet);
     CHECK(((UIControl *)rows(sheet)[2]).enabled && sheet->save_button.enabled);
+
+    /* A folder that can be written again is told to Blender once, and no more test files are
+     * written in it. */
+    NSString *stick = [real.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"stick"];
+    [NSFileManager.defaultManager createDirectoryAtPath:stick withIntermediateDirectories:YES attributes:nil error:nil];
+    state.folders.back() = {stick.UTF8String, "Stick", "Files", false, false};
+    state.folder = stick.UTF8String;
+    sheet = open(state);
+    objc_setAssociatedObject(window.view, &sheet_key, sheet, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    CHECK(sheet->save_button.enabled);
+    GHOST_IOSSaveResult told = GHOST_IOSSaveSheet_update(&window, state.folders);
+    CHECK(told.action == GHOST_IOSSaveAction::None);
+    CHECK(told.writable_again == std::vector<std::string>{stick.UTF8String});
+    struct stat before, after;
+    CHECK(stat(stick.UTF8String, &before) == 0);
+    for (int i = 0; i < 22; i++) {
+      CHECK(GHOST_IOSSaveSheet_update(&window, state.folders).writable_again.empty());
+      settle(sheet);
+    }
+    CHECK(stat(stick.UTF8String, &after) == 0);
+    CHECK(before.st_mtimespec.tv_sec == after.st_mtimespec.tv_sec &&
+          before.st_mtimespec.tv_nsec == after.st_mtimespec.tv_nsec);
 
     [sheet cancelTapped];
     CHECK(sheet->result.action == GHOST_IOSSaveAction::Cancel);

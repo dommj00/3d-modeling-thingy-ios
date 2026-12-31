@@ -62,6 +62,8 @@ struct GHOST_IOSSaveResult {
   std::string name;
   std::string folder;
   bool smaller = false;
+  /** Folders that could not be written to when claimed, and can now. Told once, also with #None. */
+  std::vector<std::string> writable_again;
 };
 
 /** Open the sheet in a window. \param ghost_window: A #GHOST_IWindow. */

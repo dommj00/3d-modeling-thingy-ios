@@ -58,6 +58,14 @@ extern "C" void blender_test_tap(const char *identifier)
   [(UIControl *)control(identifier) sendActionsForControlEvents:UIControlEventTouchUpInside];
 }
 
+/** As picking it in Apple's folder picker does, so the sheet lists a second folder. */
+extern "C" void blender_test_grant(const char *path)
+{
+  NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path] isDirectory:YES];
+  [NSNotificationCenter.defaultCenter postNotificationName:@"GHOST_IOSFileLocationDidGrantAccess"
+                                                    object:url];
+}
+
 extern "C" void blender_test_type(const char *identifier, const char *text)
 {
   UITextField *field = (UITextField *)control(identifier);

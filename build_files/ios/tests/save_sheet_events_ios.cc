@@ -327,9 +327,16 @@ static void WM_operator_name_call(bContext *, const char *, wm::OpCallContext, v
 static std::string documents, granted;
 const char *BKE_appdir_folder_default() { return documents.c_str(); }
 static std::vector<IOSGrantedFolder> more_granted;
+static bool granted_writable = true;
+void ED_file_place_set_writable_ios(const char *dir)
+{
+  if (dir == granted) {
+    granted_writable = true;
+  }
+}
 std::vector<IOSGrantedFolder> ED_fsmenu_ios_granted_folders()
 {
-  std::vector<IOSGrantedFolder> folders = {{granted, "3D characters", true}};
+  std::vector<IOSGrantedFolder> folders = {{granted, "3D characters", granted_writable}};
   folders.insert(folders.end(), more_granted.begin(), more_granted.end());
   return folders;
 }
@@ -609,6 +616,21 @@ int main(int, char **argv)
     add_fileselect(new_operator(save_type, temporary + "/a.blend"));
     CHECK(shown.folders.size() == 3 && shown.folders[1].name == "tmp");
     CHECK(shown.folders[1].detail.find("ECDD887B") == std::string::npos);
+  }
+  if (which == "writable") {
+    /* The drive was away when the folder was claimed, the open sheet finds it writable. */
+    granted_writable = false;
+    CHECK(!wm_save_place_ok_ios((granted + "/a.blend").c_str()));
+    add_fileselect(new_operator(save_type, granted + "/a.blend"));
+    CHECK(shown.folder == documents);
+    tapped = {};
+    tapped.writable_again = {granted};
+    loop();
+    CHECK(sheet_is_open);
+    /* The next quick save writes there without the sheet, and the next sheet starts there. */
+    CHECK(wm_save_place_ok_ios((granted + "/a.blend").c_str()));
+    add_fileselect(new_operator(save_type, granted + "/a.blend"));
+    CHECK(shown.folder == granted);
   }
   if (which == "waiting") {
     for (const bool save : {false, true}) {

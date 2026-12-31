@@ -19,6 +19,7 @@
 
 #include "BLT_translation.hh"
 #include "ED_file_places_ios.hh"
+#include "GHOST_IOSPlainPath.hh"
 #include "UI_resources.hh"
 
 #include "WM_api.hh"
@@ -337,6 +338,17 @@ std::vector<IOSGrantedFolder> ED_fsmenu_ios_granted_folders()
     }
   }
   return folders;
+}
+
+void ED_file_place_set_writable_ios(const char *dir)
+{
+  const std::string given = GHOST_IOS_plainPath(dir);
+  for (NSString *key in g_file_location_urls) {
+    const char *path = g_file_location_urls[key].path.UTF8String;
+    if (path && GHOST_IOS_plainPath(path) == given) {
+      [g_file_location_writable addObject:key];
+    }
+  }
 }
 
 void fsmenu_read_system(FSMenu *fsmenu, int read_bookmarks)

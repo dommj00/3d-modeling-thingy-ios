@@ -49,6 +49,8 @@ inline bool ED_file_place_probe_ios(const char *dir)
 
 /** The granted folders, for the main thread. These three are defined with the bookmarks. */
 std::vector<IOSGrantedFolder> ED_fsmenu_ios_granted_folders();
+/** A granted folder that could not be written to can now. */
+void ED_file_place_set_writable_ios(const char *dir);
 /** Claim the folders granted earlier, in the background. Saving must not need the file screen. */
 void ED_file_places_restore_ios();
 /** Whether that is done. */
