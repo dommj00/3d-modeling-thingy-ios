@@ -361,6 +361,7 @@ static void corner(ScrVert *&vert, const int x, const int y)
 static bContext *C_fake = reinterpret_cast<bContext *>(16);
 wmOperatorType *test_region_scale_type();
 wmOperatorStatus test_region_scale_invoke(bContext *C, wmOperator *op, ScrArea *area, AZone *az, int x, int y);
+wmOperatorStatus test_area_move_press(bContext *C, short val);
 
 /** As `wm_draw_area_offscreen()`: lay out, apply new sizes, draw. */
 static void frame()
@@ -751,7 +752,8 @@ static void case_ends()
   quick_tap(tools, "a quick tap on the toolbar's edge");
 
   /* Leaving the app, or a new press, while an edge is being dragged. */
-  for (const bool leave : {true, false}) {
+  for (const int lost : {0, 1, 2}) {
+    const bool leave = lost == 0;
     AZone *az = sidebar_zone();
     const int x = (az->rect.xmin + az->rect.xmax) / 2, y = (az->rect.ymin + az->rect.ymax) / 2;
     pointer_down = true;
@@ -768,18 +770,149 @@ static void case_ends()
       deliver(event);
     }
     else {
-      send(LEFTMOUSE, KM_PRESS, 10, 10);
+      send(LEFTMOUSE, lost == 1 ? KM_PRESS : KM_DBL_CLICK, 10, 10);
     }
     pointer_down = false;
     frame();
     if (modal_op) {
-      printf("WRONG: still dragging after %s\n", leave ? "leaving the app" : "a new press");
+      printf("WRONG: still dragging after %s\n",
+             leave ? "leaving the app" : lost == 1 ? "a new press" : "a double press");
       failures++;
       MEM_delete(modal_op);
       modal_op = nullptr;
     }
     if (claimed) {
       printf("WRONG: the finger stays claimed\n");
+      failures++;
+    }
+  }
+}
+
+/** Hide the toolbar with a width saved, as chosen on the iPad. */
+static void hide_toolbar(const int sizex)
+{
+  tools->sizex = short(sizex);
+  tools->sizey = toolbar_ios::WIDTH_IS_CHOSEN;
+  screen_refresh = true;
+  frame();
+  if (!(tools->flag & RGN_FLAG_HIDDEN)) {
+    context_region = tools;
+    ED_region_toggle_hidden(C_fake, tools);
+    context_region = nullptr;
+  }
+  frame();
+  run_timers();
+  frame();
+}
+
+static AZone *toolbar_zone()
+{
+  for (AZone &az : area->actionzones) {
+    if (az.type == AZONE_REGION && az.region == tools) {
+      return &az;
+    }
+  }
+  return nullptr;
+}
+
+/** Press in the toolbar's zone, move by `moved` with the finger down, and let go. */
+static void toolbar_drag(const int moved)
+{
+  AZone *az = toolbar_zone();
+  if (!az) {
+    printf("WRONG: the toolbar has no zone\n");
+    failures++;
+    return;
+  }
+  const int x = (az->rect.xmin + az->rect.xmax) / 2, y = (az->rect.ymin + az->rect.ymax) / 2;
+  pointer_down = true;
+  modal_op = MEM_new<wmOperator>(__func__);
+  modal_op->type = test_region_scale_type();
+  win->runtime->eventstate->xy[0] = x;
+  win->runtime->eventstate->xy[1] = y;
+  operator_result(test_region_scale_invoke(C_fake, modal_op, area, az, x, y));
+  frame();
+  send(MOUSEMOVE, KM_NOTHING, x + moved, y);
+  frame();
+  send(LEFTMOUSE, KM_RELEASE, x + moved, y);
+  pointer_down = false;
+  frame();
+  run_timers();
+  frame();
+}
+
+static void expect_toolbar(const int saved, const int winx, const char *what)
+{
+  if ((tools->flag & RGN_FLAG_HIDDEN) || tools->winx != winx || (saved && tools->sizex != saved)) {
+    printf("WRONG: after %s the toolbar is %s, %d wide with %d saved; expected %d and %d\n",
+           what,
+           (tools->flag & RGN_FLAG_HIDDEN) ? "hidden" : "shown",
+           tools->winx,
+           tools->sizex,
+           winx,
+           saved);
+    failures++;
+  }
+}
+
+static void case_toolbar()
+{
+  open_window();
+  const int normal = tools->winx;
+  tools->sizex = 100;
+  tools->sizey = toolbar_ios::WIDTH_IS_CHOSEN;
+  screen_refresh = true;
+  frame();
+  const int chosen = tools->winx;
+  if (chosen <= normal) {
+    printf("WRONG: the chosen width %d is not wider than %d\n", chosen, normal);
+    failures++;
+  }
+
+  hide_toolbar(100);
+  quick_tap(tools, "a tap on the hidden toolbar's arrow");
+  expect_toolbar(100, chosen, "a tap on the arrow");
+
+  for (const int moved : {-60, 60}) {
+    hide_toolbar(100);
+    toolbar_drag(moved);
+    expect_toolbar(100, chosen, "a drag of the arrow");
+  }
+
+  /* Saved too narrow for the buttons. */
+  for (const int narrow : {1, 20, 40}) {
+    hide_toolbar(narrow);
+    quick_tap(tools, "a tap on the arrow with a narrow width saved");
+    expect_toolbar(0, normal, "showing a narrow width");
+  }
+
+  /* The edge of the shown toolbar still resizes it, never narrower than the buttons. */
+  tools->sizex = 100;
+  screen_refresh = true;
+  frame();
+  /* It is on the right, so its left edge moves right to make it narrower. */
+  toolbar_drag(30);
+  if (tools->winx >= chosen || tools->winx <= normal) {
+    printf("WRONG: dragging the edge gave %d\n", tools->winx);
+    failures++;
+  }
+  toolbar_drag(-30);
+  expect_toolbar(0, chosen, "dragging the edge back");
+  toolbar_drag(tools->winx - normal + 10);
+  if (!(tools->flag & RGN_FLAG_HIDDEN) && tools->winx < normal) {
+    printf("WRONG: dragging the edge left it %d wide\n", tools->winx);
+    failures++;
+  }
+}
+
+/* A second quick press while a border of an editor is moved. */
+static void case_border()
+{
+  open_window();
+  for (const short val : {short(KM_PRESS), short(KM_DBL_CLICK)}) {
+    if (!(test_area_move_press(C_fake, val) & OPERATOR_FINISHED)) {
+      printf("WRONG: the border move goes on after %s\n",
+             val == KM_PRESS ? "a new press" : "a double press");
       failures++;
     }
   }
@@ -900,8 +1033,10 @@ int main(int argc, char **argv)
   if (name == "stress") { case_stress(); }
   if (name == "hide") { case_hide(); }
   if (name == "ends") { case_ends(); }
+  if (name == "toolbar") { case_toolbar(); }
+  if (name == "border") { case_border(); }
   if (failures) { printf("%d WRONG\n", failures); return 1; }
-  else if (name != "tabs" && name != "arrow" && name != "stress" && name != "hide" && name != "ends") { return 2; }
+  else if (name != "tabs" && name != "arrow" && name != "stress" && name != "hide" && name != "ends" && name != "toolbar" && name != "border") { return 2; }
   printf("PASS\n");
   std::fflush(stdout);
   std::_Exit(0);

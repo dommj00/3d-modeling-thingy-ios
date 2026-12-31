@@ -292,7 +292,9 @@ static wmOperatorStatus panel_resize_modal(bContext *C, wmOperator *op, const wm
       width_apply(C, CTX_wm_window(C), CTX_wm_screen(C), drag->width + delta);
     }
   }
-  else if (event->type == WINDEACTIVATE || (event->type == LEFTMOUSE && event->val == KM_PRESS)) {
+  else if (event->type == WINDEACTIVATE ||
+           (event->type == LEFTMOUSE && ELEM(event->val, KM_PRESS, KM_DBL_CLICK)))
+  {
     /* The release is lost. A new press belongs to what it touched. */
     panel_resize_end(C, op);
     return OPERATOR_FINISHED | OPERATOR_PASS_THROUGH;
@@ -337,7 +339,8 @@ void screen_panel_handle_operatortypes_ios()
 
 bool ED_screen_panel_press_ios(bContext *C, wmWindow *win, const wmEvent *event)
 {
-  if (event->type != LEFTMOUSE || event->val != KM_PRESS) {
+  /* A second quick press is a double click. */
+  if (event->type != LEFTMOUSE || !ELEM(event->val, KM_PRESS, KM_DBL_CLICK)) {
     return false;
   }
   bScreen *screen = WM_window_get_active_screen(win);

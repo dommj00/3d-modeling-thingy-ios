@@ -235,6 +235,22 @@ static void drag()
   CHECK(!running && !claimed);
 }
 
+/* A second quick press arrives as a double click. */
+static void double_press()
+{
+  build();
+  const wmEvent event = event_make(LEFTMOUSE, KM_DBL_CLICK, 600, 1150);
+  CHECK(ED_screen_panel_press_ios(nullptr, win, &event));
+  CHECK(running);
+  send(MOUSEMOVE, KM_NOTHING, 700);
+  CHECK(width() == 700);
+  send(LEFTMOUSE, KM_RELEASE, 700);
+
+  CHECK(press(700, 1150));
+  send(LEFTMOUSE, KM_DBL_CLICK, 100);
+  CHECK(!running && !claimed);
+}
+
 static void zones()
 {
   build();
@@ -327,6 +343,7 @@ int main(int /*argc*/, char **argv)
   const std::string name = argv[1];
   if (name == "drag") { drag(); }
   if (name == "zones") { zones(); }
+  if (name == "double") { double_press(); }
   if (name == "borders") { borders(); }
   if (name == "widen") { widen(); }
   if (failures) {

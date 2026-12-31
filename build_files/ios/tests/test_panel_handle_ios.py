@@ -72,6 +72,9 @@ class PanelHandleTests(unittest.TestCase):
     def test_drag_resizes_within_limits_and_a_tap_does_nothing(self):
         self.run_case('drag')
 
+    def test_a_double_click_is_a_press(self):
+        self.run_case('double')
+
     def test_touch_areas_and_what_keeps_its_presses(self):
         self.run_case('zones')
 

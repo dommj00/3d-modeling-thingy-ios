@@ -146,6 +146,12 @@ class SidebarPressTests(unittest.TestCase):
     def test_resizing_always_ends(self):
         self.run_case('ends')
 
+    def test_the_hidden_toolbar_keeps_its_width(self):
+        self.run_case('toolbar')
+
+    def test_a_double_press_ends_a_border_move(self):
+        self.run_case('border')
+
     def test_sidebar_hidden_beside_the_toolbar(self):
         self.run_case('hide')
 

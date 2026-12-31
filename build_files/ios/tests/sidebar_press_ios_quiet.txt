@@ -106,3 +106,5 @@ CLG_
 (^|\s)blender::CTX_wm_region_popup_set\(
 (^|\s)GHOST_IOSPointer_isLeftDown\(
 (^|\s)GHOST_IOSFinger_setClaimed\(
+BKE_screen_remove_double_scredges
+WM_window_status_area_find

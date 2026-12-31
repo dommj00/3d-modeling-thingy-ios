@@ -56,10 +56,13 @@ constexpr int WIDTH = int(points_to_units(BAR_WIDTH));
  */
 constexpr short WIDTH_IS_CHOSEN = -7272;
 
-/** Wide toolbars from before the smaller buttons, or from a computer, are shown narrow. */
+/**
+ * Wide toolbars from before the smaller buttons, or from a computer, are shown narrow. Never
+ * narrower than the normal width, which the buttons need.
+ */
 inline int shown_width(const short sizex, const short sizey)
 {
-  return sizey == WIDTH_IS_CHOSEN ? int(sizex) : std::min(int(sizex), WIDTH);
+  return sizey == WIDTH_IS_CHOSEN ? std::max(int(sizex), WIDTH) : WIDTH;
 }
 
 /**

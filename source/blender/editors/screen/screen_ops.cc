@@ -2550,7 +2550,9 @@ static wmOperatorStatus area_move_modal(bContext *C, wmOperator *op, const wmEve
 
 #if OS_IOS
   /* As for the region resize: don't wait for a release that will never come. */
-  if (event->type == WINDEACTIVATE || (event->type == LEFTMOUSE && event->val == KM_PRESS)) {
+  if (event->type == WINDEACTIVATE ||
+      (event->type == LEFTMOUSE && ELEM(event->val, KM_PRESS, KM_DBL_CLICK)))
+  {
     area_move_exit(C, op);
     return OPERATOR_FINISHED | OPERATOR_PASS_THROUGH;
   }
@@ -3362,7 +3364,9 @@ static wmOperatorStatus region_scale_invoke(bContext *C, wmOperator *op, const w
   AZone *az = sad->az;
 
 #if OS_IOS
-  if (az->region && ED_sidebar_zone_only_shows_ios(sad->sa1, az->region)) {
+  if (az->region && (ED_sidebar_zone_only_shows_ios(sad->sa1, az->region) ||
+                     (ED_toolbar_is_bar_ios(az->region) && (az->region->flag & RGN_FLAG_HIDDEN))))
+  {
     if (az->region->flag & RGN_FLAG_HIDDEN) {
       ui::view2d_curRect_validate(&az->region->v2d);
       region_toggle_hidden(C, az->region, true);
@@ -3540,7 +3544,9 @@ static wmOperatorStatus region_scale_modal(bContext *C, wmOperator *op, const wm
 
 #if OS_IOS
   /* Leaving the app loses the release, and so would a new press while this still runs. */
-  if (event->type == WINDEACTIVATE || (event->type == LEFTMOUSE && event->val == KM_PRESS)) {
+  if (event->type == WINDEACTIVATE ||
+      (event->type == LEFTMOUSE && ELEM(event->val, KM_PRESS, KM_DBL_CLICK)))
+  {
     screen_layers_panel_region_shown_ios(C, rmd->area, rmd->region);
     region_scale_exit(op);
     WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);

@@ -77,9 +77,10 @@ static void rules()
   CHECK(WIDTH == 58);
   for (const short sizex : {30, 58, 72, 120, 300}) {
     for (const short sizey : {0, 20, 800, 2000}) {
-      CHECK(shown_width(sizex, sizey) == std::min<int>(sizex, WIDTH));
+      CHECK(shown_width(sizex, sizey) == WIDTH);
     }
-    CHECK(shown_width(sizex, WIDTH_IS_CHOSEN) == sizex);
+    /* A chosen width is kept, unless the buttons don't fit in it. */
+    CHECK(shown_width(sizex, WIDTH_IS_CHOSEN) == std::max<int>(sizex, WIDTH));
   }
   CHECK(WIDTH_IS_CHOSEN < 0);
 

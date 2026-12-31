@@ -803,3 +803,18 @@ only because the panel was narrow. 260 points was worked out from the button siz
 dependencies for the `fmt` headers, otherwise it is skipped). Updated `sidebar_ios_runtime.cc`,
 `character_mode_runtime.cc` and `test_ios_load_ui_runtime.py`. Changed files compile for iPad; nothing was
 linked or built into an app.
+
+### Review of step 11: two fixes (not confirmed on iPad)
+
+Each was reproduced by a failing test first.
+
+- **A second quick press** arrives as a double click. The layers panel's handle and edge now take it, so it
+  no longer reaches the object list. The same gap was in the guards that end a resize: moving an editor
+  border, resizing a region and resizing the layers panel.
+- **Toolbar width.** A tap on the hidden toolbar's arrow saved a width of 0, and a drag saved another one or
+  left the toolbar hidden. A tap or drag on that arrow now only shows the toolbar, with its saved width.
+  Dragging the edge of the shown toolbar resizes it as before. It is never shown narrower than the normal
+  width, which its buttons need: a narrower saved width opens at the normal one.
+
+775 tests pass. `screen_ops.cc`, `area.cc`, `screen_toolbar_ios.cc` and `screen_panel_handle_ios.cc` compile for
+iPad; nothing was linked or built into an app.
