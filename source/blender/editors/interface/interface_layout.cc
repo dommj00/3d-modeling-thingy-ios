@@ -17,6 +17,7 @@
 #include "DNA_screen_types.h"
 #include "DNA_userdef_types.h"
 
+#include "BLI_build_config.hh"
 #include "BLI_array.hh"
 #include "BLI_dynstr.hh"
 #include "BLI_enum_flags.hh"
@@ -52,6 +53,8 @@
 #include "buttons/interface_label_markdown.hh"
 #include "buttons/interface_textbox.hh"
 #include "interface_intern.hh"
+#include "interface_dropdown_button_ios.hh"
+#include "interface_text_button_ios.hh"
 
 namespace blender::ui {
 
@@ -464,7 +467,8 @@ static int text_icon_width_ex(Layout *layout,
     }
 
     const float aspect = layout->block()->aspect;
-    return fontstyle_string_width_with_block_aspect(fstyle, name, aspect) +
+    return int(ceilf(fontstyle_string_width_with_block_aspect(fstyle, name, aspect) *
+                     dropdown_text_scale_ios(layout->block()))) +
            int(ceilf(unit_x * margin));
   }
   return unit_x * 10;
@@ -1195,6 +1199,9 @@ static Button *item_with_label(Layout *layout,
         w_label = w_hint / 3;
       }
       uiDefBut(block, ButtonType::Label, name, x, y, w_label, h, nullptr, 0.0, 0.0, "");
+#if OS_IOS
+      button_text_role_set_ios(block->buttons_ptrs.last().get(), text_ios::Role::SettingName);
+#endif
     }
   }
 
@@ -1427,7 +1434,7 @@ static Button *uiItemFullO_ptr_ex(Layout *layout,
   }
 
   if (layout->root()->type == LayoutType::Menu && !icon) {
-    icon = ICON_BLANK1;
+    icon = dropdown_icon_ios(*name, ot ? ot->idname : "");
   }
 
   block_layout_set_current(block, layout);
@@ -1499,7 +1506,8 @@ static void item_menu_hold(bContext *C, ARegion *butregion, Button *but)
   block->flag |= BLOCK_POPUP_HOLD;
 
   char direction = UI_DIR_DOWN;
-  if (but->drawstr.empty()) {
+  /* On iPad named tool bar buttons also open their menu away from the screen edge. */
+  if (but->drawstr.empty() || (OS_IOS && butregion->regiontype == RGN_TYPE_TOOLS)) {
     switch (RGN_ALIGN_ENUM_FROM_MASK(butregion->alignment)) {
       case RGN_ALIGN_LEFT:
         direction = UI_DIR_RIGHT;
@@ -2989,7 +2997,7 @@ static Button *item_menu(Layout *layout,
   block_new_button_group(block, ButtonGroupFlag(0));
 
   if (layout->root()->type == LayoutType::Menu && !icon) {
-    icon = ICON_BLANK1;
+    icon = dropdown_icon_ios(name);
   }
 
   TextIconPadFactor pad_factor = text_pad_compact;
@@ -3058,7 +3066,7 @@ void Layout::menu(MenuType *mt, const std::optional<StringRef> name_opt, int ico
   const StringRef name = name_opt.value_or(CTX_IFACE_(mt->translation_context, mt->label));
 
   if (root_->type == LayoutType::Menu && !icon) {
-    icon = ICON_BLANK1;
+    icon = dropdown_icon_ios(name, mt->idname);
   }
 
   item_menu(this,
@@ -3180,7 +3188,7 @@ void Layout::popover(const bContext *C,
   const StringRef name = name_opt.value_or(CTX_IFACE_(pt->translation_context, pt->label));
 
   if (root_->type == LayoutType::Menu && !icon) {
-    icon = ICON_BLANK1;
+    icon = dropdown_icon_ios(name);
   }
 
   const bContextStore *previous_ctx = CTX_store_get(C);
@@ -3276,7 +3284,7 @@ static Button *uiItem_simple(Layout *layout,
   block_new_button_group(block, ButtonGroupFlag(0));
 
   if (layout->root()->type == LayoutType::Menu && !icon) {
-    icon = ICON_BLANK1;
+    icon = but_type == ButtonType::Label ? ICON_BLANK1 : dropdown_icon_ios(name);
   }
 
   /* When drawing text over an emboss background (like for a normal push button), the widget needs
@@ -3469,7 +3477,7 @@ void Layout::link(const StringRef url, const StringRef name, int icon)
   layout->alignment_set(LayoutAlign::Center);
 
   if (this->root()->type == LayoutType::Menu && !icon) {
-    icon = ICON_BLANK1;
+    icon = dropdown_icon_ios(name);
   }
   Block *block = layout->block();
   block_layout_set_current(block, layout);
@@ -3781,7 +3789,7 @@ PointerRNA Layout::op_menu_enum(const bContext *C,
   }
 
   if (root_->type == LayoutType::Menu && !icon) {
-    icon = ICON_BLANK1;
+    icon = dropdown_icon_ios(*name);
   }
 
   MenuItemLevel *lvl = MEM_new<MenuItemLevel>("MenuItemLevel");
@@ -3850,7 +3858,7 @@ void Layout::prop_menu_enum(PointerRNA *ptr,
                             int icon)
 {
   if (root_->type == LayoutType::Menu && !icon) {
-    icon = ICON_BLANK1;
+    icon = dropdown_icon_ios(name.value_or(RNA_property_ui_name(prop)));
   }
 
   MenuItemLevel *lvl = MEM_new<MenuItemLevel>("MenuItemLevel");
@@ -5971,6 +5979,9 @@ Layout &block_layout(Block *block,
   root->padding = padding;
   root->opcontext = wm::OpCallContext::InvokeRegionWin;
   root->direction = dir;
+#if OS_IOS
+  block->is_dropdown_ios = type == LayoutType::Menu;
+#endif
   const char *func = __func__;
   Layout *layout = [&]() -> Layout * {
     switch (type) {
@@ -6169,6 +6180,10 @@ int2 block_layout_resolve(Block *block)
   }
 
   block->layouts.clear_no_delete();
+
+#if OS_IOS
+  dropdown_rows_stretch_ios(block);
+#endif
 
   /* Link hit-targets need final button positions from layout resolve. */
   label_markdown_create_link_buttons(block);

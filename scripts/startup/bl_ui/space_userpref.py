@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+import sys
+
 import bpy
 from bpy.types import (
     Header,
@@ -1079,6 +1081,10 @@ class USERPREF_MT_interface_theme_presets(Menu):
 
     @staticmethod
     def reset_cb(_context, _filepath):
+        if sys.platform == "ios":
+            # The iPad has default colors of its own, presets are based on Blender's.
+            bpy.ops.preferences.reset_default_theme(use_blender_colors=True)
+            return
         bpy.ops.preferences.reset_default_theme()
 
     @staticmethod

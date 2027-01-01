@@ -16,10 +16,12 @@ set(INC_SYS
 set(SRC
   buttons_context.cc
   buttons_ops.cc
+  buttons_tabs_ios.cc
   buttons_texture.cc
   space_buttons.cc
 
   buttons_intern.hh
+  buttons_tabs_grid_ios.hh
 )
 
 set(LIB

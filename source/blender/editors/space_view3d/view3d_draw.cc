@@ -57,6 +57,7 @@
 #include "ED_gpencil_legacy.hh"
 #include "ED_info.hh"
 #include "ED_scene.hh"
+#include "ED_icon_bar_ios.hh"
 #include "ED_screen.hh"
 #include "ED_util.hh"
 #include "ED_view3d_offscreen.hh"
@@ -1662,6 +1663,7 @@ void view3d_main_region_draw(const bContext *C, ARegion *region)
 
   /* No depth test for drawing action zones afterwards. */
   GPU_depth_test(GPU_DEPTH_NONE);
+  ED_view_target_outline_draw_ios(C, region);
 
   v3d->runtime.flag &= ~V3D_RUNTIME_DEPTHBUF_OVERRIDDEN;
   /* TODO: Clear cache? */

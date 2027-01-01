@@ -25,6 +25,32 @@ static os_log_t GHOST_IOS_file_access_log()
   return log;
 }
 
+UIDocumentPickerViewController *GHOST_IOSFileAccess_newFolderPicker(
+    id<UIDocumentPickerDelegate> delegate)
+{
+  UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+      initForOpeningContentTypes:@[ UTTypeFolder ]
+                          asCopy:NO];
+  picker.delegate = delegate;
+  picker.allowsMultipleSelection = NO;
+  picker.modalPresentationStyle = UIModalPresentationFormSheet;
+  return picker;
+}
+
+unsigned long GHOST_IOSFileAccess_grant(NSArray<NSURL *> *urls)
+{
+  unsigned long granted = 0;
+  for (NSURL *url in urls) {
+    if (url.isFileURL) {
+      [[NSNotificationCenter defaultCenter]
+          postNotificationName:GHOST_IOSFileLocationDidGrantAccess
+                        object:url];
+      granted++;
+    }
+  }
+  return granted;
+}
+
 @interface GHOSTIOSFileAccessControls : NSObject <UIDocumentPickerDelegate>
 {
   UIButton *button_;
@@ -124,11 +150,7 @@ static os_log_t GHOST_IOS_file_access_log()
     picker_ = nil;
   }
 
-  picker_ = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[ UTTypeFolder ]
-                                                                        asCopy:NO];
-  picker_.delegate = self;
-  picker_.allowsMultipleSelection = NO;
-  picker_.modalPresentationStyle = UIModalPresentationFormSheet;
+  picker_ = GHOST_IOSFileAccess_newFolderPicker(self);
   picker_is_presented_ = YES;
   os_log(GHOST_IOS_file_access_log(), "Presenting folder picker");
   [view_controller_ presentViewController:picker_
@@ -147,22 +169,14 @@ static os_log_t GHOST_IOS_file_access_log()
          (unsigned long)urls.count,
          controller == picker_,
          NSThread.isMainThread);
-  NSUInteger granted_count = 0;
-  for (NSURL *url in urls) {
-    if (url.isFileURL) {
-      [[NSNotificationCenter defaultCenter]
-          postNotificationName:GHOST_IOSFileLocationDidGrantAccess
-                        object:url];
-      granted_count++;
-    }
-  }
+  const unsigned long granted_count = GHOST_IOSFileAccess_grant(urls);
 
   if (controller == picker_) {
     picker_is_presented_ = NO;
   }
   os_log(GHOST_IOS_file_access_log(),
          "Folder picker delegate returning: grants=%{public}lu",
-         (unsigned long)granted_count);
+         granted_count);
 }
 
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller

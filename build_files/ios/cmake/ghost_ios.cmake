@@ -12,11 +12,23 @@ list(APPEND SRC
   intern/GHOST_IOSFileDrop.mm
   intern/GHOST_IOSFileDropLoad.mm
   intern/GHOST_IOSInputTuning.hh
+  GHOST_IOSFileScreen.hh
+  intern/GHOST_IOSFileScreen.mm
+  GHOST_IOSSaveSheet.hh
+  intern/GHOST_IOSSaveSheet.mm
   intern/GHOST_IOSEventHold.hh
   intern/GHOST_IOSKeyLayout.hh
+  intern/GHOST_IOSColors.hh
   intern/GHOST_IOSModifierBelt.hh
   intern/GHOST_IOSModifierBelt.mm
   intern/GHOST_IOSModifierLatch.hh
+  GHOST_IOSNumberPad.hh
+  intern/GHOST_IOSNumberPad.mm
+  GHOST_IOSFinger.hh
+  GHOST_IOSKeys.hh
+  GHOST_IOSStrip.hh
+  GHOST_IOSTextInput.hh
+  intern/GHOST_IOSStrip.mm
   intern/GHOST_IOSPencilContact.hh
   intern/GHOST_IOSSettingsLocation.hh
   intern/GHOST_IOSSettingsLocation.mm

@@ -15,6 +15,9 @@
 #include "MEM_guardedalloc.h"
 
 #include "BLI_build_config.hh"
+#if OS_IOS
+#  include "GHOST_IOSFinger.hh"
+#endif
 #include "BLI_listbase.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
@@ -73,10 +76,12 @@
 #include "ED_object.hh"
 #include "ED_scene.hh"
 #include "ED_screen.hh"
+#include "ED_sidebar_ios.hh"
 #include "ED_screen_types.hh"
 #include "ED_sequencer.hh"
 #include "ED_space_graph.hh"
 #include "ED_undo.hh"
+#include "ED_toolbar_ios.hh"
 #include "ED_view3d.hh"
 
 #include "RNA_access.hh"
@@ -94,6 +99,9 @@
 #include "wm_window.hh"
 
 #include "screen_intern.hh" /* own module include */
+#include "screen_character_mode_ios.hh"
+#include "screen_layers_panel_ios.hh"
+#include "screen_panel_handle_ios.hh"
 
 namespace blender {
 
@@ -1710,6 +1718,7 @@ static void area_dupli_fn(bScreen * /*screen*/, ScrArea *area, void *user_data)
 {
   ScrArea *area_src = static_cast<ScrArea *>(user_data);
   ED_area_data_copy(area, area_src, true);
+  screen_layers_panel_area_copied_ios(area);
   ED_area_tag_redraw(area);
 }
 
@@ -1988,7 +1997,7 @@ static void area_move_set_limits(wmWindow *win,
 
   for (ScrArea &area : screen->areabase) {
     if (dir_axis == SCREEN_AXIS_H) {
-      const int y1 = area.winy - ED_area_headersize();
+      const int y1 = screen_character_mode_area_size_ios(&area, dir_axis) - ED_area_headersize();
       /* if top or down edge selected, test height */
       if (area.v1->editflag && area.v4->editflag) {
         *bigger = min_ii(*bigger, y1);
@@ -1998,7 +2007,8 @@ static void area_move_set_limits(wmWindow *win,
       }
     }
     else {
-      const int x1 = area.winx - int(AREAMINX * UI_SCALE_FAC) - 1;
+      const int x1 = screen_character_mode_area_size_ios(&area, SCREEN_AXIS_V) -
+                     int(AREAMINX * UI_SCALE_FAC) - 1;
       /* if left or right edge selected, test width */
       if (area.v1->editflag && area.v2->editflag) {
         *bigger = min_ii(*bigger, x1);
@@ -2478,6 +2488,9 @@ static void area_move_exit(bContext *C, wmOperator *op)
   ED_workspace_status_text(C, nullptr);
 
   screen_modal_action_end();
+#if OS_IOS
+  GHOST_IOSFinger_setClaimed(false);
+#endif
 }
 
 static wmOperatorStatus area_move_exec(bContext *C, wmOperator *op)
@@ -2515,6 +2528,9 @@ static wmOperatorStatus area_move_invoke(bContext *C, wmOperator *op, const wmEv
   /* add temp handler */
   screen_modal_action_begin();
   WM_event_add_modal_handler(C, op);
+#if OS_IOS
+  GHOST_IOSFinger_setClaimed(true);
+#endif
 
   return OPERATOR_RUNNING_MODAL;
 }
@@ -2531,6 +2547,16 @@ static void area_move_cancel(bContext *C, wmOperator *op)
 static wmOperatorStatus area_move_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   sAreaMoveData *md = static_cast<sAreaMoveData *>(op->customdata);
+
+#if OS_IOS
+  /* As for the region resize: don't wait for a release that will never come. */
+  if (event->type == WINDEACTIVATE ||
+      (event->type == LEFTMOUSE && ELEM(event->val, KM_PRESS, KM_DBL_CLICK)))
+  {
+    area_move_exit(C, op);
+    return OPERATOR_FINISHED | OPERATOR_PASS_THROUGH;
+  }
+#endif
 
   /* execute the events */
   switch (event->type) {
@@ -2740,8 +2766,9 @@ static bool area_split_allowed(const ScrArea *area, const eScreenAxis dir_axis)
     return false;
   }
 
-  if ((dir_axis == SCREEN_AXIS_V && area->winx <= 2 * AREAMINX * UI_SCALE_FAC) ||
-      (dir_axis == SCREEN_AXIS_H && area->winy <= 2 * ED_area_headersize()))
+  const int size = screen_character_mode_area_size_ios(area, dir_axis);
+  if ((dir_axis == SCREEN_AXIS_V && size <= 2 * AREAMINX * UI_SCALE_FAC) ||
+      (dir_axis == SCREEN_AXIS_H && size <= 2 * ED_area_headersize()))
   {
     /* Must be at least double minimum sizes to split into two. */
     return false;
@@ -2759,7 +2786,8 @@ static void area_split_draw_cb(const wmWindow * /*win*/, void *userdata)
 
   if (area_split_allowed(sd->sarea, dir_axis)) {
     float fac = RNA_float_get(op->ptr, "factor");
-    screen_draw_split_preview(sd->sarea, dir_axis, fac);
+    screen_draw_split_preview(
+        sd->sarea, dir_axis, screen_character_mode_split_shown_ios(sd->sarea, dir_axis, fac));
   }
 }
 
@@ -3235,6 +3263,9 @@ static wmOperatorStatus area_split_modal(bContext *C, wmOperator *op, const wmEv
     CTX_wm_screen(C)->do_draw = true;
 
     float fac = float(sd->delta + sd->origval - sd->origmin) / sd->origsize;
+    if (sd->sarea) {
+      fac = screen_character_mode_split_limit_ios(sd->sarea, dir_axis, fac);
+    }
     RNA_float_set(op->ptr, "factor", fac);
   }
 
@@ -3312,7 +3343,14 @@ static void region_scale_exit(wmOperator *op)
   op->customdata = nullptr;
 
   screen_modal_action_end();
+#if OS_IOS
+  GHOST_IOSFinger_setClaimed(false);
+#endif
 }
+
+#if OS_IOS
+static wmOperatorStatus region_scale_modal(bContext *C, wmOperator *op, const wmEvent *event);
+#endif
 
 static wmOperatorStatus region_scale_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
@@ -3324,6 +3362,18 @@ static wmOperatorStatus region_scale_invoke(bContext *C, wmOperator *op, const w
   }
 
   AZone *az = sad->az;
+
+#if OS_IOS
+  if (az->region && (ED_sidebar_zone_only_shows_ios(sad->sa1, az->region) ||
+                     (ED_toolbar_is_bar_ios(az->region) && (az->region->flag & RGN_FLAG_HIDDEN))))
+  {
+    if (az->region->flag & RGN_FLAG_HIDDEN) {
+      ui::view2d_curRect_validate(&az->region->v2d);
+      region_toggle_hidden(C, az->region, true);
+    }
+    return OPERATOR_FINISHED;
+  }
+#endif
 
   if (az->region) {
     RegionMoveData *rmd = MEM_new_zeroed<RegionMoveData>("RegionMoveData");
@@ -3350,6 +3400,10 @@ static wmOperatorStatus region_scale_invoke(bContext *C, wmOperator *op, const w
     rmd->edge = az->edge;
     copy_v2_v2_int(rmd->orig_xy, event->xy);
     rmd->maxsize = ED_area_max_regionsize(rmd->area, rmd->region, rmd->edge);
+    ED_toolbar_resize_begin_ios(rmd->region);
+#if OS_IOS
+    ED_sidebar_resize_begin_ios(rmd->region);
+#endif
 
     /* if not set we do now, otherwise it uses type */
     if (rmd->region->sizex == 0) {
@@ -3386,6 +3440,18 @@ static wmOperatorStatus region_scale_invoke(bContext *C, wmOperator *op, const w
 
     /* add temp handler */
     screen_modal_action_begin();
+#if OS_IOS
+    /* The press in the action zone reaches here through an event queued behind a release that
+     * already happened, after a quick tap. No other release would ever come, so act on it now. */
+    if (!GHOST_IOSPointer_isLeftDown()) {
+      wmEvent release = *event;
+      release.type = LEFTMOUSE;
+      release.val = KM_RELEASE;
+      return region_scale_modal(C, op, &release);
+    }
+    /* A second finger ends the drag. */
+    GHOST_IOSFinger_setClaimed(true);
+#endif
     WM_event_add_modal_handler(C, op);
 
     return OPERATOR_RUNNING_MODAL;
@@ -3476,6 +3542,19 @@ static wmOperatorStatus region_scale_modal(bContext *C, wmOperator *op, const wm
   RegionMoveData *rmd = static_cast<RegionMoveData *>(op->customdata);
   int delta;
 
+#if OS_IOS
+  /* Leaving the app loses the release, and so would a new press while this still runs. */
+  if (event->type == WINDEACTIVATE ||
+      (event->type == LEFTMOUSE && ELEM(event->val, KM_PRESS, KM_DBL_CLICK)))
+  {
+    screen_layers_panel_region_shown_ios(C, rmd->area, rmd->region);
+    region_scale_exit(op);
+    WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+    /* The press still belongs to what it touched. */
+    return OPERATOR_FINISHED | OPERATOR_PASS_THROUGH;
+  }
+#endif
+
   /* execute the events */
   switch (event->type) {
     case MOUSEMOVE: {
@@ -3529,6 +3608,9 @@ static wmOperatorStatus region_scale_modal(bContext *C, wmOperator *op, const wm
         if (rmd->region->flag & RGN_FLAG_NO_USER_RESIZE) {
           rmd->region->sizex = rmd->origval;
         }
+#if OS_IOS
+        ED_sidebar_resize_width_ios(rmd->region);
+#endif
 
         if (rmd->region->sizex != rmd->origval) {
           size_changed = true;
@@ -3630,6 +3712,7 @@ static wmOperatorStatus region_scale_modal(bContext *C, wmOperator *op, const wm
           rmd->region->runtime->type->prefsizex = int(float(rmd->region->sizex) * aspect);
         }
 
+        screen_layers_panel_region_shown_ios(C, rmd->area, rmd->region);
         region_scale_exit(op);
 
         return OPERATOR_FINISHED;
@@ -4876,6 +4959,7 @@ void static area_docking_apply(bContext *C, wmOperator *op)
                           SCREEN_AXIS_V :
                           SCREEN_AXIS_H;
 
+    jd->factor = screen_character_mode_dock_layout_ios(jd->sa2, jd->dock_target, jd->factor);
     float fac = jd->factor;
     if (ELEM(jd->dock_target, AreaDockTarget::Right, AreaDockTarget::Top)) {
       fac = 1.0f - fac;
@@ -5257,6 +5341,8 @@ static void area_join_update_data(bContext *C, sAreaJoinData *jd, const wmEvent 
                           SCREEN_AXIS_H;
     jd->split_dir = dir;
     jd->split_fac = area_split_factor(C, jd, event);
+    jd->split_fac = screen_character_mode_split_shown_ios(
+        area, dir, screen_character_mode_split_layout_ios(area, dir, jd->split_fac));
     return;
   }
 
@@ -5264,6 +5350,7 @@ static void area_join_update_data(bContext *C, sAreaJoinData *jd, const wmEvent 
   jd->win2 = WM_window_find_by_area(CTX_wm_manager(C), jd->sa2);
   jd->dir = area_getorientation(jd->sa1, jd->sa2);
   jd->dock_target = area_docking_target(jd, event);
+  screen_character_mode_dock_limit_ios(jd->sa2, &jd->dock_target, &jd->factor);
 }
 
 static void area_join_cancel(bContext *C, wmOperator *op)
@@ -5436,6 +5523,8 @@ static wmOperatorStatus area_join_modal(bContext *C, wmOperator *op, const wmEve
             float outline[4] = {1.0f, 1.0f, 1.0f, 0.3f};
             screen_animate_area_highlight(
                 jd->win1, CTX_wm_screen(C), &jd->sa1->totrct, inner, outline, AREA_SPLIT_FADEOUT);
+            jd->split_fac = screen_character_mode_split_layout_ios(
+                jd->sa1, jd->split_dir, jd->split_fac);
             jd->sa2 = area_split(jd->win2,
                                  WM_window_get_active_screen(jd->win1),
                                  jd->sa1,
@@ -5691,6 +5780,7 @@ static wmOperatorStatus spacedata_cleanup_exec(bContext *C, wmOperator *op)
 
   for (bScreen &screen : bmain->screens) {
     for (ScrArea &area : screen.areabase) {
+      const ScreenLayersPanelKeepSpacesIOS keep_spaces(area);
       if (area.spacedata.first() != area.spacedata.last()) {
         SpaceLink *sl = area.spacedata.first_as<SpaceLink>();
 
@@ -7745,6 +7835,10 @@ void ED_region_visibility_change_update_animated(bContext *C, ScrArea *area, ARe
 
     region_blend_end(C, region, true);
   }
+#if OS_IOS
+  ED_sidebar_shown_ios(area, region);
+#endif
+  screen_layers_panel_region_shown_ios(C, area, region);
   RegionAlphaInfo *rgi = MEM_new_zeroed<RegionAlphaInfo>("RegionAlphaInfo");
 
   rgi->hidden = region->flag & RGN_FLAG_HIDDEN;
@@ -8058,6 +8152,11 @@ void ED_operatortypes_screen()
   WM_operatortype_append(SCREEN_OT_area_split);
   WM_operatortype_append(SCREEN_OT_area_join);
   WM_operatortype_append(SCREEN_OT_area_close);
+  screen_layers_panel_operatortypes_ios();
+#if OS_IOS
+  screen_panel_handle_operatortypes_ios();
+#endif
+  screen_character_mode_operatortypes_ios();
   WM_operatortype_append(SCREEN_OT_area_options);
   WM_operatortype_append(SCREEN_OT_area_dupli);
   WM_operatortype_append(SCREEN_OT_area_swap);

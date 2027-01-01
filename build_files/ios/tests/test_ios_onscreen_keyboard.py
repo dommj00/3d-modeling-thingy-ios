@@ -22,18 +22,33 @@ class IOSOnscreenKeyboardTests(unittest.TestCase):
         self.assertIn("text_edit.edit_string", begin)
         self.assertIn("hideOnScreenKeyboard", end)
         self.assertIn("getKeyboardInput", end)
-        self.assertIn("textedit_string_set", end)
+        self.assertIn("textedit_keyboard_change_ios", end)
 
-    def test_every_blender_field_uses_the_full_expression_keyboard(self) -> None:
+    def test_number_fields_get_the_pad_and_the_rest_the_full_keyboard(self) -> None:
+        # The pad is the app's own, so the system keyboard stays the full one for every field: it is
+        # what the pad's keyboard button opens, with expressions, units and drivers.
+        interface = INTERFACE_SOURCE.read_text()
+        begin = interface[interface.index("static void textedit_begin(") : interface.index("static void textedit_end(")]
+        self.assertIn("is_num_but ? GHOST_KeyboardProperties::decimal_numpad_keyboard_type", begin)
         source = WINDOW_SOURCE.read_text()
         setup = source[
             source.rindex("- (void)setupKeyboard:") : source.rindex("- (const GHOST_TabletData)")
         ]
 
+        self.assertIn("decimal_numpad_keyboard_type", setup)
         self.assertIn("text_field.keyboardType = UIKeyboardTypeDefault;", setup)
         self.assertNotIn("UIKeyboardTypeDecimalPad", setup)
         self.assertNotIn("UIKeyboardTypeNumberPad", setup)
+        self.assertIn("text_field.keyboardAppearance = UIKeyboardAppearanceDark;", setup)
         self.assertIn("text_field.autocorrectionType = UITextAutocorrectionTypeNo;", setup)
+
+    def test_touches_on_the_pad_never_reach_blender(self) -> None:
+        # The same three places that keep the Keys window's touches from Blender.
+        source = WINDOW_SOURCE.read_text()
+        self.assertGreaterEqual(source.count("GHOST_IOSNumberPad_containsView(number_pad, touch.view)"), 3)
+        pointer = (WINDOW_SOURCE.parent / "GHOST_IOSVirtualPointer.mm").read_text()
+        self.assertIn("numberPadTakesPointerButton", pointer)
+        self.assertIn("numberPadCovers", pointer)
 
     def test_done_emits_a_balanced_enter_key(self) -> None:
         source = WINDOW_SOURCE.read_text()
@@ -51,7 +66,7 @@ class IOSOnscreenKeyboardTests(unittest.TestCase):
         source = WINDOW_SOURCE.read_text()
         toolbar = source[source.rindex("- (void)initToolbar") : source.rindex("- (void)generateKeyboardReturnEvent")]
 
-        self.assertGreaterEqual(toolbar.count("target:self"), 2)
+        self.assertGreaterEqual(toolbar.count("addTarget:self"), 2)
         self.assertIn("@selector(handleDoneButton)", toolbar)
         self.assertIn("@selector(handleCancelButton)", toolbar)
 
@@ -96,6 +111,7 @@ class IOSOnscreenKeyboardTests(unittest.TestCase):
                         getter.index("text_field.text UTF8String"))
 
     def test_native_edits_are_forwarded_to_blender_while_typing(self) -> None:
+        # What happens with them is run in `test_ghost_text_input_ios.py`.
         source = WINDOW_SOURCE.read_text()
         interface = source[
             source.index("@interface GHOSTUIWindow") : source.index("@implementation GHOSTUIWindow")
@@ -105,15 +121,10 @@ class IOSOnscreenKeyboardTests(unittest.TestCase):
                 "- (UITextField *)getUITextField"
             )
         ]
-        delegate = source[
-            source.index("- (BOOL)textField:") : source.index("- (void)handleKeyboardEditChange:")
-        ]
 
         self.assertIn("UITextFieldDelegate", interface)
         self.assertIn("text_field.delegate = self;", init)
-        self.assertIn("GHOST_kKeyBackSpace", delegate)
-        self.assertIn("GHOST_kKeyUnknown", delegate)
-        self.assertGreaterEqual(delegate.count("generateKeyEvent"), 4)
+        self.assertIn("@selector(handleKeyboardEditChange:)", init)
         key_events = source[
             source.rindex(
                 "- (void)generateKeyEvent:(GHOST_TKey)key down:(bool)is_down utf8:(const char *)utf8\n{"

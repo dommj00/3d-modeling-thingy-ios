@@ -24,7 +24,8 @@ class FileAccessRuntimeTests(unittest.TestCase):
         includes = ['source/blender/blenlib', 'source/blender/makesdna',
                     'source/blender/editors/include', 'source/blender/blentranslation',
                     'source/blender/windowmanager', 'source/blender/blenkernel',
-                    'source/blender/makesrna', 'intern/guardedalloc', 'intern/atomic']
+                    'source/blender/makesrna', 'intern/guardedalloc', 'intern/atomic',
+                    'intern/ghost']
         command = ['xcrun', '--sdk', 'macosx', 'clang++', '-std=c++20', '-funsigned-char',
                    '-DNDEBUG', '-framework', 'Foundation', '-I', str(fmt)]
         for include in includes:

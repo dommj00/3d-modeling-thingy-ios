@@ -11,6 +11,7 @@
  * including library assets & non-mesh types.
  */
 
+#include "BLI_build_config.hh"
 #include "MEM_guardedalloc.h"
 
 #include "BLI_math_geom_c.hh"
@@ -33,6 +34,7 @@
 
 #include "ED_gizmo_utils.hh"
 #include "ED_screen.hh"
+#include "ED_tool_values_ios.hh"
 #include "ED_space_api.hh"
 #include "ED_view3d.hh"
 
@@ -916,6 +918,15 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
                  PLACE_MODAL_PIVOT_CENTER_ON,
                  ipd->step[ipd->step_index].is_centered);
   status.opmodal(IFACE_("Snap"), op->type, PLACE_MODAL_SNAP_ON, ipd->use_snap);
+
+#if OS_IOS
+  std::string choices;
+  ED_tool_choice_add_ios(
+      choices, IFACE_("Fixed Aspect"), ipd->step[ipd->step_index].is_fixed_aspect);
+  ED_tool_choice_add_ios(choices, IFACE_("Center Pivot"), ipd->step[ipd->step_index].is_centered);
+  ED_tool_choice_add_ios(choices, IFACE_("Snap"), ipd->use_snap);
+  ED_area_status_text(ipd->area, choices.empty() ? nullptr : choices.c_str());
+#endif
 }
 
 static wmOperatorStatus view3d_interactive_add_invoke(bContext *C,
@@ -965,6 +976,9 @@ static void view3d_interactive_add_exit(bContext *C, wmOperator *op)
   }
 
   ED_workspace_status_text(C, "");
+#if OS_IOS
+  ED_area_status_text(ipd->area, nullptr);
+#endif
 
   MEM_delete(ipd);
 }

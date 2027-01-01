@@ -9,6 +9,7 @@
 #pragma once
 
 #include "BLI_bitmap.hh"
+#include "BLI_build_config.hh"
 
 #include "DNA_listBase.h"
 
@@ -27,6 +28,18 @@ struct bNodeSocket;
 struct bNodeTree;
 struct wmOperatorType;
 
+#if OS_IOS
+/** What the iPad tab grid looked like when it was last placed and drawn. */
+struct TabsGridState {
+  bool use_grid = false;
+  int region_height = 0;
+  /** The selected tab is scrolled into view when any of these change. */
+  int shown_tab = -1;
+  int shown_cell = -1;
+  int shown_height = -1;
+};
+#endif
+
 struct SpaceProperties_Runtime {
   /** For filtering properties displayed in the space. */
   char search_string[UI_MAX_NAME_STR];
@@ -35,6 +48,9 @@ struct SpaceProperties_Runtime {
    * that match the search filter. Only valid when #search_string is set.
    */
   BLI_bitmap *tab_search_results;
+#if OS_IOS
+  TabsGridState tabs_grid_ios;
+#endif
 };
 
 /* context data */
@@ -100,5 +116,16 @@ void BUTTONS_OT_file_browse(wmOperatorType *ot);
  */
 void BUTTONS_OT_directory_browse(wmOperatorType *ot);
 void BUTTONS_OT_context_menu(wmOperatorType *ot);
+
+/* `buttons_tabs_ios.cc` */
+
+#if OS_IOS
+/** Request a new height for the tab grid, before drawing, when the tabs need more or less rows. */
+void buttons_tabs_region_layout_ios(const bContext *C, ARegion *region);
+/** Draw the tabs as a grid. Returns false when the usual column of icons has to be drawn. */
+bool buttons_tabs_grid_draw_ios(const bContext *C, ARegion *region);
+/** Add the name of the open tab to the row with the path, or above it when there is no room. */
+void buttons_tab_title_ios(const bContext *C, ui::Layout &above, ui::Layout &beside);
+#endif
 
 }  // namespace blender

@@ -8,6 +8,7 @@
 
 #include <fmt/format.h>
 
+#include "BLI_build_config.hh"
 #include "BKE_mesh_types.hh"
 #include "MEM_guardedalloc.h"
 
@@ -41,6 +42,7 @@
 #include "ED_mesh.hh"
 #include "ED_numinput.hh"
 #include "ED_screen.hh"
+#include "ED_tool_values_ios.hh"
 #include "ED_space_api.hh"
 #include "ED_transform.hh"
 #include "ED_util.hh"
@@ -174,7 +176,9 @@ static void edbm_bevel_update_status_text(bContext *C, wmOperator *op)
                                                 IFACE_("Profile Shape"),
                                                 RNA_float_get(op->ptr, "profile"));
 
+#if !OS_IOS
   ED_area_status_text(CTX_wm_area(C), header_status.c_str());
+#endif
 
   /* Shown on Status Bar. */
 
@@ -193,6 +197,26 @@ static void edbm_bevel_update_status_text(bContext *C, wmOperator *op)
   prop = RNA_struct_find_property(op->ptr, "affect");
   RNA_property_enum_name_gettexted(
       C, op->ptr, prop, RNA_property_enum_get(op->ptr, prop), &affect_str);
+
+#if OS_IOS
+  /* The bottom bar is hidden, so the header also says what was only there. */
+  std::string choices = header_status;
+  ED_tool_choice_add_ios(choices, affect_str, true);
+  ED_tool_choice_add_ios(choices, IFACE_("Clamp"), RNA_boolean_get(op->ptr, "clamp_overlap"));
+  ED_tool_choice_add_ios(choices, IFACE_("Harden"), RNA_boolean_get(op->ptr, "harden_normals"));
+  ED_tool_choice_add_ios(choices, IFACE_("Mark Seam"), RNA_boolean_get(op->ptr, "mark_seam"));
+  ED_tool_choice_add_ios(choices, IFACE_("Mark Sharp"), RNA_boolean_get(op->ptr, "mark_sharp"));
+  choices += fmt::format(", {}: {}, {}: {}, {}: {}, {}: {}",
+                         IFACE_("Outer"),
+                         omiter_str,
+                         IFACE_("Inner"),
+                         imiter_str,
+                         IFACE_("Profile Type"),
+                         profile_type_str,
+                         IFACE_("Intersection"),
+                         vmesh_str);
+  ED_area_status_text(CTX_wm_area(C), choices.c_str());
+#endif
 
   WorkspaceStatus status(C);
   status.opmodal(IFACE_("Confirm"), op->type, BEV_MODAL_CONFIRM);

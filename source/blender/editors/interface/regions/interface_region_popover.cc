@@ -45,6 +45,7 @@
 
 #include "UI_interface_layout.hh"
 
+#include "interface_dropdown_button_ios.hh"
 #include "interface_intern.hh"
 
 namespace blender::ui {
@@ -119,9 +120,20 @@ static Block *block_func_POPOVER(bContext *C, PopupBlockHandle *handle, void *ar
   if (!pup->layout) {
     popover_create_block(C, handle->region, pup, wm::OpCallContext::InvokeRegionWin);
 
+#if OS_IOS
+    if (view_target_is_gone_ios(C, handle)) {
+      pup->popover_func = nullptr;
+    }
+#endif
     if (pup->popover_func) {
       pup->block->handle = handle;
+#if OS_IOS
+      dropdown_popover_header_ios(pup->block, pup->panel_type);
+#endif
       pup->popover_func(C, pup->layout, const_cast<PanelType *>(pup->panel_type));
+#if OS_IOS
+      dropdown_header_finish_ios(pup->block);
+#endif
       pup->block->handle = nullptr;
     }
 
@@ -167,7 +179,13 @@ static Block *block_func_POPOVER(bContext *C, PopupBlockHandle *handle, void *ar
     /* Store the button location for positioning the popover arrow hint. */
     if (!handle->refresh) {
       float center[2] = {BLI_rctf_cent_x(&pup->but->rect), BLI_rctf_cent_y(&pup->but->rect)};
-      block_to_window_fl(handle->ctx_region, pup->but->block, &center[0], &center[1]);
+#if OS_IOS
+      /* The button may be in the bar, while the pop-over works on a viewport. */
+      ARegion *but_region = handle->popup_create_vars.butregion;
+#else
+      ARegion *but_region = handle->ctx_region;
+#endif
+      block_to_window_fl(but_region, pup->but->block, &center[0], &center[1]);
       /* These variables aren't used for popovers,
        * we could add new variables if there is a conflict. */
       block->bounds_offset[0] = int(center[0]);
@@ -284,6 +302,9 @@ PopupBlockHandle *popover_panel_create(bContext *C,
                                                            panel_type->ui_units_x;
     /* Scale width by changes to Text Style point size. */
     pup->ui_size_x = ui_units_x * U.widget_unit * (style->widget.points / UI_DEFAULT_TEXT_POINTS);
+#if OS_IOS
+    pup->ui_size_x = dropdown_popover_width_ios(pup->ui_size_x);
+#endif
   }
 
   pup->popover_func = popover_func;

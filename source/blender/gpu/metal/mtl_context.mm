@@ -7,6 +7,7 @@
  */
 #include "mtl_context.hh"
 #include "mtl_debug.hh"
+#include "mtl_failure_ios.hh"
 #include "mtl_framebuffer.hh"
 #include "mtl_immediate.hh"
 #include "mtl_memory.hh"
@@ -31,6 +32,7 @@
 #include "GPU_vertex_buffer.hh"
 #include "intern/gpu_matrix_private.hh"
 
+#include "BLI_build_config.hh"
 #include "BLI_time.hh"
 
 #include <fstream>
@@ -2052,7 +2054,11 @@ void present(MTLRenderPassDescriptor *blit_descriptor,
   /* Present is submitted in its own CMD Buffer to ensure drawable reference released as early as
    * possible. This command buffer is separate as it does not utilize the global state
    * for rendering as the main context does. */
+#if OS_IOS
+  id<MTLCommandBuffer> cmdbuf = [mtl_queue_ios(ctx->queue) commandBuffer];
+#else
   id<MTLCommandBuffer> cmdbuf = [ctx->queue commandBuffer];
+#endif
   ctx->main_command_buffer.inc_active_command_buffer_count();
 
   /* Ensure freed buffers have usage tracked against active CommandBuffer submissions. Referenced
@@ -2078,7 +2084,12 @@ void present(MTLRenderPassDescriptor *blit_descriptor,
   std::chrono::time_point submission_time = std::chrono::high_resolution_clock::now();
 
   /* Decrement free pool reference upon command buffer completion. */
-  [cmdbuf addCompletedHandler:^(id<MTLCommandBuffer> /*cb*/) {
+  [cmdbuf addCompletedHandler:^(id<MTLCommandBuffer> cb) {
+#if OS_IOS
+    mtl_command_buffer_failed_ios(cb);
+#else
+    UNUSED_VARS(cb);
+#endif
     /* Flag freed buffers associated with this CMD buffer as ready to be freed. */
     cmd_free_buffer_list->decrement_reference();
 

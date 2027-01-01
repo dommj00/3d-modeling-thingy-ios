@@ -40,6 +40,7 @@
 
 #include "ED_clip.hh"
 #include "ED_node.hh"
+#include "ED_icon_bar_ios.hh"
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
 #include "ED_sequencer.hh"
@@ -54,7 +55,9 @@
 
 #include "DEG_depsgraph_query.hh"
 
+#include "screen_character_mode_ios.hh"
 #include "screen_intern.hh" /* own module include */
+#include "screen_layers_panel_ios.hh"
 
 namespace blender {
 
@@ -91,8 +94,18 @@ static ScrArea *screen_addarea(bScreen *screen,
 
 static void screen_delarea(bContext *C, bScreen *screen, ScrArea *area)
 {
+  screen_layers_panel_area_remove_ios(screen, area);
 
   ED_area_exit(C, area);
+
+  /* Closing an area can delete others than the ones that were asked for, so don't leave the
+   * context or the active region pointing at one. */
+  if (CTX_wm_area(C) == area) {
+    CTX_wm_area_set(C, nullptr);
+  }
+  if (BLI_findindex(&area->regionbase, screen->active_region) != -1) {
+    screen->active_region = nullptr;
+  }
 
   BKE_screen_area_free(area);
 
@@ -186,6 +199,7 @@ ScrArea *area_split(const wmWindow *win,
 
     ED_area_data_copy(newa, area, true);
   }
+  screen_layers_panel_area_copied_ios(newa);
 
   BKE_screen_remove_double_scredges(screen);
   BKE_screen_remove_unused_scredges(screen);
@@ -486,6 +500,13 @@ static ScrArea *screen_area_trim(
   return newsa;
 }
 
+/* Closing a remainder can split and close others, so it can free any area that was found before.
+ * Only compares the address, the area itself is not read. */
+static bool screen_has_area(const bScreen *screen, const ScrArea *area)
+{
+  return BLI_findindex(&screen->areabase, area) != -1;
+}
+
 /* Join any two neighboring areas. Might create new areas, kept if over min_remainder. */
 static bool screen_area_join_ex(bContext *C,
                                 ReportList *reports,
@@ -521,19 +542,19 @@ static bool screen_area_join_ex(bContext *C,
       if (screen_area_close(C, reports, screen, side1, sa1)) {
         screen_animate_area_highlight(
             CTX_wm_window(C), CTX_wm_screen(C), &rect, inner, nullptr, AREA_CLOSE_FADEOUT);
-        if (sa1->spacetype == SPACE_OUTLINER) {
+        if (screen_has_area(screen, sa1) && sa1->spacetype == SPACE_OUTLINER) {
           /* Outliner needs a full rebuild. #153395. */
           ED_area_tag_redraw(sa1);
         }
       }
     }
-    if (side2) {
+    if (side2 && screen_has_area(screen, side2)) {
       rcti rect = {side2->v1->vec.x, side2->v3->vec.x, side2->v1->vec.y, side2->v3->vec.y};
       /* Close side2 but not by joining with the area that we just split. */
       if (screen_area_close(C, reports, screen, side2, sa1)) {
         screen_animate_area_highlight(
             CTX_wm_window(C), CTX_wm_screen(C), &rect, inner, nullptr, AREA_CLOSE_FADEOUT);
-        if (sa1->spacetype == SPACE_OUTLINER) {
+        if (screen_has_area(screen, sa1) && sa1->spacetype == SPACE_OUTLINER) {
           /* Outliner needs a full rebuild. #153395. */
           ED_area_tag_redraw(sa1);
         }
@@ -544,6 +565,11 @@ static bool screen_area_join_ex(bContext *C,
     /* Force full rebuild. #130732 */
     ED_area_tag_redraw(side1);
     ED_area_tag_redraw(side2);
+    for (ScrArea *side : {side1, side2}) {
+      if (ScrArea *timeline = screen_character_mode_piece_timeline_ios(screen, side, sa1)) {
+        screen_area_join_aligned(C, reports, screen, timeline, side);
+      }
+    }
   }
 
   if (sa1 != CTX_wm_area(C)) {
@@ -586,6 +612,7 @@ bool screen_area_close(
                                        (neighbor.v3->vec.y - neighbor.v1->vec.y);
       /* Calculate the ratio of the lengths of the shared edges. */
       float alignment = std::min(area_length, ar_length) / float(std::max(area_length, ar_length));
+      alignment = screen_character_mode_close_alignment_ios(screen, area, &neighbor, alignment);
       if (alignment > best_alignment) {
         best_alignment = alignment;
         sa2 = &neighbor;
@@ -804,6 +831,7 @@ static void screen_refresh_if_needed(bContext *C, wmWindowManager *wm, wmWindow 
     ED_screen_global_areas_refresh(win);
 
     screen_geom_vertices_scale(win, screen);
+    screen_layers_panel_refresh_ios(C, win, screen);
 
     ED_screen_areas_iter (win, screen, area) {
       /* Set space-type and region callbacks, calls init() */
@@ -1282,23 +1310,32 @@ static int screen_global_header_size()
 static void screen_global_topbar_area_refresh(wmWindow *win, bScreen *screen)
 {
   const short size = screen_global_header_size();
+#if OS_IOS
+  const short size_cur = ED_icon_bar_size_ios();
+#else
+  const short size_cur = size;
+#endif
   rcti rect;
 
   /* Use content rect to account for CSD, converted to inclusive bounds for area geometry. */
   WM_window_rect_calc(win, &rect);
   rect.xmax -= 1;
-  rect.ymin = (rect.ymax - 1) - size;
+  rect.ymin = (rect.ymax - 1) - size_cur;
   rect.ymax -= 1;
 
   screen_global_area_refresh(
-      win, screen, SPACE_TOPBAR, GLOBAL_AREA_ALIGN_TOP, &rect, size, size, size);
+      win, screen, SPACE_TOPBAR, GLOBAL_AREA_ALIGN_TOP, &rect, size_cur, size, size);
 }
 
 static void screen_global_statusbar_area_refresh(wmWindow *win, bScreen *screen)
 {
   const short size_min = 1;
   const short size_max = 0.85f * screen_global_header_size();
+#if OS_IOS
+  const short size = ED_statusbar_shown_ios() ? size_max : size_min;
+#else
   const short size = (screen->flag & SCREEN_COLLAPSE_STATUSBAR) ? size_min : size_max;
+#endif
   rcti rect;
 
   /* Use content rect to account for CSD, converted to inclusive bounds for area geometry. */
@@ -1315,6 +1352,11 @@ void ED_screen_global_areas_sync(wmWindow *win)
   /* Update screen flags from height in window, this is weak and perhaps
    * global areas should just become part of the screen instead. */
   bScreen *screen = BKE_workspace_active_screen_get(win->workspace_hook);
+
+#if OS_IOS
+  /* The bar's height here comes from an app setting, the file keeps what it says. */
+  return;
+#endif
 
   screen->flag &= ~SCREEN_COLLAPSE_STATUSBAR;
 

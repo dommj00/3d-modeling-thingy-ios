@@ -92,7 +92,8 @@
 
 #include "ANIM_armature.hh"
 
-#include "view3d_intern.hh" /* own include */
+#include "view3d_intern.hh"
+#include "view3d_select_keys_ios.hh" /* own include */
 
 // #include "BLI_time_utildefines.hh"
 
@@ -1550,13 +1551,23 @@ static wmOperatorStatus view3d_lasso_select_exec(bContext *C, wmOperator *op)
   return OPERATOR_CANCELLED;
 }
 
+static wmOperatorStatus view3d_lasso_select_invoke(bContext *C,
+                                                   wmOperator *op,
+                                                   const wmEvent *event)
+{
+#if OS_IOS
+  view3d_select_keys_area_ios(C, op, event);
+#endif
+  return WM_gesture_lasso_invoke(C, op, event);
+}
+
 void VIEW3D_OT_select_lasso(wmOperatorType *ot)
 {
   ot->name = "Lasso Select";
   ot->description = "Select items using lasso selection";
   ot->idname = "VIEW3D_OT_select_lasso";
 
-  ot->invoke = WM_gesture_lasso_invoke;
+  ot->invoke = view3d_lasso_select_invoke;
   ot->modal = WM_gesture_lasso_modal;
   ot->exec = view3d_lasso_select_exec;
   ot->poll = view3d_selectable_data;
@@ -2981,6 +2992,12 @@ static bool ed_object_select_pick(bContext *C,
 
     if (found) {
       use_activate_selected_base |= (oldbasact != basact) && (is_obedit == false);
+#if OS_IOS
+      /* Removing from the selection leaves the active object. */
+      if (params.sel_op == SEL_OP_SUB) {
+        use_activate_selected_base = false;
+      }
+#endif
 
       switch (params.sel_op) {
         case SEL_OP_ADD: {
@@ -3652,6 +3669,13 @@ static wmOperatorStatus view3d_select_exec(bContext *C, wmOperator *op)
 static wmOperatorStatus view3d_select_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   RNA_int_set_array(op->ptr, "location", event->mval);
+
+#if OS_IOS
+  wmOperatorStatus status_keys;
+  if (view3d_select_keys_tap_ios(C, op, event, view3d_select_exec, &status_keys)) {
+    return WM_operator_flag_only_pass_through_on_press(status_keys, event);
+  }
+#endif
 
   const wmOperatorStatus retval = view3d_select_exec(C, op);
 
@@ -4703,6 +4727,16 @@ static wmOperatorStatus view3d_box_select_exec(bContext *C, wmOperator *op)
   return OPERATOR_CANCELLED;
 }
 
+static wmOperatorStatus view3d_box_select_invoke(bContext *C,
+                                                 wmOperator *op,
+                                                 const wmEvent *event)
+{
+#if OS_IOS
+  view3d_select_keys_area_ios(C, op, event);
+#endif
+  return WM_gesture_box_invoke(C, op, event);
+}
+
 void VIEW3D_OT_select_box(wmOperatorType *ot)
 {
   /* identifiers */
@@ -4711,7 +4745,7 @@ void VIEW3D_OT_select_box(wmOperatorType *ot)
   ot->idname = "VIEW3D_OT_select_box";
 
   /* API callbacks. */
-  ot->invoke = WM_gesture_box_invoke;
+  ot->invoke = view3d_box_select_invoke;
   ot->exec = view3d_box_select_exec;
   ot->modal = WM_gesture_box_modal;
   ot->poll = view3d_selectable_data;
@@ -5689,13 +5723,23 @@ static wmOperatorStatus view3d_circle_select_exec(bContext *C, wmOperator *op)
   return OPERATOR_FINISHED;
 }
 
+static wmOperatorStatus view3d_circle_select_invoke(bContext *C,
+                                                    wmOperator *op,
+                                                    const wmEvent *event)
+{
+#if OS_IOS
+  view3d_select_keys_area_ios(C, op, event);
+#endif
+  return WM_gesture_circle_invoke(C, op, event);
+}
+
 void VIEW3D_OT_select_circle(wmOperatorType *ot)
 {
   ot->name = "Circle Select";
   ot->description = "Select items using circle selection";
   ot->idname = "VIEW3D_OT_select_circle";
 
-  ot->invoke = WM_gesture_circle_invoke;
+  ot->invoke = view3d_circle_select_invoke;
   ot->modal = view3d_circle_select_modal;
   ot->exec = view3d_circle_select_exec;
   ot->poll = view3d_selectable_data;

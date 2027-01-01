@@ -69,6 +69,7 @@
 #include "BLT_translation.hh"
 
 #include "versioning_common.hh"
+#include "versioning_defaults_ios.hh"
 
 namespace blender {
 
@@ -119,6 +120,7 @@ static void blo_update_defaults_screen(bScreen *screen,
   if (!blo_is_builtin_template(app_template)) {
     return;
   }
+  blo_update_defaults_layout_ios(screen);
 
   for (ScrArea &area : screen->areabase) {
     for (ARegion &region : area.regionbase) {
@@ -130,6 +132,7 @@ static void blo_update_defaults_screen(bScreen *screen,
       /* Reset size so it uses consistent defaults from the region types. */
       region.sizex = 0;
       region.sizey = 0;
+      blo_update_defaults_region_ios(area, region);
     }
 
     if (area.spacetype == SPACE_IMAGE) {

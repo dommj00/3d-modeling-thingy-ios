@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "BLI_build_config.hh"
 #include "BLI_fnmatch.hh"
 #include "BLI_function_ref.hh"
 #include "BLI_listbase.hh"
@@ -797,7 +798,10 @@ static void template_uilist_layout_draw(const bContext *C,
       }
 
       /* Add scroll-bar. */
-      if (items->item_vec.size() > visual_info.visual_items) {
+      /* The iPad's properties have no scroll bars, a finger scrolls a long list. */
+      if (items->item_vec.size() > visual_info.visual_items &&
+          !(OS_IOS && CTX_wm_space_properties(C)))
+      {
         row->column(false);
         but = uiDefButV(block,
                         ButtonType::Scroll,

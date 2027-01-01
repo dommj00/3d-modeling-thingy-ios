@@ -31,10 +31,14 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
+#include "ED_file_screen_ios.hh"
 #include "ED_screen.hh"
 
+#include "interface_dropdown_button_ios.hh"
 #include "interface_intern.hh"
+#include "interface_popup_fit_ios.hh"
 #include "interface_regions_intern.hh"
+#include "interface_tabs_ios.hh"
 
 namespace blender::ui {
 
@@ -115,7 +119,9 @@ static void popup_block_position(wmWindow *window, ARegion *butregion, Button *b
   const int delta = BLI_rctf_size_x(&block->rect) - BLI_rctf_size_x(&butrct);
   const float max_radius = (0.5f * U.widget_unit);
 
-  if (delta >= 0 && delta < max_radius) {
+  /* The lists beside the toolbar of the iPad are not attached to their button. */
+  const bool is_attached = !(OS_IOS && (block->flag & BLOCK_POPUP_HOLD));
+  if (is_attached && delta >= 0 && delta < max_radius) {
     for (Button &bt : block->buttons()) {
       /* Only trim the right most buttons in multi-column popovers. */
       if (bt.rect.xmax == block->rect.xmax) {
@@ -423,6 +429,13 @@ static void block_region_refresh(const bContext *C, ARegion *region)
     region->runtime->do_draw &= ~RGN_REFRESH_UI;
     for (Block &block : region->runtime->uiblocks.items_mutable()) {
       PopupBlockHandle *handle = block.handle;
+#if OS_IOS
+      if (view_target_is_gone_ios(C, handle)) {
+        /* It closes at the next event. */
+        WM_event_add_mousemove(CTX_wm_window(C));
+        continue;
+      }
+#endif
 
       if (handle->can_refresh) {
         handle_ctx_area = handle->ctx_area;
@@ -444,10 +457,18 @@ static void block_region_refresh(const bContext *C, ARegion *region)
 
   CTX_wm_area_set(const_cast<bContext *>(C), ctx_area);
   CTX_wm_region_set(const_cast<bContext *>(C), ctx_region);
+#if OS_IOS
+  dropdown_window_check_ios(C, region);
+#endif
 }
 
 static void block_region_draw(const bContext *C, ARegion *region)
 {
+#if OS_IOS
+  if (dropdown_is_covered_ios(region)) {
+    return;
+  }
+#endif
   for (Block &block : region->runtime->uiblocks) {
     block_draw(C, &block);
   }
@@ -499,8 +520,14 @@ static void popup_block_clip(wmWindow *window, Block *block)
     block->rect.xmax += xofs;
   }
 
-  block->rect.ymin = std::max<float>(block->rect.ymin, margin);
-  block->rect.ymax = std::min<float>(block->rect.ymax, win_size[1] - UI_POPUP_MENU_TOP);
+  float low = margin, high = win_size[1] - UI_POPUP_MENU_TOP;
+#if OS_IOS
+  ED_file_screen_popup_room_ios(window, &low, &high);
+  block_translate(
+      block, 0, popup_fit_offset_ios(block->rect.ymin, block->rect.ymax, low, high));
+#endif
+  block->rect.ymin = std::max<float>(block->rect.ymin, low);
+  block->rect.ymax = std::min<float>(block->rect.ymax, high);
 
   /* ensure menu items draw inside left/right boundary */
   const float xofs = block->rect.xmin - xmin_orig;
@@ -842,6 +869,17 @@ Block *popup_block_refresh(bContext *C, PopupBlockHandle *handle, ARegion *butre
       block_translate(block, 0, -unit_half);
     }
 
+#if OS_IOS
+    if (but && tab_tile_is_ios(but)) {
+      const float high = WM_window_native_pixel_size(window)[1] - UI_POPUP_MENU_TOP;
+      block_translate(
+          block,
+          0,
+          popup_fit_offset_ios(block->rect.ymin, block->rect.ymax, UI_SCREEN_MARGIN, high));
+    }
+    dropdown_place_ios(window, butregion, but, block);
+#endif
+
     /* clip block with window boundary */
     popup_block_clip(window, block);
 
@@ -954,6 +992,14 @@ PopupBlockHandle *popup_block_create(bContext *C,
   handle->ctx_region = CTX_wm_region(C);
   handle->ctx_region_popup = CTX_wm_region_popup(C);
   handle->can_refresh = can_refresh;
+#if OS_IOS
+  handle->target_ios = view_target_for_popup_ios(C, but);
+  ViewTargetScopeIOS target(C, handle->target_ios);
+  if (target.enter()) {
+    handle->ctx_area = CTX_wm_area(C);
+    handle->ctx_region = CTX_wm_region(C);
+  }
+#endif
 
   /* store vars to refresh popup (RGN_REFRESH_UI) */
   handle->popup_create_vars.create_func = create_func;
@@ -1039,6 +1085,10 @@ void popup_block_free(bContext *C, PopupBlockHandle *handle)
       }
     }
   }
+
+#if OS_IOS
+  dropdown_closed_ios(handle);
+#endif
 
   /* Clear the status bar text that is set when opening a menu. */
   if (!is_submenu) {

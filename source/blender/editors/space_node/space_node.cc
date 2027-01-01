@@ -49,6 +49,7 @@
 #include "ED_node.hh"
 #include "ED_node_preview.hh"
 #include "ED_screen.hh"
+#include "ED_toolbar_ios.hh"
 #include "ED_space_api.hh"
 
 #include "UI_view2d.hh"
@@ -1892,6 +1893,7 @@ void ED_spacetype_node()
   art->snap_size = ED_region_generic_tools_region_snap_size;
   art->init = node_toolbar_region_init;
   art->draw = node_toolbar_region_draw;
+  ED_toolbar_regiontype_ios(art);
   BLI_addhead(&st->regiontypes, art);
 
   WM_menutype_add(MEM_new<MenuType>(__func__, catalog_assets_menu_type()));

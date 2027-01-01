@@ -10,6 +10,7 @@
 
 #include <fmt/format.h>
 
+#include "BLI_build_config.hh"
 #include "MEM_guardedalloc.h"
 
 #include "BLF_api.hh"
@@ -50,6 +51,7 @@
 #include "ED_mesh.hh"
 #include "ED_numinput.hh"
 #include "ED_screen.hh"
+#include "ED_tool_values_ios.hh"
 #include "ED_space_api.hh"
 #include "ED_transform.hh"
 #include "ED_view3d.hh"
@@ -1106,6 +1108,26 @@ static void knife_update_header(bContext *C, wmOperator *op, KnifeTool_OpData *k
                                                                         "");
 
   status.opmodal(angle, op->type, KNF_MODAL_ANGLE_SNAP_TOGGLE);
+
+#if OS_IOS
+  std::string choices;
+  ED_tool_choice_add_ios(choices, IFACE_("Midpoint Snap"), kcd->snap_midpoints);
+  ED_tool_choice_add_ios(choices, IFACE_("Ignore Snap"), kcd->ignore_edge_snapping);
+  ED_tool_choice_add_ios(choices, IFACE_("Cut Through"), kcd->cut_through);
+  ED_tool_choice_add_ios(choices, IFACE_("Measure"), kcd->show_dist_angle);
+  ED_tool_choice_add_ios(choices, IFACE_("X-Ray"), !kcd->depth_test);
+  ED_tool_choice_add_ios(choices, "X", kcd->constrain_axis == 1);
+  ED_tool_choice_add_ios(choices, "Y", kcd->constrain_axis == 2);
+  ED_tool_choice_add_ios(choices, "Z", kcd->constrain_axis == 3);
+  ED_tool_choice_add_ios(
+      choices,
+      fmt::format("{}: {:.2f}",
+                  IFACE_("Angle Constraint"),
+                  (kcd->angle >= 0.0f) ? RAD2DEGF(kcd->angle) : 360.0f + RAD2DEGF(kcd->angle))
+          .c_str(),
+      kcd->angle_snapping);
+  ED_area_status_text(CTX_wm_area(C), choices.empty() ? nullptr : choices.c_str());
+#endif
 }
 
 /** \} */
@@ -4076,6 +4098,14 @@ static void knifetool_exit_ex(KnifeTool_OpData *kcd)
 static void knifetool_exit(wmOperator *op)
 {
   KnifeTool_OpData *kcd = static_cast<KnifeTool_OpData *>(op->customdata);
+#if OS_IOS
+  if (kcd && kcd->vc.v3d) {
+    ED_area_status_text(BKE_screen_find_area_from_space(
+                            WM_window_get_active_screen(kcd->vc.win),
+                            reinterpret_cast<SpaceLink *>(kcd->vc.v3d)),
+                        nullptr);
+  }
+#endif
   knifetool_exit_ex(kcd);
   op->customdata = nullptr;
 }

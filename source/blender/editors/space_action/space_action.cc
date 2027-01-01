@@ -46,6 +46,11 @@
 
 #include "BLO_read_write.hh"
 
+#include "BLI_build_config.hh"
+#if OS_IOS
+#  include "BKE_character_mode_ios.hh"
+#endif
+
 #include "GPU_matrix.hh"
 
 #include "action_intern.hh" /* own include */
@@ -173,6 +178,10 @@ static SpaceLink *action_duplicate(SpaceLink *sl)
   SpaceAction *sactionn = MEM_dupalloc(reinterpret_cast<SpaceAction *>(sl));
 
   sactionn->runtime = SpaceAction_Runtime{};
+#if OS_IOS
+  sactionn->runtime.flag |= reinterpret_cast<SpaceAction *>(sl)->runtime.flag &
+                            character_mode_ios::RUNTIME_FLAG_KEEP;
+#endif
 
   /* clear or remove stuff from old */
 
@@ -913,6 +922,9 @@ static void action_space_subtype_set(ScrArea *area, int value)
       sact->mode_prev = sact->mode;
     }
     sact->mode = SACTCONT_TIMELINE;
+#if OS_IOS
+    character_mode_ios::keep_visible(*sact);
+#endif
   }
   else {
     /* Switching to the 'Dope Sheet' editor, so switch to the last-used mode. Unless that was

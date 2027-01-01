@@ -6,6 +6,7 @@
  * \ingroup spfile
  */
 
+#include "BLI_build_config.hh"
 #include "BLI_fileops.hh"
 #include "BLI_linklist.hh"
 #include "BLI_listbase.hh"
@@ -28,6 +29,8 @@
 #  include "BLI_winstuff.hh"
 #endif
 
+#include "ED_file_places_ios.hh"
+#include "ED_file_screen_ios.hh"
 #include "ED_fileselect.hh"
 #include "ED_screen.hh"
 #include "ED_select_utils.hh"
@@ -581,7 +584,7 @@ static wmOperatorStatus file_select_exec(bContext *C, wmOperator *op)
   rcti rect;
   const bool extend = RNA_boolean_get(op->ptr, "extend");
   const bool fill = RNA_boolean_get(op->ptr, "fill");
-  const bool do_diropen = RNA_boolean_get(op->ptr, "open");
+  bool do_diropen = RNA_boolean_get(op->ptr, "open");
   const bool deselect_all = RNA_boolean_get(op->ptr, "deselect_all");
   const bool only_activate_if_selected = RNA_boolean_get(op->ptr, "only_activate_if_selected");
   /* Used so right mouse clicks can do both, activate and spawn the context menu. */
@@ -592,6 +595,11 @@ static wmOperatorStatus file_select_exec(bContext *C, wmOperator *op)
   mval[0] = RNA_int_get(op->ptr, "mouse_x");
   mval[1] = RNA_int_get(op->ptr, "mouse_y");
   rect = file_select_mval_to_select_rect(mval);
+
+#if OS_IOS
+  /* On the file screen a folder opens with one tap. Not for the menu of a long press. */
+  do_diropen |= ED_file_screen_ios(sfile) && !extend && !fill && !only_activate_if_selected;
+#endif
 
   if (sfile->files == nullptr || sfile->layout == nullptr) {
     return OPERATOR_CANCELLED;
@@ -2157,6 +2165,12 @@ static bool file_execute(bContext *C, SpaceFile *sfile)
   }
   /* Opening file, sends events now, so things get handled on window-queue level. */
   else if (sfile->op) {
+#if OS_IOS
+    /* Only the file screen's "Replace" button writes over a file. */
+    if (ED_file_screen_keeps_file_ios(sfile)) {
+      return false;
+    }
+#endif
     ScrArea *area = CTX_wm_area(C);
     FSMenu *fsmenu = ED_fsmenu_get();
     wmOperator *op = sfile->op;
@@ -2327,6 +2341,11 @@ static wmOperatorStatus file_parent_exec(bContext *C, wmOperator * /*unused*/)
   FileSelectParams *params = ED_fileselect_get_active_params(sfile);
 
   if (params) {
+#if OS_IOS
+    if (ED_file_place_is_top_ios(params->dir)) {
+      return OPERATOR_CANCELLED;
+    }
+#endif
     if (BLI_path_parent_dir(params->dir)) {
       BLI_path_abs(params->dir, BKE_main_blendfile_path(bmain));
       BLI_path_normalize_dir(params->dir, sizeof(params->dir));

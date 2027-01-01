@@ -32,6 +32,11 @@ enum eSpace_Link_Flag : char {
    * actually open the same space twice, we have to pretend it is by managing area order carefully.
    */
   SPACE_FLAG_TYPE_WAS_ACTIVE = (1 << 1),
+  /**
+   * An editor of the hidden iPad layers panel, kept in the list of another area until the panel is
+   * shown again. Never the active space. See `BKE_layers_panel_ios.hh`.
+   */
+  SPACE_FLAG_IOS_PANEL_HIDDEN = (1 << 2),
 };
 ENUM_OPERATORS(eSpace_Link_Flag)
 

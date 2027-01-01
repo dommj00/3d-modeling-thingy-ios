@@ -23,6 +23,7 @@
 
 #include "BKE_addon.h"
 #include "BKE_appdir.hh"
+#include "BKE_theme_ios.hh"
 
 #include "BLO_userdef_default.h"
 
@@ -1116,6 +1117,9 @@ void init_default()
   const int active_theme_area = btheme->active_theme_area;
   MEMCPY_STRUCT_AFTER(btheme, &U_theme_default, name);
   btheme->active_theme_area = active_theme_area;
+#if OS_IOS
+  bke::theme_ios::apply(*btheme);
+#endif
 }
 
 void theme_set(int spacetype, int regionid)

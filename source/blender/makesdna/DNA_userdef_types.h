@@ -36,9 +36,15 @@ enum eUserPref_Flag : int {
   USER_FLAG_RECENT_SEARCHES_DISABLE = (1 << 2),
   USER_MENU_CLOSE_LEAVE = (1 << 3),
   USER_FLAG_UNUSED_4 = (1 << 4), /* cleared */
+  /** The iPad default for #USER_FILENOUI was applied, see `blendfile_ios.hh`. */
+  USER_FLAG_IOS_LOAD_UI_DEFAULT = USER_FLAG_UNUSED_4,
   USER_TRACKBALL = (1 << 5),
   USER_FLAG_UNUSED_6 = (1 << 6), /* cleared */
+  /** The iPad colors were applied to the saved theme, see `BKE_theme_ios.hh`. */
+  USER_FLAG_IOS_THEME = USER_FLAG_UNUSED_6,
   USER_FLAG_UNUSED_7 = (1 << 7), /* cleared */
+  /** The iPad text sizes were applied to the saved style, see `interface_text_ios.hh`. */
+  USER_FLAG_IOS_TEXT = USER_FLAG_UNUSED_7,
   USER_MAT_ON_OB = (1 << 8),
   USER_INTERNET_ALLOW = (1 << 9),
   USER_DEVELOPER_UI = (1 << 10),

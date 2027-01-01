@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+import sys
+
 import bpy
 from bpy.types import (
     Header,
@@ -69,6 +71,11 @@ class VIEW3D_HT_tool_header(Header):
 
     def draw(self, context):
         layout = self.layout
+
+        if sys.platform == "ios":
+            from .space_topbar_ios import draw_second_row
+            if draw_second_row(self, context):
+                return
 
         self.draw_tool_settings(context)
 

@@ -9,6 +9,7 @@
 #include "GHOST_SystemIOS.hh"
 
 #include "GHOST_ContextIOS.hh"
+#include "GHOST_IOSFinger.hh"
 #include "GHOST_IOSVirtualPointer.hh"
 #include "GHOST_WindowIOS.hh"
 
@@ -673,6 +674,14 @@ GHOST_TSuccess GHOST_SystemIOS::getButtons(GHOST_Buttons &buttons) const
   virtual_pointer_->getButtons(buttons);
   return GHOST_kSuccess;
 }
+bool GHOST_IOSPointer_isLeftDown()
+{
+  const GHOST_ISystem *system = GHOST_ISystem::getSystem();
+  bool is_down = false;
+  return system && system->getButtonState(GHOST_kButtonMaskLeft, is_down) == GHOST_kSuccess &&
+         is_down;
+}
+
 GHOST_TCapabilityFlag GHOST_SystemIOS::getCapabilities() const
 {
   return GHOST_TCapabilityFlag(GHOST_kCapabilityCursorWarp |

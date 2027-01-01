@@ -55,11 +55,17 @@
 #include "BLT_translation.hh"
 
 #include "ED_asset.hh"
+#include "BLI_build_config.hh"
 #include "ED_fileselect.hh"
 #include "ED_geometry.hh"
 #include "ED_info.hh"
 #include "ED_markers.hh"
 #include "ED_render.hh"
+#include "ED_icon_bar_ios.hh"
+#if OS_IOS
+#  include "GHOST_IOSFinger.hh"
+#  include "UI_swipe_ios.hh"
+#endif
 #include "ED_screen.hh"
 #include "ED_undo.hh"
 #include "ED_util.hh"
@@ -84,6 +90,7 @@
 #include "wm.hh"
 #include "wm_event_system.hh"
 #include "wm_event_types.hh"
+#include "wm_save_sheet_ios.hh"
 #include "wm_surface.hh"
 #include "wm_window.hh"
 #include "wm_window_private.hh"
@@ -1209,6 +1216,11 @@ static void wm_operator_reports(bContext *C,
                                 const wmOperatorStatus retval,
                                 const bool caller_owns_reports)
 {
+#if OS_IOS
+  if (caller_owns_reports == false) {
+    wm_save_reports_ios(op);
+  }
+#endif
   if (G.background == 0 && caller_owns_reports == false) { /* Popup. */
     if (op->reports->list.first()) {
       /* FIXME: temp setting window, see other call to #popup_menu_reports for why. */
@@ -2893,6 +2905,13 @@ static eHandlerActionFlag wm_handler_fileselect_do(bContext *C,
 
   switch (val) {
     case EVT_FILESELECT_FULL_OPEN: {
+#if OS_IOS
+      /* Saving one file is done in a sheet, no window is opened. */
+      if (wm_save_sheet_take_ios(C, handler)) {
+        action = WM_HANDLER_BREAK;
+        break;
+      }
+#endif
       /* Maximized file browser does not work for file browsing from popups, as switching the
        * screen closes it. */
       const int display_type = handler->is_fileselect_keep_popup ? USER_TEMP_SPACE_DISPLAY_WINDOW :
@@ -2938,6 +2957,11 @@ static eHandlerActionFlag wm_handler_fileselect_do(bContext *C,
           handler->context.win = nullptr;
         }
       }
+#if OS_IOS
+      else if (wm_save_sheet_owns_ios(handler->op)) {
+        /* There is no file screen to close, and a maximized editor is not one. */
+      }
+#endif
       else {
         ScrArea *ctx_area = CTX_wm_area(C);
 
@@ -3034,6 +3058,9 @@ static eHandlerActionFlag wm_handler_fileselect_do(bContext *C,
           }
         }
 
+#if OS_IOS
+        wm_save_reports_ios(handler->op);
+#endif
         if (handler->op->reports->list.first()) {
 
           /* FIXME(@ideasman42): temp setting window, this is really bad!
@@ -3063,6 +3090,9 @@ static eHandlerActionFlag wm_handler_fileselect_do(bContext *C,
         if (retval & OPERATOR_FINISHED) {
           WM_operator_last_properties_store(handler->op);
         }
+#if OS_IOS
+        wm_save_sheet_done_ios(handler->op, retval & OPERATOR_FINISHED);
+#endif
 
         if (retval & (OPERATOR_CANCELLED | OPERATOR_FINISHED)) {
           wm_operator_free_for_fileselect(handler->op);
@@ -3080,6 +3110,9 @@ static eHandlerActionFlag wm_handler_fileselect_do(bContext *C,
             wm->op_undo_depth--;
           }
         }
+#if OS_IOS
+        wm_save_sheet_done_ios(handler->op, false);
+#endif
         wm_operator_free_for_fileselect(handler->op);
       }
 
@@ -4361,6 +4394,22 @@ void wm_event_do_handlers(bContext *C)
         }
       }
 
+#if OS_IOS
+      if (ED_screen_panel_press_ios(C, &win, event)) {
+        BLI_remlink(&win.runtime->event_queue, event);
+        wm_event_free_last_handled(&win, event);
+        continue;
+      }
+      if (ui::swipe_event_ios(C, &win, event)) {
+        /* It may have put the press it was holding in front of this event, to be handled now. */
+        if (win.runtime->event_queue.first() == event) {
+          BLI_remlink(&win.runtime->event_queue, event);
+          wm_event_free_last_handled(&win, event);
+        }
+        continue;
+      }
+#endif
+
       /* We let modal handlers get active area/region, also wm_paintcursor_test needs it. */
       CTX_wm_area_set(C, area_event_inside(C, event->xy));
       CTX_wm_region_set(C, region_event_inside(C, event->xy));
@@ -4413,6 +4462,8 @@ void wm_event_do_handlers(bContext *C)
           win.addmousemove = true;
         }
 #endif
+
+        ED_view_target_event_ios(C, &win, event);
 
         ED_screen_areas_iter (&win, screen, area) {
           /* After restoring a screen from SCREENMAXIMIZED we have to wait
@@ -5769,6 +5820,25 @@ void WM_event_tablet_data_default_set(wmTabletData *tablet_data)
   *tablet_data = wm_event_tablet_data_default();
 }
 
+#if OS_IOS
+/** What the iPad says about a finger, which travels in the tablet data of its mouse events. */
+static eWM_EventFlag wm_event_flag_finger_ios(const GHOST_TabletData &tablet)
+{
+  if (tablet.Active == GHOST_kTabletModeNone) {
+    if (tablet.Pressure == GHOST_IOS_FINGER) {
+      return WM_EVENT_IS_FINGER;
+    }
+    if (tablet.Pressure == GHOST_IOS_FINGER_CANCELLED) {
+      return eWM_EventFlag(WM_EVENT_IS_FINGER | WM_EVENT_FINGER_CANCELLED);
+    }
+    if (tablet.Pressure == GHOST_IOS_FINGER_HELD) {
+      return WM_EVENT_FINGER_HELD;
+    }
+  }
+  return eWM_EventFlag(0);
+}
+#endif
+
 void wm_tablet_data_from_ghost(const GHOST_TabletData *tablet_data, wmTabletData *wmtab)
 {
   if ((tablet_data != nullptr) && tablet_data->Active != GHOST_kTabletModeNone) {
@@ -5897,7 +5967,12 @@ static wmEvent *wm_event_add_mousemove(wmWindow *win, const wmEvent *event)
    * them for better performance. */
   if (event_last && event_last->type == MOUSEMOVE) {
     event_last->type = INBETWEEN_MOUSEMOVE;
+#if OS_IOS
+    /* A resting finger says so only once. */
+    event_last->flag &= WM_EVENT_FINGER_HELD;
+#else
     event_last->flag = eWM_EventFlag(0);
+#endif
   }
 
   wmEvent *event_new = wm_event_add_intern(win, event);
@@ -6153,6 +6228,9 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
 
       wm_stereo3d_mouse_offset_apply(win, event.xy);
       wm_tablet_data_from_ghost(&cd->tablet, &event.tablet);
+#if OS_IOS
+      event.flag |= wm_event_flag_finger_ios(cd->tablet);
+#endif
 
       event.type = MOUSEMOVE;
       event.val = KM_NOTHING;
@@ -6280,6 +6358,9 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
 
       /* Get tablet data. */
       wm_tablet_data_from_ghost(&bd->tablet, &event.tablet);
+#if OS_IOS
+      event.flag |= wm_event_flag_finger_ios(bd->tablet);
+#endif
 
       wm_eventemulation(&event, false);
       wm_event_state_update_and_click_set(&event,

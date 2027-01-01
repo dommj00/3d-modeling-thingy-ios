@@ -53,6 +53,8 @@
 
 #include "BLF_api.hh"
 
+#include "ED_file_places_ios.hh"
+#include "ED_file_screen_ios.hh"
 #include "ED_fileselect.hh"
 #include "ED_screen.hh"
 
@@ -92,6 +94,13 @@ static void fileselect_initialize_params_common(SpaceFile *sfile, FileSelectPara
       }
     }
   }
+
+#if OS_IOS
+  ED_file_place_remap_ios(params->dir, sizeof(params->dir));
+  if (sfile->op && (params->flag & FILE_CHECK_EXISTING)) {
+    ED_file_place_start_ios(params->dir, sizeof(params->dir));
+  }
+#endif
 
   folder_history_list_ensure_for_active_browse_mode(sfile);
   folderlist_pushdir(sfile->folders_prev, params->dir);
@@ -338,6 +347,9 @@ static FileSelectParams *fileselect_ensure_updated_file_params(SpaceFile *sfile)
     if (params->display == FILE_DEFAULTDISPLAY) {
       params->display = U_default.file_space_data.display_type;
     }
+#if OS_IOS
+    ED_file_screen_display_ios(sfile, params);
+#endif
 
     if ((prop = RNA_struct_find_property(op->ptr, "sort_method"))) {
       params->sort = eFileSortType(RNA_property_enum_get(op->ptr, prop));
@@ -712,6 +724,9 @@ void ED_fileselect_set_params_from_userdef(SpaceFile *sfile)
 
   if (file_select_use_default_display_type(sfile)) {
     params->display = sfile_udata->display_type;
+#if OS_IOS
+    ED_file_screen_display_ios(sfile, params);
+#endif
   }
   if (file_select_use_default_sort_type(sfile)) {
     params->sort = sfile_udata->sort_type;
@@ -1088,6 +1103,12 @@ void ED_fileselect_init_layout(SpaceFile *sfile, ARegion *region)
   layout->text_lines_count = 1;
   layout->offset_top = 0;
 
+#if OS_IOS
+  if (ED_file_screen_layout_ios(sfile, params, region, numfiles, layout)) {
+    /* Rows a finger can tap. */
+  }
+  else
+#endif
   if (params->display == FILE_IMGDISPLAY) {
     /* More compact spacing for asset browser. */
     const float pad_fac = ED_fileselect_is_asset_browser(sfile) ? 0.15f : 0.3f;

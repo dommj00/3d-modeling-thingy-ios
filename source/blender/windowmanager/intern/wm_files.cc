@@ -111,6 +111,7 @@
 
 #include "ED_asset.hh"
 #include "ED_datafiles.h"
+#include "ED_file_places_ios.hh"
 #include "ED_fileselect.hh"
 #include "ED_image.hh"
 #include "ED_outliner.hh"
@@ -154,6 +155,9 @@
 #include "wm.hh"
 #include "wm_event_system.hh"
 #include "wm_files.hh"
+#include "wm_files_ios.hh"
+#include "wm_save_sheet_ios.hh"
+#include "wm_keys_ios.hh"
 #include "wm_window.hh"
 
 #include "CLG_log.h"
@@ -705,6 +709,10 @@ static void wm_file_read_post(bContext *C,
   const bool reset_app_template = params->reset_app_template;
 
   bool addons_loaded = false;
+
+#if OS_IOS
+  wm_keys_file_read_ios();
+#endif
 
   if (use_data) {
     if (!G.background) {
@@ -1659,7 +1667,14 @@ void wm_history_file_read()
     if (line[0]) {
       RecentFile *recent = MEM_new_uninitialized<RecentFile>("RecentFile");
       BLI_addtail(&(G.recent_files), recent);
+#if OS_IOS
+      char today[FILE_MAX];
+      STRNCPY(today, line);
+      ED_file_place_remap_ios(today, sizeof(today));
+      recent->filepath = BLI_strdup(today);
+#else
       recent->filepath = BLI_strdup(line);
+#endif
       num++;
     }
   }
@@ -2999,6 +3014,7 @@ void WM_OT_read_history(wmOperatorType *ot)
 
 static wmOperatorStatus wm_homefile_read_exec(bContext *C, wmOperator *op)
 {
+  const LoadUIScopeIOS load_ui_scope(op);
   const bool use_factory_startup_and_userdef = STREQ(op->type->idname,
                                                      "WM_OT_read_factory_settings");
   const bool use_factory_settings = use_factory_startup_and_userdef ||
@@ -3378,6 +3394,7 @@ static wmOperatorStatus wm_open_mainfile__select_file_path_exec(bContext *C, wmO
 
 static wmOperatorStatus wm_open_mainfile__open(bContext *C, wmOperator *op)
 {
+  const LoadUIScopeIOS load_ui_scope(op);
   char filepath[FILE_MAX];
   bool success;
 
@@ -4358,6 +4375,19 @@ static wmOperatorStatus wm_save_mainfile_invoke(bContext *C,
     }
   }
 
+#if OS_IOS
+  if (blendfile_path[0] != '\0') {
+    if (wm_save_wait_for_folders_ios(blendfile_path)) {
+      return OPERATOR_CANCELLED;
+    }
+    /* A place that can't be written to any more: the sheet, not an error. */
+    if (!wm_save_place_ok_ios(blendfile_path)) {
+      WM_event_add_fileselect(C, op);
+      return OPERATOR_RUNNING_MODAL;
+    }
+  }
+#endif
+
   if (blendfile_path[0] != '\0') {
     if (BKE_main_needs_overwrite_confirm(bmain)) {
       wm_save_file_overwrite_dialog(C, op);
@@ -5092,8 +5122,15 @@ static void wm_block_file_close_save(bContext *C, void *arg_block, void *arg_dat
        *
        * This is the same situation as what happens when the file has never been saved before
        * (outer `else` statement, below). */
-      WM_operator_name_call(
+      const wmOperatorStatus status = WM_operator_name_call(
           C, "WM_OT_save_as_mainfile", wm::OpCallContext::InvokeDefault, nullptr, nullptr);
+#if OS_IOS
+      if (status == OPERATOR_RUNNING_MODAL) {
+        wm_save_sheet_wait_for_save_ios(WM_generic_callback_steal(callback));
+      }
+#else
+      UNUSED_VARS(status);
+#endif
       execute_callback = false;
     }
     else {
@@ -5105,8 +5142,16 @@ static void wm_block_file_close_save(bContext *C, void *arg_block, void *arg_dat
     }
   }
   else {
-    WM_operator_name_call(
+    const wmOperatorStatus status = WM_operator_name_call(
         C, "WM_OT_save_mainfile", wm::OpCallContext::InvokeDefault, nullptr, nullptr);
+#if OS_IOS
+    /* What was asked for goes on once the file is saved. */
+    if (status == OPERATOR_RUNNING_MODAL) {
+      wm_save_sheet_wait_for_save_ios(WM_generic_callback_steal(callback));
+    }
+#else
+    UNUSED_VARS(status);
+#endif
     execute_callback = false;
   }
 

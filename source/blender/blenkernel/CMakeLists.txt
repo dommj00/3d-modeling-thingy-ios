@@ -77,6 +77,7 @@ set(SRC
   intern/bvhutils.cc
   intern/cachefile.cc
   intern/callbacks.cc
+  intern/character_mode_ios.cc
   intern/camera.cc
   intern/cloth.cc
   intern/collection.cc
@@ -441,6 +442,12 @@ set(SRC
   BKE_keyconfig.h
   BKE_lattice.hh
   BKE_layer.hh
+  BKE_character_mode_ios.hh
+  BKE_layers_panel_ios.hh
+  BKE_region_id_ios.hh
+  BKE_view_target_ios.hh
+  BKE_theme_ios.hh
+  BKE_preview_image_ios.hh
   BKE_lib_id.hh
   BKE_lib_override.hh
   BKE_lib_query.hh
@@ -562,6 +569,7 @@ set(SRC
   particle_private.h
 
   intern/attribute_storage_access.hh
+  intern/blendfile_ios.hh
   intern/data_transfer_intern.hh
   intern/image_intern.hh
   intern/lib_intern.hh

@@ -96,6 +96,7 @@
 #include "SEQ_sequencer.hh"
 
 #include "outliner_intern.hh"
+#include "outliner_rows_draw_ios.hh"
 #include "tree/tree_element.hh"
 #include "tree/tree_element_grease_pencil_node.hh"
 #include "tree/tree_element_overrides.hh"
@@ -3980,6 +3981,9 @@ static wmOperatorStatus outliner_operator_menu(bContext *C, const char *opname)
   /* Set this so the default execution context is the same as sub-menus. */
   layout.operator_context_set(wm::OpCallContext::InvokeRegionWin);
 
+#if OS_IOS
+  outliner_item_menu_rename_ios(layout);
+#endif
   if (WM_operator_poll(C, ot)) {
     layout.op_enum(ot->idname, RNA_property_identifier(ot->prop));
 
@@ -4067,6 +4071,24 @@ static wmOperatorStatus do_outliner_operation_event(bContext *C,
 
   return OPERATOR_CANCELLED;
 }
+
+#if OS_IOS
+bool outliner_item_has_menu_ios(const TreeElement *te)
+{
+  int scenelevel, objectlevel, idlevel, datalevel;
+  get_element_operation_type(te, &scenelevel, &objectlevel, &idlevel, &datalevel);
+  return scenelevel || objectlevel || idlevel ||
+         (datalevel && !ELEM(datalevel, TSE_DRIVER_BASE, TSE_ID_BASE));
+}
+
+wmOperatorStatus outliner_item_menu_ios(bContext *C,
+                                        ARegion *region,
+                                        SpaceOutliner *space_outliner,
+                                        TreeElement *te)
+{
+  return do_outliner_operation_event(C, region, space_outliner, te);
+}
+#endif
 
 static wmOperatorStatus outliner_operation_invoke(bContext *C,
                                                   wmOperator * /*op*/,

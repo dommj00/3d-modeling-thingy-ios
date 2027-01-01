@@ -25,6 +25,7 @@
 
 #include "BKE_appdir.hh"
 
+#include "ED_file_places_ios.hh"
 #include "ED_fileselect.hh"
 
 #include "UI_resources.hh"
@@ -462,6 +463,9 @@ void fsmenu_read_bookmarks(FSMenu *fsmenu, const char *filepath)
         if (line[len - 1] == '\n') {
           line[len - 1] = '\0';
         }
+#if OS_IOS
+        ED_file_place_remap_ios(line, sizeof(line));
+#endif
         /* Don't check if the path exists before adding because it can be slow on network drives,
          * having a bookmark from a drive that's ejected or so isn't all that bad.
          * See !138218 for details. */

@@ -12,6 +12,7 @@
 #include <optional>
 #include <ranges>
 
+#include "BLI_build_config.hh"
 #include "BLI_compiler_attrs.hh"
 #include "BLI_enum_flags.hh"
 #include "BLI_math_vector_types.hh"
@@ -29,6 +30,13 @@
 #include "UI_resources.hh"
 
 #include "buttons/interface_label_markdown.hh"
+
+#include "interface_target_ios.hh"
+
+#if OS_IOS
+#  include "interface_dropdown_ios.hh"
+#  include "interface_text_ios.hh"
+#endif
 
 struct IconTextOverlay;
 namespace blender {
@@ -291,6 +299,16 @@ struct Button : NonMovable {
   BIFIconID icon = ICON_NONE;
   /** Configurable draw scale for the icon. */
   float icon_scale = 1.0f;
+#if OS_IOS
+  /** Text size of an iPad tab tile, zero for all other buttons. See `UI_tabs_ios.hh`. */
+  float tab_tile_text_scale_ios = 0.0f;
+  /** What the text is for, when it isn't clear from the type. See `interface_text_ios.hh`. */
+  text_ios::Role text_role_ios = text_ios::Role::Normal;
+  bool is_menu_back_ios = false;
+  bool is_sidebar_tab_ios = false;
+  bool is_menu_title_ios = false;
+  bool is_icon_bar_ios = false;
+#endif
 
   /** Affects the order if this Button is used in menu-search. */
   float search_weight = 0.0f;
@@ -772,6 +790,11 @@ struct Block {
   char theme_style = 0;
   /** Copied to #Button.emboss */
   EmbossType emboss = EmbossType::Emboss;
+#if OS_IOS
+  /** The rows of a menu, not a pop-over or a dialog. */
+  bool is_dropdown_ios = false;
+  bool is_statusbar_ios = false;
+#endif
   bool auto_open = false;
   double auto_open_last = 0.0;
 
@@ -871,6 +894,23 @@ void block_to_window_rctf(const ARegion *region,
                           const Block *block,
                           rctf *rct_dst,
                           const rctf *rct_src);
+
+#if OS_IOS
+/* `interface_number_pad_ios.cc`. */
+void number_pad_tab_ios();
+/** The number field under a press outside the one just edited, in `from` or, for an editor, in
+ * any other. `r_area` is set when it is in another region than `from`. */
+Button *number_pad_field_at_ios(const bContext *C,
+                                ARegion *from,
+                                const wmEvent *event,
+                                ScrArea **r_area,
+                                ARegion **r_region);
+void number_pad_begin_ios(const wmWindow *win,
+                          const ARegion *region,
+                          const Block *block,
+                          const Button *but);
+void number_pad_draw_ios(const bContext *C, const ARegion *region, const Block *block);
+#endif
 float block_to_window_scale(const ARegion *region, const Block *block);
 /**
  * For mouse cursor.
@@ -1127,6 +1167,17 @@ struct PopupBlockHandle {
   /** Short period of time that prevents closing the current menu with ongoing actions like middle
    * mouse panning.  */
   wmTimer *keep_open_timer = nullptr;
+#if OS_IOS
+  dropdown_ios::Touch touch_ios;
+  /** A submenu is drawn over this menu. */
+  bool is_covered_ios = false;
+  int window_size_ios[2] = {0, 0};
+  PopupRangeIOS range_ios;
+  /** The bottom of the icon bar if the first menu is from there, else the top of the screen. */
+  float limit_ios = 0.0f;
+  /** The viewport that a menu of the icon bar works on. */
+  ViewTargetIOS target_ios;
+#endif
 };
 
 /* -------------------------------------------------------------------- */

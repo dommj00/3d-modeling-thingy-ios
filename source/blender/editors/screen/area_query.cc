@@ -19,6 +19,8 @@
 #include "UI_interface.hh"
 #include "UI_view2d.hh"
 
+#include "ED_sidebar_ios.hh"
+
 namespace blender {
 
 bool ED_region_overlap_isect_x(const ARegion *region, const int event_x)
@@ -51,6 +53,11 @@ bool ED_region_overlap_isect_y(const ARegion *region, const int event_y)
 
 bool ED_region_overlap_isect_xy(const ARegion *region, const int event_xy[2])
 {
+#if OS_IOS
+  if (ED_sidebar_is_bars_ios(region)) {
+    return ED_sidebar_contains_ios(region, event_xy);
+  }
+#endif
   return (ED_region_overlap_isect_x(region, event_xy[0]) &&
           ED_region_overlap_isect_y(region, event_xy[1]));
 }
@@ -73,6 +80,12 @@ bool ED_region_overlap_isect_any_xy(const ScrArea *area, const int event_xy[2])
 bool ED_region_panel_category_gutter_calc_rect(const ARegion *region, rcti *r_region_gutter)
 {
   *r_region_gutter = region->winrct;
+#if OS_IOS
+  if (ED_sidebar_is_bars_ios(region)) {
+    *r_region_gutter = ED_sidebar_tabs_rect_ios(region);
+    return true;
+  }
+#endif
   if (ui::panel_category_tabs_is_visible(region)) {
     const int category_tabs_width = round_fl_to_int(ui::view2d_scale_get_x(&region->v2d) *
                                                     UI_PANEL_CATEGORY_MARGIN_WIDTH);
@@ -148,6 +161,12 @@ bool ED_region_contains_xy(const ARegion *region, const int event_xy[2])
   /* Only use the margin when inside the region. */
   if (BLI_rcti_isect_pt_v(&region->winrct, event_xy)) {
     if (region->overlap) {
+#if OS_IOS
+      /* Beside and below the bars of the sidebar is the view. */
+      if (ED_sidebar_is_bars_ios(region)) {
+        return ED_sidebar_contains_ios(region, event_xy);
+      }
+#endif
       const int overlap_margin = UI_REGION_OVERLAP_MARGIN;
       /* Note the View2D.tot isn't reliable for headers with spacers otherwise
        * we'd check #ED_region_overlap_isect_xy_with_margin for both bases. */

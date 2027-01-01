@@ -37,6 +37,11 @@
 
 #include "BKE_preview_image.hh"
 
+#include "BLI_build_config.hh"
+#if OS_IOS
+#  include "BKE_preview_image_ios.hh"
+#endif
+
 namespace blender {
 
 using CachedPreviewMap = Map<std::string, PreviewImage *>;
@@ -591,6 +596,9 @@ void BKE_previewimg_blend_write(BlendWriter *writer, const PreviewImage *prv)
   }
 
   writer->write_struct(prv, [writer](BlendStructWriter<PreviewImage> &struct_writer) {
+#if OS_IOS
+    BKE_previewimg_write_ios(struct_writer.shallow_data);
+#endif
     struct_writer.shallow_data.runtime = nullptr;
     if (!writer->is_undo()) {
       struct_writer.shallow_data.changed_timestamp[0] = 0;

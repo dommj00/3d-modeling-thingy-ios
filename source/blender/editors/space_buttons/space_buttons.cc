@@ -15,6 +15,7 @@
 #include "DNA_space_types.h"
 #include "DNA_view2d_types.h"
 
+#include "BLI_build_config.hh"
 #include "BLI_bitmap.hh"
 #include "BLI_listbase.hh"
 #include "BLI_span.hh"
@@ -153,6 +154,10 @@ static void buttons_main_region_init(wmWindowManager *wm, ARegion *region)
   wmKeyMap *keymap;
 
   ED_region_panels_init(wm, region);
+#if OS_IOS
+  /* A size update after the layout runs this again, the settings never show scroll bars. */
+  region->v2d.scroll &= ~(V2D_SCROLL_VERTICAL | V2D_SCROLL_HORIZONTAL);
+#endif
 
   region->flag |= RGN_FLAG_INDICATE_OVERFLOW;
 
@@ -592,6 +597,11 @@ static void buttons_main_region_layout(const bContext *C, ARegion *region)
     buttons_main_region_property_search(C, sbuts, region);
   }
 
+#if OS_IOS
+  /* The panel layout turns the scroll bar on every time. A finger scrolls the settings. */
+  region->v2d.scroll &= ~(V2D_SCROLL_VERTICAL | V2D_SCROLL_HORIZONTAL);
+#endif
+
   sbuts->mainbo = sbuts->mainb;
 }
 
@@ -690,6 +700,12 @@ static void buttons_navigation_bar_region_draw(const bContext *C, ARegion *regio
 {
   SpaceProperties *sbuts = CTX_wm_space_properties(C);
   buttons_context_compute(C, sbuts);
+
+#if OS_IOS
+  if (buttons_tabs_grid_draw_ios(C, region)) {
+    return;
+  }
+#endif
 
   for (PanelType &pt : region->runtime->type->paneltypes) {
     pt.flag |= PANEL_TYPE_LAYOUT_VERT_BAR;
@@ -1182,6 +1198,9 @@ void ED_spacetype_buttons()
   art->keymapflag = ED_KEYMAP_UI | ED_KEYMAP_FRAMES | ED_KEYMAP_NAVBAR;
   art->init = buttons_navigation_bar_region_init;
   art->draw = buttons_navigation_bar_region_draw;
+#if OS_IOS
+  art->layout = buttons_tabs_region_layout_ios;
+#endif
   art->message_subscribe = buttons_navigation_bar_region_message_subscribe;
   BLI_addhead(&st->regiontypes, art);
 

@@ -34,6 +34,7 @@
 
 #include "view3d_intern.hh"
 #include "view3d_navigate.hh"
+#include "view3d_tool_actions_ios.hh"
 
 #ifdef WIN32
 #  include "BLI_math_base_c.hh" /* M_PI */
@@ -209,6 +210,7 @@ static void VIEW3D_OT_pastebuffer(wmOperatorType *ot)
 
 void view3d_operatortypes()
 {
+  view3d_tool_actions_operatortypes_ios();
   WM_operatortype_append(VIEW3D_OT_rotate);
   WM_operatortype_append(VIEW3D_OT_move);
   WM_operatortype_append(VIEW3D_OT_zoom);

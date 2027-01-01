@@ -755,6 +755,12 @@ enum eWM_EventFlag {
    * even when the threshold has not been met.
    */
   WM_EVENT_FORCE_DRAG_THRESHOLD = (1 << 3),
+  /** iPad: a left button event of a finger that acts where it is, not of a mouse or Pencil. */
+  WM_EVENT_IS_FINGER = (1 << 4),
+  /** iPad: with #WM_EVENT_IS_FINGER, the release of a finger that iPadOS took away. */
+  WM_EVENT_FINGER_CANCELLED = (1 << 5),
+  /** iPad: a mouse-move of a finger that has been resting long enough to pick something up. */
+  WM_EVENT_FINGER_HELD = (1 << 6),
 };
 ENUM_OPERATORS(eWM_EventFlag);
 

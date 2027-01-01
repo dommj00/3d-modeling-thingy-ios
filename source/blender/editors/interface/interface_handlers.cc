@@ -57,6 +57,9 @@
 
 #include "GHOST_ISystem.hh"
 #include "GHOST_IWindow.hh"
+#if OS_IOS
+#  include "GHOST_IOSTextInput.hh"
+#endif
 
 #include "IMB_colormanagement.hh"
 
@@ -75,6 +78,11 @@
 
 #include "buttons/interface_textbox.hh"
 #include "interface_intern.hh"
+#include "interface_dropdown_button_ios.hh"
+#include "interface_icon_bar_ios.hh"
+#include "interface_text_button_ios.hh"
+#include "interface_tabs_ios.hh"
+#include "interface_tool_ios.hh"
 
 #include "RNA_access.hh"
 #include "RNA_prototypes.hh"
@@ -167,6 +175,12 @@ struct TextEdit;
 static int do_but_EXIT(bContext *C, Button *but, HandleButtonData *data, const wmEvent *event);
 static bool but_find_select_in_enum__cmp(const Button *but_a, const Button *but_b);
 static void textedit_string_set(Button *but, TextEdit &text_edit, const char *str);
+#if OS_IOS
+static bool textedit_keyboard_change_ios(wmWindow *win,
+                                         Button *but,
+                                         TextEdit &text_edit,
+                                         bool *r_changed);
+#endif
 static void button_tooltip_timer_reset(bContext *C, Button *but);
 
 static void block_interaction_begin_ensure(bContext *C,
@@ -560,6 +574,7 @@ struct AfterFunc {
   std::optional<bContextStore> context;
   /** See #PopupBlockHandle::ctx_region_popup. */
   ARegion *region_popup;
+  ViewTargetIOS target_ios;
 
   char undostr[BKE_UNDO_STR_MAX];
   std::string drawstr;
@@ -911,6 +926,7 @@ static void handle_afterfunc_add_operator_ex(wmOperatorType *ot,
   }
   if (context_but && context_but->block->handle) {
     after->region_popup = context_but->block->handle->ctx_region_popup;
+    after->target_ios = view_target_of_block_ios(context_but->block);
   }
 
   if (context_but) {
@@ -1038,6 +1054,7 @@ static void apply_but_func(bContext *C, Button *but)
   }
   if (but->block->handle) {
     after->region_popup = but->block->handle->ctx_region_popup;
+    after->target_ios = view_target_of_block_ios(but->block);
   }
 
   after->drawstr = button_drawstr_without_sep_char(but);
@@ -1117,6 +1134,7 @@ static void apply_but_undo(Button *but, bool use_undo_grouped = false)
   str->copy_utf8_truncated(after->undostr, min_zz(str_len_clip + 1, sizeof(after->undostr)));
   after->use_undo_grouped = use_undo_grouped;
   after->undo_hints = undo_hints_or_none.value_or(UndoEncodeHints::None);
+  after->target_ios = view_target_of_block_ios(but->block);
 }
 
 static void apply_but_autokey(bContext *C, Button *but)
@@ -1144,6 +1162,13 @@ static void apply_but_autokey(bContext *C, Button *but)
   WM_event_add_notifier(C, NC_SPACE | ND_SPACE_INFO_REPORT, nullptr);
 }
 
+#if OS_IOS
+bool button_has_open_menu_ios(const Button *but)
+{
+  return but->active && but->active->menu;
+}
+#endif
+
 static void apply_but_funcs_after(bContext *C)
 {
   /* Copy to avoid recursive calls. */
@@ -1154,6 +1179,9 @@ static void apply_but_funcs_after(bContext *C)
     AfterFunc after = afterf; /* Copy to avoid memory leak on exit(). */
     BLI_remlink(&funcs, &afterf);
     MEM_delete(&afterf);
+
+    /* Any step can remove the target, so it's looked up before each. */
+    ViewTargetScopeIOS target(C, after.target_ios);
 
     if (after.context) {
       CTX_store_set(C, &after.context.value());
@@ -1173,7 +1201,7 @@ static void apply_but_funcs_after(bContext *C)
       }
     }
 
-    if (after.popup_op) {
+    if (after.popup_op && target.enter()) {
       popup_check(C, after.popup_op);
     }
 
@@ -1184,7 +1212,8 @@ static void apply_but_funcs_after(bContext *C)
       MEM_delete(after.opptr);
     }
 
-    if (after.optype) {
+    if (after.optype && target.enter()) {
+      const StartInViewIOS start_in_view(C, after.target_ios);
       WM_operator_name_call_ptr_with_depends_on_cursor(C,
                                                        after.optype,
                                                        after.opcontext,
@@ -1197,7 +1226,7 @@ static void apply_but_funcs_after(bContext *C)
       WM_operator_properties_free(&opptr);
     }
 
-    if (after.rnapoin) {
+    if (after.rnapoin && target.enter()) {
       RNA_property_update(C, &after.rnapoin, after.rnaprop);
     }
 
@@ -1216,29 +1245,29 @@ static void apply_but_funcs_after(bContext *C)
       CTX_wm_region_popup_set(C, region_popup_prev);
     }
 
-    if (after.rename_full_func) {
+    if (after.rename_full_func && target.enter()) {
       BLI_assert(!after.rename_func);
       after.rename_full_func(after.rename_full_new);
     }
 
-    if (after.func) {
+    if (after.func && target.enter()) {
       after.func(C, after.func_arg1, after.func_arg2);
     }
-    if (after.apply_func) {
+    if (after.apply_func && target.enter()) {
       after.apply_func(*C);
     }
-    if (after.funcN) {
+    if (after.funcN && target.enter()) {
       after.funcN(C, after.func_argN, after.func_arg2);
     }
     if (after.func_argN) {
       after.func_argN_free_fn(after.func_argN);
     }
 
-    if (after.handle_func) {
+    if (after.handle_func && target.enter()) {
       after.handle_func(C, after.handle_func_arg, after.retval);
     }
 
-    if (after.rename_func) {
+    if (after.rename_func && target.enter()) {
       after.rename_func(*C, after.rename_orig);
     }
     if (after.rename_orig) {
@@ -1249,8 +1278,11 @@ static void apply_but_funcs_after(bContext *C)
       after.custom_interaction_handle->user_count--;
       BLI_assert(after.custom_interaction_handle->user_count >= 0);
       if (after.custom_interaction_handle->user_count == 0) {
-        block_interaction_update(
-            C, &after.custom_interaction_callbacks, after.custom_interaction_handle);
+        if (target.enter()) {
+          block_interaction_update(
+              C, &after.custom_interaction_callbacks, after.custom_interaction_handle);
+        }
+        /* Only frees what the interaction used. */
         block_interaction_end(
             C, &after.custom_interaction_callbacks, after.custom_interaction_handle);
       }
@@ -1260,6 +1292,8 @@ static void apply_but_funcs_after(bContext *C)
     afterfunc_update_preferences_dirty(&after);
 
     if (after.undostr[0]) {
+      /* The change is made already, so it can always be undone. */
+      target.enter();
       /* Remove "Adjust Last Operation" HUD. Using it would revert this undo push which isn't
        * obvious, see #78171. */
       WM_operator_stack_clear(CTX_wm_manager(C));
@@ -3358,6 +3392,9 @@ static void textedit_set_cursor_pos(Button *but, const ARegion *region, const fl
   block_to_window_fl(region, but->block, &endx, &starty_dummy);
 
   fontscale(&fstyle.points, aspect);
+#if OS_IOS
+  fstyle.points *= button_text_scale_ios(but);
+#endif
 
   fontstyle_set(&fstyle);
 
@@ -3984,6 +4021,12 @@ static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
     keyboard_properties.text_box_size[1] = BLI_rctf_size_y(&text_box);
     keyboard_properties.tip_text = but->tip.is_empty() ? nullptr : but->tip.data();
     keyboard_properties.text_string = text_edit.edit_string;
+#if OS_IOS
+    keyboard_properties.keyboard_type =
+        is_num_but ? GHOST_KeyboardProperties::decimal_numpad_keyboard_type :
+                     keyboard_properties.keyboard_type;
+    number_pad_begin_ios(win, data->region, but->block, but);
+#endif
 
     ghost_system->popupOnScreenKeyboard(
         static_cast<GHOST_IWindow *>(win->runtime->ghostwin), keyboard_properties);
@@ -4009,8 +4052,19 @@ static void textedit_end(bContext *C, Button *but, HandleButtonData *data)
       win->runtime->ghostwin != nullptr)
   {
     GHOST_IWindow *ghost_window = static_cast<GHOST_IWindow *>(win->runtime->ghostwin);
+#if OS_IOS
+    /* Changes that are still waiting belong to the text. Blender's text is then what was shown,
+     * the native field's copy is never taken over it. */
+    for (bool changed = false; but && !data->cancel &&
+                               textedit_keyboard_change_ios(win, but, text_edit, &changed);)
+    {
+    }
+    ghost_system->hideOnScreenKeyboard(ghost_window);
+    const char *keyboard_string = nullptr;
+#else
     ghost_system->hideOnScreenKeyboard(ghost_window);
     const char *keyboard_string = ghost_system->getKeyboardInput(ghost_window);
+#endif
     if (but != nullptr && keyboard_string != nullptr) {
       textedit_string_set(but, text_edit, keyboard_string);
     }
@@ -4170,6 +4224,53 @@ static eStrCursorJumpType textedit_jump_type_from_event(const wmEvent *event)
 #endif
   return STRCUR_JUMP_NONE;
 }
+
+#if OS_IOS
+/**
+ * One change made with the on-screen keyboard, at Blender's own cursor, see
+ * `GHOST_IOSTextInput.hh`. \return false if there is none.
+ */
+static bool textedit_keyboard_change_ios(wmWindow *win,
+                                         Button *but,
+                                         TextEdit &text_edit,
+                                         bool *r_changed)
+{
+  GHOST_IOSTextEdit edit;
+  if (!GHOST_IOSTextInput_take(win->runtime->ghostwin, edit)) {
+    return false;
+  }
+  GHOST_IOSTextEdit_place(edit, text_edit.edit_string, but->pos, &but->selsta, &but->selend);
+  if (edit.kind == GHOST_IOSTextEdit::Kind::Select) {
+    but->pos = but->selend;
+    text_edit.sel_pos_init = but->selsta;
+    return true;
+  }
+  /* Control characters can come with pasted text, only a text box has lines. */
+  if (but->type != ButtonType::TextBox) {
+    GHOST_IOSTextEdit_one_line(edit);
+  }
+  but->pos = but->selsta;
+  *r_changed = textedit_delete_selection(but, text_edit);
+  if (!edit.text.empty()) {
+    *r_changed |= textedit_insert_buf(but, text_edit, edit.text.c_str(), int(edit.text.size()));
+  }
+  but->selsta = but->selend = but->pos;
+  return true;
+}
+
+/** After Blender moved the cursor or changed the text, the native field gets the same. */
+static void textedit_keyboard_show_ios(wmWindow *win, const Button *but)
+{
+  if (but->editstr == nullptr || win->runtime->ghostwin == nullptr) {
+    return;
+  }
+  const bool has_selection = but->selsta != but->selend;
+  GHOST_IOSTextInput_show(win->runtime->ghostwin,
+                          but->editstr,
+                          has_selection ? but->selsta : but->pos,
+                          has_selection ? but->selend : but->pos);
+}
+#endif
 
 static int do_but_textedit(
     bContext *C, Block *block, Button *but, HandleButtonData *data, const wmEvent *event)
@@ -4421,6 +4522,13 @@ static int do_but_textedit(
                       event->modifier & KM_CTRL);
         retval = WM_UI_HANDLER_BREAK;
         break;
+#if OS_IOS
+      case EVT_UNKNOWNKEY:
+        if (textedit_keyboard_change_ios(data->window, but, text_edit, &changed)) {
+          retval = WM_UI_HANDLER_BREAK;
+        }
+        break;
+#endif
       case EVT_PADENTER:
       case EVT_RETKEY:
         if (but->type == ButtonType::TextBox && event->modifier & KM_SHIFT) {
@@ -4485,6 +4593,11 @@ static int do_but_textedit(
           else {
             textedit_next_but(block, but, data);
           }
+#if OS_IOS
+          if (data->postbut) {
+            number_pad_tab_ios();
+          }
+#endif
           button_activate_state(C, but, BUTTON_STATE_EXIT);
         }
         retval = WM_UI_HANDLER_BREAK;
@@ -4616,6 +4729,10 @@ static int do_but_textedit(
     }
   }
 
+#if OS_IOS
+  textedit_keyboard_show_ios(data->window, but);
+#endif
+
   /* Swallow all events unless semi-modal handling is requested. */
   return data->is_semi_modal ? retval : WM_UI_HANDLER_BREAK;
 }
@@ -4626,6 +4743,14 @@ static int do_but_textedit_select(
   int retval = WM_UI_HANDLER_CONTINUE;
   ButtonTextBox *textbox = but->type == ButtonType::TextBox ? static_cast<ButtonTextBox *>(but) :
                                                               nullptr;
+
+#if OS_IOS
+  /* The keyboard was used while a finger still selects: that ends the dragging. */
+  if (event->type == EVT_UNKNOWNKEY && event->val == KM_PRESS) {
+    button_activate_state(C, but, BUTTON_STATE_TEXT_EDITING);
+    return do_but_textedit(C, block, but, data, event);
+  }
+#endif
 
   switch (event->type) {
     case TIMER: {
@@ -4686,6 +4811,9 @@ static int do_but_textedit_select(
   if (retval == WM_UI_HANDLER_BREAK) {
     button_update(but);
     ED_region_tag_redraw(data->region);
+#if OS_IOS
+    textedit_keyboard_show_ios(data->window, but);
+#endif
   }
 
   return retval;
@@ -5239,6 +5367,18 @@ static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wm
       if (!(but->flag & UI_SELECT)) {
         data->cancel = true;
       }
+      else if (but->hold_func) {
+        /* A tap on the corner arrow opens the tool group instead of picking the tool. */
+        float x = event->xy[0], y = event->xy[1];
+        window_to_block_fl(data->region, but->block, &x, &y);
+        if (tool_group_corner_hit_ios(but, x, y)) {
+          ARegion *region = data->region;
+          data->cancel = true;
+          button_activate_state(C, but, BUTTON_STATE_EXIT);
+          but->hold_func(C, region, but);
+          return WM_UI_HANDLER_BREAK;
+        }
+      }
       button_activate_state(C, but, BUTTON_STATE_EXIT);
       return WM_UI_HANDLER_BREAK;
     }
@@ -5689,6 +5829,23 @@ static int do_but_SEARCH_UNLINK(
 
 static int do_but_TOG(bContext *C, Button *but, HandleButtonData *data, const wmEvent *event)
 {
+#if OS_IOS
+  /* Used when the finger is lifted, so a swipe can scroll instead. */
+  if ((tab_tile_is_ios(but) || dropdown_is_popover_row_ios(but)) && event->type == LEFTMOUSE) {
+    if (data->state == BUTTON_STATE_HIGHLIGHT && ELEM(event->val, KM_PRESS, KM_DBL_CLICK)) {
+      data->dragchange = false;
+      button_activate_state(C, but, BUTTON_STATE_WAIT_RELEASE);
+      return WM_UI_HANDLER_BREAK;
+    }
+    if (data->state == BUTTON_STATE_WAIT_RELEASE && event->val == KM_RELEASE) {
+      /* Don't use the selected flag here, redrawing resets it while the tile is still pressed. */
+      data->cancel = data->dragchange || !button_contains_point_px(but, data->region, event->xy);
+      button_activate_state(C, but, BUTTON_STATE_EXIT);
+      return WM_UI_HANDLER_BREAK;
+    }
+  }
+#endif
+
 #ifdef USE_DRAG_TOGGLE
   {
     int retval;
@@ -7111,7 +7268,10 @@ static int do_but_BLOCK(bContext *C, Button *but, HandleButtonData *data, const 
     }
 #endif
     /* regular open menu */
-    if (ELEM(event->type, LEFTMOUSE, EVT_PADENTER, EVT_RETKEY) && event->val == KM_PRESS) {
+    const bool open_on_release = event->type == LEFTMOUSE && dropdown_is_touch_ios(but->block);
+    if (ELEM(event->type, LEFTMOUSE, EVT_PADENTER, EVT_RETKEY) &&
+        event->val == (open_on_release ? KM_RELEASE : KM_PRESS))
+    {
       button_activate_state(C, but, BUTTON_STATE_MENU_OPEN);
       return WM_UI_HANDLER_BREAK;
     }
@@ -9515,7 +9675,7 @@ static void button_activate_state(bContext *C, Button *but, HandleButtonState st
         ((but->type == ButtonType::Menu) &&
          (button_paneltype_get(but) || button_menu_draw_as_popover(but))))
     {
-      if (data->used_mouse && !data->autoopentimer) {
+      if (data->used_mouse && !data->autoopentimer && !dropdown_is_touch_ios(but->block)) {
         int time;
 
         if (but->block->auto_open == true) { /* test for toolbox */
@@ -9671,7 +9831,14 @@ static void button_activate_state(bContext *C, Button *but, HandleButtonState st
 
   /* Add a blocking ui handler at the window handler for blocking, modal states
    * but not for popups, because we already have a window level handler. */
-  if (!(but->block->handle && but->block->handle->popup)) {
+#if OS_IOS
+  if (menu_has_handler_ios(but->block)) {
+    /* Pass. */
+  }
+  else
+#endif
+      if (!(but->block->handle && but->block->handle->popup))
+  {
     if (button_modal_state(state)) {
       if (!button_modal_state(data->state)) {
         WM_event_add_ui_handler(C,
@@ -9881,6 +10048,11 @@ static void button_activate_exit(
 
       menu = block->handle;
       menu->menuretval = (data->cancel) ? RETURN_CANCEL : RETURN_OK;
+#if OS_IOS
+      if (but->is_menu_back_ios && !data->cancel) {
+        menu->menuretval = RETURN_OUT;
+      }
+#endif
     }
   }
 
@@ -10661,6 +10833,13 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
         break;
       }
       case MOUSEMOVE: {
+#if OS_IOS
+        if (tab_tile_is_ios(but) &&
+            tab_tile_swipe_ios(C, region, but, event, &data->dragchange, &data->draglasty))
+        {
+          break;
+        }
+#endif
         /* deselect the button when moving the mouse away */
         /* also de-activate for buttons that only show highlights */
         if (button_contains_point_px(but, region, event->xy)) {
@@ -10792,6 +10971,11 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
 #endif
     }
 
+#if OS_IOS
+    const bool pad_field_left = state_orig == BUTTON_STATE_TEXT_EDITING &&
+                                ELEM(but->type, ButtonType::Num, ButtonType::NumSlider);
+    ARegion *edited_region = data->region;
+#endif
     button_activate_exit(C, but, data, (post_but == nullptr), false);
 
     /* for jumping to the next button with tab while text editing */
@@ -10803,6 +10987,26 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
 
       button_activate_init(C, region, post_but, post_type);
     }
+#if OS_IOS
+    /* The tap that leaves a number field for another one also presses that one. */
+    else if (pad_field_left && event->type == LEFTMOUSE && event->val == KM_PRESS) {
+      ScrArea *area = CTX_wm_area(C);
+      ARegion *context_region = CTX_wm_region(C);
+      ARegion *next_region = nullptr;
+      ScrArea *next_area = nullptr;
+      Button *next = number_pad_field_at_ios(C, edited_region, event, &next_area, &next_region);
+      if (next) {
+        if (next_area) {
+          CTX_wm_area_set(C, next_area);
+          CTX_wm_region_set(C, next_region);
+        }
+        button_activate_init(C, next_region, next, BUTTON_ACTIVATE_OVER);
+        do_button(C, next->block, next, event);
+        CTX_wm_area_set(C, area);
+        CTX_wm_region_set(C, context_region);
+      }
+    }
+#endif
     else if (!((event->type == EVT_BUT_CANCEL) && (event->val == 1))) {
       /* XXX issue is because WM_event_add_mousemove(wm) is a bad hack and not reliable,
        * if that gets coded better this bypass can go away too.
@@ -11460,6 +11664,10 @@ static int handle_menu_button(bContext *C, const wmEvent *event, PopupBlockHandl
   }
 
   int retval;
+#if OS_IOS
+  ViewTargetScopeIOS target(C, menu->target_ios);
+  target.enter();
+#endif
   if (but) {
     ScrArea *ctx_area = CTX_wm_area(C);
     ARegion *ctx_region = CTX_wm_region(C);
@@ -11722,6 +11930,28 @@ static int handle_menu_event(bContext *C,
   if (retval == WM_UI_HANDLER_CONTINUE) {
     retval = handle_menu_mmb_event(C, event, menu, level, is_parent_menu);
   }
+#if OS_IOS
+  if (int scroll; retval == WM_UI_HANDLER_CONTINUE &&
+                  dropdown_event_ios(CTX_wm_window(C),
+                                     event,
+                                     menu,
+                                     but && button_modal_state(but->active->state) &&
+                                         but->active->state != BUTTON_STATE_WAIT_RELEASE,
+                                     inside,
+                                     &scroll))
+  {
+    if (menu->touch_ios.is_drag && but) {
+      but->active->cancel = true;
+      button_activate_exit(C, but, but->active, false, false);
+      but = nullptr;
+    }
+    if (scroll != 0) {
+      menu_scroll_apply_offset_y(region, block, scroll);
+    }
+    retval = WM_UI_HANDLER_BREAK;
+  }
+  dropdown_arrow_timer_ios(C, menu);
+#endif
   if (retval != WM_UI_HANDLER_CONTINUE) {
   }
   else if (but && button_modal_state(but->active->state)) {
@@ -11750,7 +11980,7 @@ static int handle_menu_event(bContext *C,
       }
 
       /* add menu scroll timer, if needed */
-      if (menu_scroll_test(block, {mx, my})) {
+      if (menu_scroll_test(block, {mx, my}) && !dropdown_scrolls_by_drag_ios(block)) {
         if (menu->scrolltimer == nullptr) {
           menu->scrolltimer = WM_event_timer_add(
               CTX_wm_manager(C), CTX_wm_window(C), TIMER, MENU_SCROLL_INTERVAL);
@@ -12302,7 +12532,7 @@ static int handle_menu_event(bContext *C,
 
           /* strict check, and include the parent rect */
           if (!menu->dotowards && !saferct && ((U.flag & USER_MENU_CLOSE_LEAVE) || level > 0) &&
-              !(menu->mmb_panning || menu->keep_open_timer))
+              !(menu->mmb_panning || menu->keep_open_timer) && !dropdown_is_touch_ios(block))
           {
             if (block->flag & BLOCK_OUT_1) {
               menu->menuretval = RETURN_OK;
@@ -12751,6 +12981,14 @@ static int handle_menus_recursive(bContext *C,
   int retval = WM_UI_HANDLER_CONTINUE;
   bool do_towards_reinit = false;
 
+#if OS_IOS
+  if (level == 0 && view_target_is_gone_ios(C, menu)) {
+    /* Closes all menus, before anything in them can use the viewport. */
+    menu->menuretval = RETURN_CANCEL;
+    return retval;
+  }
+#endif
+
   /* check if we have a submenu, and handle events for it first */
   Button *but = region_find_active_but(menu->region);
   HandleButtonData *data = (but) ? but->active : nullptr;
@@ -13091,6 +13329,9 @@ static int handler_region_menu(bContext *C, const wmEvent *event, void * /*userd
     HandleButtonData *data = but->active;
 
     if ((data->state == BUTTON_STATE_MENU_OPEN) &&
+#if OS_IOS
+        !dropdown_has_finger_ios(data->menu, event) &&
+#endif
         /* Make sure this popup isn't dragging a button.
          * can happen with popovers (see #67882). */
         (region_find_active_but(data->menu->region) == nullptr) &&
@@ -13219,7 +13460,12 @@ static int popup_handler(bContext *C, const wmEvent *event, void *userdata)
     }
 #endif
 
-    if ((temp.menuretval & RETURN_OK) || (temp.menuretval & RETURN_POPUP_OK)) {
+    bool is_confirmed = (temp.menuretval & RETURN_OK) || (temp.menuretval & RETURN_POPUP_OK);
+#if OS_IOS
+    ViewTargetScopeIOS target(C, temp.target_ios);
+    is_confirmed = target.enter() && is_confirmed;
+#endif
+    if (is_confirmed) {
       if (temp.popup_func) {
         temp.popup_func(C, temp.popup_arg, temp.retvalue);
       }

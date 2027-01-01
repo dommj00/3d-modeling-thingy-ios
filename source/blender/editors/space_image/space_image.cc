@@ -43,6 +43,7 @@
 #include "ED_paint.hh"
 #include "ED_render.hh"
 #include "ED_screen.hh"
+#include "ED_toolbar_ios.hh"
 #include "ED_space_api.hh"
 #include "ED_transform.hh"
 #include "ED_util.hh"
@@ -1429,6 +1430,7 @@ void ED_spacetype_image()
   art->snap_size = ED_region_generic_tools_region_snap_size;
   art->init = image_tools_region_init;
   art->draw = image_tools_region_draw;
+  ED_toolbar_regiontype_ios(art);
   BLI_addhead(&st->regiontypes, art);
 
   /* regions: tool header */

@@ -120,6 +120,30 @@ set(SRC
   eyedroppers/eyedropper_intern.hh
   templates/interface_templates_intern.hh
   interface_intern.hh
+  interface_tabs_ios.cc
+  interface_swipe_ios.cc
+  interface_header_ios.cc
+  interface_dropdown_ios.cc
+  interface_icon_bar_ios.cc
+  interface_target_ios.cc
+  interface_text_ios.cc
+  interface_number_pad_ios.cc
+  interface_tool_ios.cc
+  interface_report_ios.cc
+  interface_report_ios.hh
+  interface_popup_fit_ios.hh
+  interface_tabs_ios.hh
+  interface_swipe_rules_ios.hh
+  ../include/UI_swipe_ios.hh
+  interface_dropdown_button_ios.hh
+  interface_dropdown_icons_ios.hh
+  interface_dropdown_ios.hh
+  interface_icon_bar_ios.hh
+  interface_icons_ios.hh
+  interface_target_ios.hh
+  interface_text_button_ios.hh
+  interface_text_ios.hh
+  interface_tool_ios.hh
   regions/interface_regions_intern.hh
   view2d/view2d_intern.hh
 )

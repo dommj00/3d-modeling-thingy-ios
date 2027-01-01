@@ -330,9 +330,9 @@ class GhostVirtualPointerIntegrationTests(unittest.TestCase):
         handler = source[
             source.rindex("- (void)beginLeftDragFrom:"): source.rindex("- (void)handleTwoFingerHold:")
         ]
-        self.assertIn("button(GHOST_kButtonMaskLeft, true", handler)
+        self.assertRegex(handler, r"button\(GHOST_kButtonMaskLeft,\s+true")
         self.assertIn("moveRelativeTo", handler)
-        self.assertIn("button(GHOST_kButtonMaskLeft, false", handler)
+        self.assertRegex(handler, r"button\(GHOST_kButtonMaskLeft,\s+false")
 
     def test_two_finger_hold_is_right_drag_at_virtual_cursor(self) -> None:
         source = WINDOW_SOURCE.read_text()

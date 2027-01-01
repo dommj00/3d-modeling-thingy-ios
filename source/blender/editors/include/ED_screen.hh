@@ -346,6 +346,11 @@ void ED_screens_init(bContext *C, Main *bmain, wmWindowManager *wm);
  * Only for edge lines between areas.
  */
 void ED_screen_draw_edges(wmWindow *win);
+/**
+ * iPad only: a press on the layers panel's right edge, or its handle, starts resizing the panel.
+ * eturn true when the press was taken.
+ */
+bool ED_screen_panel_press_ios(bContext *C, wmWindow *win, const wmEvent *event);
 
 /**
  * Make this screen usable.

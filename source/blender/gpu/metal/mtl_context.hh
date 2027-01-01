@@ -7,6 +7,8 @@
  */
 #pragma once
 
+#include "BLI_build_config.hh"
+
 #include "gpu_context_private.hh"
 
 #include "GPU_common_types.hh"
@@ -463,6 +465,9 @@ class MTLCommandBufferManager {
  public:
   /* Counter for all active command buffers. */
   static volatile std::atomic<int> num_active_cmd_bufs_in_system;
+#if OS_IOS
+  std::atomic<int> failure_count_ios = 0;
+#endif
 
  private:
   /* Associated Context and properties. */

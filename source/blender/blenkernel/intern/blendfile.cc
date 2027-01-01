@@ -63,6 +63,7 @@
 #include "BKE_scene.hh"
 #include "BKE_screen.hh"
 #include "BKE_studiolight.h"
+#include "BKE_theme_ios.hh"
 #include "BKE_undo_system.hh"
 #include "BKE_workspace.hh"
 
@@ -70,6 +71,8 @@
 #include "BLO_readfile.hh"
 #include "BLO_userdef_default.h"
 #include "BLO_writefile.hh"
+
+#include "blendfile_ios.hh"
 
 #include "RE_pipeline.h"
 
@@ -1488,6 +1491,10 @@ static UserDef *blendfile_userdef_take_valid(BlendFileData *bfd)
     MEM_delete(userdef);
     return nullptr;
   }
+  userdef_load_ui_default_ios(userdef);
+#if OS_IOS
+  bke::theme_ios::apply_once(*userdef, userdef->themes.first(), U_theme_default);
+#endif
   return userdef;
 }
 
@@ -1545,6 +1552,7 @@ UserDef *BKE_blendfile_userdef_from_defaults()
 #ifdef BLENDER_PLATFORM_DEFAULT_UI_SCALE
   userdef->ui_scale = BLENDER_PLATFORM_DEFAULT_UI_SCALE;
 #endif
+  userdef_load_ui_default_ios(userdef);
 
   /* Add-ons. */
   {
@@ -1571,6 +1579,9 @@ UserDef *BKE_blendfile_userdef_from_defaults()
     memcpy(btheme, &U_theme_default, sizeof(*btheme));
 
     BLI_addtail(&userdef->themes, btheme);
+#if OS_IOS
+    bke::theme_ios::apply_once(*userdef, btheme, U_theme_default);
+#endif
   }
 
 #ifdef WITH_PYTHON_SECURITY

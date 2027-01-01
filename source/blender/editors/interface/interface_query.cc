@@ -24,6 +24,7 @@
 #include "RNA_access.hh"
 
 #include "interface_intern.hh"
+#include "interface_tool_ios.hh"
 
 #include "UI_abstract_view.hh"
 
@@ -159,6 +160,11 @@ bool but_is_tool(const Button *but)
     if (but->optype == g_ot_tool_set_by_id) {
       return true;
     }
+#if OS_IOS
+    if (tool_is_action_ios(but)) {
+      return true;
+    }
+#endif
   }
   return false;
 }

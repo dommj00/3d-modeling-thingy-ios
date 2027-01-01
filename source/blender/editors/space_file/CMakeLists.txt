@@ -6,6 +6,7 @@ set(INC
   ../asset
   ../include
   ../../makesrna
+  ../../../../intern/ghost
 
   # RNA_prototypes.hh
   ${CMAKE_BINARY_DIR}/source/blender/makesrna
@@ -22,6 +23,9 @@ set(SRC
   file_draw.cc
   file_indexer.cc
   file_ops.cc
+  file_places_ios.cc
+  file_recent_ios.cc
+  file_screen_ios.cc
   file_panels.cc
   file_utils.cc
   filelist/filelist.cc

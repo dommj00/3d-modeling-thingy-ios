@@ -11,6 +11,10 @@
 
 #include <cmath>
 
+/** The round button with Help, Shift, Ctrl, Alt, Cmd, Esc and Return. Off unless turned on. */
+bool GHOST_IOSKeys_shown();
+void GHOST_IOSKeys_setShown(bool shown);
+
 /** The stored choice, shared by every window. */
 bool GHOST_IOSTouchMode_enabled();
 void GHOST_IOSTouchMode_setEnabled(bool enabled);

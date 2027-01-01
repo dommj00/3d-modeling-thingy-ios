@@ -37,9 +37,15 @@
 
 #include "ED_asset_shelf.hh"
 #include "ED_buttons.hh"
+#include "ED_buttons_ios.hh"
+#include "ED_file_screen_ios.hh"
+#include "ED_icon_bar_ios.hh"
 #include "ED_image.hh"
 #include "ED_ime.hh"
+#include "ED_outliner_ios.hh"
+#include "ED_toolbar_ios.hh"
 #include "ED_screen.hh"
+#include "ED_sidebar_ios.hh"
 #include "ED_screen_types.hh"
 #include "ED_space_api.hh"
 #include "ED_time_scrub_ui.hh"
@@ -60,11 +66,15 @@
 #include "UI_interface.hh"
 #include "UI_interface_c.hh"
 #include "UI_interface_icons.hh"
+#include "UI_swipe_ios.hh"
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
 #include "UI_view2d.hh"
 
 #include "screen_intern.hh"
+#include "screen_character_mode_ios.hh"
+#include "screen_layers_panel_ios.hh"
+#include "screen_panel_handle_ios.hh"
 
 namespace blender {
 
@@ -260,6 +270,11 @@ static void draw_azone_arrow(float x1, float y1, float x2, float y2, AZEdge edge
 
 static void region_draw_azone_tab_arrow(ScrArea *area, ARegion *region, AZone *az)
 {
+#if OS_IOS
+  if (ED_sidebar_arrow_draw_ios(area, az->region, az)) {
+    return;
+  }
+#endif
   GPU_blend(GPU_BLEND_ALPHA);
 
   /* add code to draw region hidden as 'too small' */
@@ -324,7 +339,7 @@ static void region_draw_azones(ScrArea *area, ARegion *region)
       else if (az.type == AZONE_REGION) {
         if (az.region && !(az.region->flag & RGN_FLAG_POLL_FAILED)) {
           /* only display tab or icons when the region is hidden */
-          if (az.region->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL)) {
+          if (ED_region_flag_ios(az.region) & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL)) {
             region_draw_azone_tab_arrow(area, region, &az);
           }
         }
@@ -579,6 +594,9 @@ void ED_region_do_draw(bContext *C, ARegion *region)
 #endif
 
   ED_region_draw_cb_draw(C, region, REGION_DRAW_POST_PIXEL);
+#if OS_IOS
+  ui::swipe_region_draw_ios(region);
+#endif
 
   region_draw_azones(area, region);
 
@@ -1347,6 +1365,11 @@ static void region_azone_edge(const ScrArea *area, AZone *az, const ARegion *reg
 /* region already made zero sized, in shape of edge */
 static void region_azone_tab_plus(ScrArea *area, AZone *az, ARegion *region)
 {
+#if OS_IOS
+  if (ED_sidebar_arrow_ios(area, region, az)) {
+    return;
+  }
+#endif
   float edge_offset = 1.0f;
   const float tab_size_x = 1.0f * U.widget_unit;
   const float tab_size_y = 0.5f * U.widget_unit;
@@ -1402,7 +1425,7 @@ static bool region_azone_edge_poll(const ScrArea *area,
     return false;
   }
 
-  const bool is_hidden = (region->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL));
+  const bool is_hidden = (ED_region_flag_ios(region) & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL));
 
   if (is_hidden && is_fullscreen) {
     return false;
@@ -1431,7 +1454,7 @@ static void region_azone_edge_init(ScrArea *area,
                                    AZEdge edge,
                                    const bool is_fullscreen)
 {
-  const bool is_hidden = (region->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL));
+  const bool is_hidden = (ED_region_flag_ios(region) & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL));
 
   if (!region_azone_edge_poll(area, region, is_fullscreen)) {
     return;
@@ -1508,6 +1531,12 @@ static void region_azones_add_edge(ScrArea *area,
 
 static void region_azones_add(const bScreen *screen, ScrArea *area, ARegion *region)
 {
+#if OS_IOS
+  if (ED_file_screen_area_ios(area)) {
+    return;
+  }
+#endif
+
   const bool is_fullscreen = screen->state == SCREENFULL;
 
   /* Only display tab or icons when the header region is hidden
@@ -1559,7 +1588,7 @@ static int rct_fits(const rcti *rect, const eScreenAxis dir_axis, int size)
  * updated. */
 static bool region_is_hidden(const ARegion *region)
 {
-  if (region->flag & RGN_FLAG_HIDDEN) {
+  if (ED_region_flag_ios(region) & RGN_FLAG_HIDDEN) {
     return true;
   }
   if (region->alignment & RGN_ALIGN_HIDE_WITH_PREV) {
@@ -1783,6 +1812,33 @@ static void region_rect_recursive(
                 (region->sizey > 1 ? region->sizey + 0.5f : region->runtime->type->prefsizey);
   }
 
+#if OS_IOS
+  /* The tabs of the Properties editor may be a grid at the top. Only the placement changes, what
+   * is saved in the region stays as it is. */
+  const int tabs_grid_height = is_hidden ? 0 :
+                                           ED_buttons_tabs_grid_height_ios(area, region);
+  const short saved_size[2] = {region->sizex, region->sizey};
+  if (tabs_grid_height > 0) {
+    alignment = RGN_ALIGN_TOP;
+    prefsizey = tabs_grid_height;
+  }
+  /* The header of the Outliner may have more than one row. */
+  const int outliner_header_height = is_hidden ? 0 : ED_outliner_header_height_ios(area, region);
+  if (outliner_header_height > 0) {
+    prefsizey = outliner_header_height;
+  }
+  const int icon_bar_height = ED_icon_bar_region_height_ios(area);
+  if (icon_bar_height > 0) {
+    prefsizey = icon_bar_height;
+  }
+  prefsizex = ED_toolbar_width_ios(area, region, prefsizex);
+  prefsizex = ED_sidebar_width_ios(area, region, prefsizex);
+  ED_file_screen_region_size_ios(area, region, &prefsizex, &prefsizey);
+  if (ED_file_screen_region_overlap_ios(area, region)) {
+    region->overlap = true;
+  }
+#endif
+
   if (is_hidden || (region->flag & RGN_FLAG_POLL_FAILED)) {
     /* hidden is user flag */
   }
@@ -1911,7 +1967,12 @@ static void region_rect_recursive(
                                  1.0f;
         const int tab_auto_snap_width = (UI_PANEL_CATEGORY_MIN_WIDTH + ui::PANEL_MIN_DRAW_WIDTH) *
                                         UI_SCALE_FAC / aspect;
-        if (prefsizex < tab_auto_snap_width) {
+        bool snap = prefsizex < tab_auto_snap_width;
+#if OS_IOS
+        /* The sidebar with only its tabs is narrower than this. */
+        snap = snap && !ED_sidebar_tabs_only_ios(region);
+#endif
+        if (snap) {
           prefsizex = UI_PANEL_CATEGORY_MIN_WIDTH * UI_SCALE_FAC / aspect;
         }
       }
@@ -2020,6 +2081,17 @@ static void region_rect_recursive(
     }
   }
 
+#if OS_IOS
+  if (!is_hidden && !(region->flag & RGN_FLAG_POLL_FAILED)) {
+    ED_toolbar_place_ios(area, region, alignment, overlap_remainder);
+  }
+  ED_sidebar_place_ios(area,
+                       region,
+                       alignment,
+                       overlap_remainder,
+                       is_hidden || (region->flag & RGN_FLAG_POLL_FAILED));
+#endif
+
   /* for speedup */
   region->winx = BLI_rcti_size_x(&region->winrct) + 1;
   region->winy = BLI_rcti_size_y(&region->winrct) + 1;
@@ -2037,6 +2109,22 @@ static void region_rect_recursive(
   if (region->winy > 1) {
     region->sizey = (region->winy + 0.5f) / UI_SCALE_FAC;
   }
+#if OS_IOS
+  if (tabs_grid_height > 0 || outliner_header_height > 0 || region->regiontype == RGN_TYPE_TOOLS ||
+      (area->spacetype == SPACE_VIEW3D && region->regiontype == RGN_TYPE_UI && region->overlap))
+  {
+    region->sizex = saved_size[0];
+    region->sizey = saved_size[1];
+  }
+  if (icon_bar_height > 0) {
+    region->sizey = saved_size[1];
+  }
+  if (ED_file_screen_area_ios(area)) {
+    /* The file screen places its regions itself, what is saved stays. */
+    region->sizex = saved_size[0];
+    region->sizey = saved_size[1];
+  }
+#endif
 
   /* exception for multiple overlapping regions on same spot */
   if (region->overlap && (alignment != RGN_ALIGN_FLOAT)) {
@@ -2118,6 +2206,10 @@ static void area_calc_totrct(const bScreen *screen, ScrArea *area, const rcti *w
   area->totrct.ymin = area->v1->vec.y;
   area->totrct.ymax = area->v2->vec.y;
 
+  if (screen_character_mode_place_ios(screen, area)) {
+    return;
+  }
+
   /* Scale down totrct by the border size on all sides not at window edges. */
   if (!ED_area_is_global(area) && screen->state != SCREENFULL && !(screen->temp) &&
       !screen->areabase.is_single())
@@ -2136,6 +2228,7 @@ static void area_calc_totrct(const bScreen *screen, ScrArea *area, const rcti *w
     else {
       area->totrct.ymax -= px_edge;
     }
+    screen_panel_handle_place_ios(screen, area);
   }
   /* Although the following asserts are correct they lead to a very unstable Blender.
    * And the asserts would fail even in 2.7x
@@ -2158,8 +2251,8 @@ static void area_calc_totrct(const bScreen *screen, ScrArea *area, const rcti *w
  */
 static void region_evaluate_visibility(ARegion *region)
 {
-  bool hidden = (region->flag & (RGN_FLAG_POLL_FAILED | RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL)) !=
-                0;
+  bool hidden = (ED_region_flag_ios(region) &
+                 (RGN_FLAG_POLL_FAILED | RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL)) != 0;
 
   if ((region->alignment & (RGN_SPLIT_PREV | RGN_ALIGN_HIDE_WITH_PREV)) && region->prev) {
     hidden = hidden || (region->prev->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL));
@@ -2298,6 +2391,10 @@ void ED_area_update_region_sizes(wmWindowManager *wm, wmWindow *win, ScrArea *ar
   rcti window_rect;
   WM_window_screen_rect_calc(win, &window_rect);
   area_calc_totrct(screen, area, &window_rect);
+  if (screen_character_mode_is_hidden_ios(area)) {
+    area->flag &= ~AREA_FLAG_REGION_SIZE_UPDATE;
+    return;
+  }
 
   /* region rect sizes */
   rcti rect = area->totrct;
@@ -2342,7 +2439,7 @@ static void area_init_type_fallback(ScrArea *area, eSpace_Type space_type)
 
   SpaceLink *sl = nullptr;
   for (SpaceLink &sl_iter : area->spacedata) {
-    if (sl_iter.spacetype == space_type) {
+    if (sl_iter.spacetype == space_type && !screen_layers_panel_is_hidden_space_ios(&sl_iter)) {
       sl = &sl_iter;
       break;
     }
@@ -2401,6 +2498,10 @@ void ED_area_init(bContext *C, const wmWindow *win, ScrArea *area)
 
   /* area sizes */
   area_calc_totrct(screen, area, &window_rect);
+  if (screen_character_mode_is_hidden_ios(area)) {
+    screen_character_mode_area_exit_ios(C, win, area);
+    return;
+  }
 
   area_regions_poll(C, screen, area);
 
@@ -2601,6 +2702,10 @@ void ED_region_visibility_change_update(bContext *C, ScrArea *area, ARegion *reg
 {
   const bool is_hidden = region->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_POLL_FAILED);
   const bool do_init = true;
+#if OS_IOS
+  ED_sidebar_shown_ios(area, region);
+#endif
+  screen_layers_panel_region_shown_ios(C, area, region);
   ED_region_visibility_change_update_ex(C, area, region, is_hidden, do_init);
 }
 
@@ -2985,7 +3090,7 @@ void ED_area_newspace(bContext *C, ScrArea *area, int type, const bool skip_regi
     /* check previously stored space */
     SpaceLink *sl = nullptr;
     for (SpaceLink &sl_iter : area->spacedata) {
-      if (sl_iter.spacetype == type) {
+      if (sl_iter.spacetype == type && !screen_layers_panel_is_hidden_space_ios(&sl_iter)) {
         sl = &sl_iter;
         break;
       }
@@ -3106,7 +3211,7 @@ static SpaceLink *area_get_prevspace(ScrArea *area)
   }
 
   /* If neither is found, we can just return to the regular previous one. */
-  return sl->next;
+  return screen_layers_panel_next_space_ios(sl);
 }
 
 void ED_area_prevspace(bContext *C, ScrArea *area)
@@ -3330,6 +3435,7 @@ static void ed_panel_draw(const bContext *C,
   ui::panel_header_buttons_end(panel);
 
   if (open || search_filter_active) {
+    const int panelspace = ED_toolbar_panel_space_ios(pt, style->panelspace);
     ui::LayoutType panelContext;
 
     /* panel context can either be toolbar region or normal panels region */
@@ -3347,9 +3453,9 @@ static void ed_panel_draw(const bContext *C,
         block,
         ui::LayoutDirection::Vertical,
         panelContext,
-        (pt->flag & PANEL_TYPE_LAYOUT_VERT_BAR) ? 0 : style->panelspace,
+        (pt->flag & PANEL_TYPE_LAYOUT_VERT_BAR) ? 0 : panelspace,
         0,
-        (pt->flag & PANEL_TYPE_LAYOUT_VERT_BAR) ? 0 : w - 2 * style->panelspace,
+        (pt->flag & PANEL_TYPE_LAYOUT_VERT_BAR) ? 0 : w - 2 * panelspace,
         em,
         0,
         style);
@@ -3366,10 +3472,10 @@ static void ed_panel_draw(const bContext *C,
 
     if (co.y != 0) {
       h = -co.y;
-      h += style->panelspace;
+      h += panelspace;
       if (!ends_with_layout_panel_header) {
         /* Last layout panel header ends together with the panel. */
-        h += style->panelspace;
+        h += panelspace;
       }
     }
   }
@@ -3452,6 +3558,11 @@ static const char *region_panels_collect_categories(ARegion *region,
   /* gather unique categories */
   for (LinkNode *pt_link = panel_types_stack; pt_link; pt_link = pt_link->next) {
     PanelType *pt = static_cast<PanelType *>(pt_link->link);
+#if OS_IOS
+    if (region->runtime->sidebar_ios && ED_sidebar_category_hidden_ios(pt->category)) {
+      continue;
+    }
+#endif
     if (pt->category[0]) {
       if (!ui::panel_category_find(region, pt->category)) {
         ui::panel_category_add(region, pt->category, pt->icon);
@@ -3580,6 +3691,9 @@ void ED_region_panels_layout_ex(const bContext *C,
   }
   if (use_category_tabs) {
     margin_x = category_tabs_width;
+#if OS_IOS
+    margin_x = ED_sidebar_margin_ios(region, margin_x);
+#endif
   }
 
   const int max_panel_width = round_fl_to_int(BLI_rctf_size_x(&v2d->cur)) - margin_x;
@@ -3598,6 +3712,11 @@ void ED_region_panels_layout_ex(const bContext *C,
   bool has_instanced_panel = false;
   for (LinkNode *pt_link = panel_types_stack; pt_link; pt_link = pt_link->next) {
     PanelType *pt = static_cast<PanelType *>(pt_link->link);
+#if OS_IOS
+    if (ED_sidebar_tabs_only_ios(region)) {
+      break;
+    }
+#endif
 
     if (pt->flag & PANEL_TYPE_INSTANCED) {
       has_instanced_panel = true;
@@ -3664,6 +3783,9 @@ void ED_region_panels_layout_ex(const bContext *C,
   /* align panels and return size */
   int x, y;
   ui::panels_end(C, region, &x, &y);
+#if OS_IOS
+  ED_sidebar_layout_done_ios(C, region, y);
+#endif
 
   if (category && region->runtime->search_filter != "") {
     for (Panel &panel : region->panels) {
@@ -3920,7 +4042,12 @@ void ED_region_panels_draw(const bContext *C, ARegion *region)
   const float aspect = BLI_rctf_size_y(&region->v2d.cur) /
                        (BLI_rcti_size_y(&region->v2d.mask) + 1);
 
-  if (region->alignment != RGN_ALIGN_FLOAT) {
+  if (region->alignment != RGN_ALIGN_FLOAT && !ED_toolbar_background_ios(C, region, TH_BACK)
+#if OS_IOS
+      && !ED_sidebar_background_ios(C, region)
+#endif
+  )
+  {
     ED_region_clear(C,
                     region,
                     (region->runtime->type->regionid == RGN_TYPE_PREVIEW) ? TH_PREVIEW_BACK :
@@ -3952,8 +4079,19 @@ void ED_region_panels_draw(const bContext *C, ARegion *region)
 
   /* Set in layout. */
   if (has_category_tabs && region->runtime->category) {
-    ui::panel_category_tabs_draw_all(C, region, region->runtime->category);
+#if OS_IOS
+    if (!ED_sidebar_tabs_draw_ios(C, region, region->runtime->category))
+#endif
+    {
+      ui::panel_category_tabs_draw_all(C, region, region->runtime->category);
+    }
   }
+#if OS_IOS
+  /* Both bars scroll without scroll bars, and the overflow shade would cover the gaps. */
+  if (ED_sidebar_is_bars_ios(region)) {
+    return;
+  }
+#endif
 
   /* scrollers */
   bool use_mask = false;
@@ -4017,6 +4155,13 @@ void ED_region_panels_init(wmWindowManager *wm, ARegion *region)
     region->v2d.scroll &= ~V2D_SCROLL_LEFT;
     region->v2d.scroll |= V2D_SCROLL_RIGHT;
   }
+
+#if OS_IOS
+  /* Here too: a size update after the layout runs this again. */
+  if (ED_toolbar_is_bar_ios(region) || ED_sidebar_is_bars_ios(region)) {
+    region->v2d.scroll &= ~(V2D_SCROLL_VERTICAL | V2D_SCROLL_HORIZONTAL);
+  }
+#endif
 
   wmKeyMap *keymap = WM_keymap_ensure(
       wm->runtime->defaultconf, "View2D Buttons List", SPACE_EMPTY, RGN_TYPE_WINDOW);
@@ -4753,6 +4898,10 @@ static void region_visible_rect_calc(ARegion *region, rcti *rect)
        * of jumping to the final size at the start or end of the animation. */
       rcti sibling_rect;
       ED_region_blend_rect(region_iter, &sibling_rect);
+      ED_toolbar_covered_rect_ios(region_iter, &sibling_rect);
+#if OS_IOS
+      ED_sidebar_covered_rect_ios(region_iter, &sibling_rect);
+#endif
 
       if (BLI_rcti_isect(rect, &sibling_rect, nullptr)) {
         int alignment = RGN_ALIGN_ENUM_FROM_MASK(region_iter->alignment);

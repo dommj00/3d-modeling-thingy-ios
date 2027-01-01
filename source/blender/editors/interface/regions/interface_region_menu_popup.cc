@@ -40,8 +40,12 @@
 
 #include "ED_screen.hh"
 
+#include "interface_dropdown_button_ios.hh"
 #include "interface_intern.hh"
+#include "../interface_report_ios.hh"
+#include "BLI_build_config.hh"
 #include "interface_regions_intern.hh"
+#include "interface_tool_ios.hh"
 
 namespace blender::ui {
 
@@ -232,9 +236,20 @@ static Block *block_func_POPUP(bContext *C, PopupBlockHandle *handle, void *arg_
   if (!pup->layout) {
     popup_menu_create_block(C, pup, pup->title, __func__);
 
+#if OS_IOS
+    if (view_target_is_gone_ios(C, handle)) {
+      pup->menu_func = nullptr;
+    }
+#endif
     if (pup->menu_func) {
       pup->block->handle = handle;
+#if OS_IOS
+      dropdown_header_ios(pup->block, pup->but, pup->slideout);
+#endif
       pup->menu_func(C, pup->layout);
+#if OS_IOS
+      dropdown_header_finish_ios(pup->block);
+#endif
       pup->block->handle = nullptr;
     }
 
@@ -263,6 +278,10 @@ static Block *block_func_POPUP(bContext *C, PopupBlockHandle *handle, void *arg_
   else {
     minwidth = UI_MENU_WIDTH_MIN;
   }
+
+#if OS_IOS
+  minwidth = dropdown_min_width_ios(pup->block, pup->but, minwidth);
+#endif
 
   /* Find block direction. */
   char direction;
@@ -345,6 +364,12 @@ static Block *block_func_POPUP(bContext *C, PopupBlockHandle *handle, void *arg_
     /* in rare cases this is needed since moving the popup
      * to be within the window bounds may move it away from the mouse,
      * This ensures we set an item to be active. */
+#if OS_IOS
+    /* A list of actions has no current one. */
+    if (but_activate && tool_is_action_ios(but_activate)) {
+      but_activate = nullptr;
+    }
+#endif
     if (but_activate) {
       ARegion *region = CTX_wm_region(C);
       if (region && region->regiontype == RGN_TYPE_TOOLS && but_activate->block &&
@@ -582,7 +607,13 @@ void popup_menu_reports(bContext *C, ReportList *reports)
     }
 
     /* split each newline into a label */
+#if OS_IOS
+    const std::string wrapped = report_wrap_ios(C, report.message);
+    msg = wrapped.c_str();
+    report_popup_shown_ios(report.message);
+#else
     msg = report.message;
+#endif
     icon = icon_from_report_type(report.type);
     do {
       char buf[UI_MAX_DRAW_STR];

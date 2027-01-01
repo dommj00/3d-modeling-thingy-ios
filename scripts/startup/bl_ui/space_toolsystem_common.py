@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import bpy
+from bl_ui import space_toolsystem_ios
 from bpy.types import (
     Menu,
 )
@@ -595,12 +596,14 @@ class ToolSelectPanelHelper:
 
     @staticmethod
     def _layout_generator_single_column(layout, scale_y):
-        col = layout.column(align=True)
+        # Separate buttons on the iPad.
+        align = not space_toolsystem_ios.IS_IOS
+        col = layout.column(align=align)
         col.scale_y = scale_y
         is_sep = False
         while True:
             if is_sep is True:
-                col = layout.column(align=True)
+                col = layout.column(align=align)
                 col.scale_y = scale_y
             elif is_sep is None:
                 yield None
@@ -660,7 +663,9 @@ class ToolSelectPanelHelper:
         )
         width_scale = region.width * view2d_scale / system.ui_scale
 
-        if width_scale > 120.0:
+        text_width_min = space_toolsystem_ios.TEXT_WIDTH_MIN if space_toolsystem_ios.IS_IOS else 120.0
+
+        if width_scale > text_width_min:
             show_text = True
             column_count = 1
         else:
@@ -697,6 +702,9 @@ class ToolSelectPanelHelper:
             ToolSelectPanelHelper._tool_active_from_context(context, space_type),
             "idname", None,
         )
+
+        if space_toolsystem_ios.IS_IOS and detect_layout:
+            scale_y = space_toolsystem_ios.TOOL_SCALE_Y
 
         if detect_layout:
             ui_gen, show_text = cls._layout_generator_detect_from_region(layout, context.region, scale_y)
@@ -744,7 +752,7 @@ class ToolSelectPanelHelper:
             if use_menu:
                 sub.operator_menu_hold(
                     "wm.tool_set_by_id",
-                    text=item.label if show_text else "",
+                    text=space_toolsystem_ios.tool_label(item) if show_text else "",
                     depress=is_active,
                     menu="WM_MT_toolsystem_submenu",
                     icon_value=icon_value,
@@ -752,10 +760,13 @@ class ToolSelectPanelHelper:
             else:
                 sub.operator(
                     "wm.tool_set_by_id",
-                    text=item.label if show_text else "",
+                    text=space_toolsystem_ios.tool_label(item) if show_text else "",
                     depress=is_active,
                     icon_value=icon_value,
                 ).name = item.idname
+
+        if detect_layout:
+            space_toolsystem_ios.draw_actions(ui_gen, context, show_text)
         # Signal to finish any remaining layout edits.
         ui_gen.send(None)
 
@@ -983,6 +994,10 @@ class WM_MT_toolsystem_submenu(Menu):
     def draw(self, context):
         layout = self.layout
         layout.scale_y = 2.0
+        if space_toolsystem_ios.IS_IOS:
+            # Compact tiles, icon above name, the same as the tool bar.
+            layout.scale_y = space_toolsystem_ios.TOOL_SCALE_Y
+            layout.ui_units_x = space_toolsystem_ios.SUBMENU_WIDTH
 
         _cls, item_group = self._tool_group_from_button(context)
         if item_group is None:
@@ -997,7 +1012,7 @@ class WM_MT_toolsystem_submenu(Menu):
             icon_value = ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon)
             layout.operator(
                 "wm.tool_set_by_id",
-                text=item.label,
+                text=space_toolsystem_ios.tool_label(item),
                 icon_value=icon_value,
             ).name = item.idname
 
@@ -1260,6 +1275,7 @@ def _keymap_from_item(context, item):
 
 classes = (
     WM_MT_toolsystem_submenu,
+    *space_toolsystem_ios.classes,
 )
 
 if __name__ == "__main__":  # only for live edit.

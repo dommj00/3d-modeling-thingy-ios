@@ -18,6 +18,8 @@
 #include "BLI_string.hh"
 
 #include "BLT_translation.hh"
+#include "ED_file_places_ios.hh"
+#include "GHOST_IOSPlainPath.hh"
 #include "UI_resources.hh"
 
 #include "WM_api.hh"
@@ -40,6 +42,9 @@ static NSMutableDictionary<NSString *, NSURL *> *g_security_scoped_urls = nil;
  * belongs to the main thread and never resolves bookmarks during a redraw. */
 static dispatch_queue_t g_file_location_queue = nullptr;
 static NSMutableDictionary<NSString *, NSURL *> *g_file_location_urls = nil;
+/* The folders that a file could be created in, also for the main thread. */
+static NSMutableSet<NSString *> *g_file_location_writable = nil;
+static bool g_file_locations_restored = false;
 static NSObject *g_file_location_observer = nil;
 static bool g_file_locations_stopping = false;
 
@@ -105,6 +110,8 @@ static void IOS_stop_accessing_file_locations()
   }
   [g_file_location_urls release];
   g_file_location_urls = nil;
+  [g_file_location_writable release];
+  g_file_location_writable = nil;
   /* Do not wait for an unavailable provider at exit. Process termination also
    * releases security scopes if this cleanup cannot run before exit completes. */
   dispatch_async(g_file_location_queue, ^{
@@ -199,6 +206,8 @@ static void IOS_insert_file_location(blender::FSMenu *fsmenu, NSURL *url)
 static void IOS_publish_file_location(NSURL *url)
 {
   os_log(IOS_file_access_log(), "Scheduling folder publication on the main thread");
+  /* Tried here: a provider can be slow to answer. */
+  const bool writable = blender::ED_file_place_probe_ios(url.path.UTF8String);
   /* A copied dispatch block retains the granted URL until the main thread has
    * consumed it. Do not capture an FSMenu or a file-browser window across I/O. */
   dispatch_async(dispatch_get_main_queue(), ^{
@@ -210,6 +219,12 @@ static void IOS_publish_file_location(NSURL *url)
       return;
     }
     g_file_location_urls[key] = url;
+    if (writable) {
+      [g_file_location_writable addObject:key];
+    }
+    else {
+      [g_file_location_writable removeObject:key];
+    }
     IOS_insert_file_location(blender::ED_fsmenu_get(), url);
     blender::WM_main_add_notifier(NC_SPACE | ND_SPACE_FILE_PARAMS, nullptr);
     os_log(IOS_file_access_log(), "Folder publication completed");
@@ -279,6 +294,7 @@ static void IOS_ensure_file_location_observer()
 
   g_security_scoped_urls = [[NSMutableDictionary alloc] init];
   g_file_location_urls = [[NSMutableDictionary alloc] init];
+  g_file_location_writable = [[NSMutableSet alloc] init];
   g_file_location_queue = dispatch_queue_create("org.blender.ios.file-locations",
                                                 DISPATCH_QUEUE_SERIAL);
   g_file_location_observer = [[BlenderIOSFileLocationObserver alloc] init];
@@ -290,11 +306,50 @@ static void IOS_ensure_file_location_observer()
   dispatch_async(g_file_location_queue, ^{
     @autoreleasepool {
       IOS_restore_file_locations();
+      /* After the publications above, which went to the main queue first. */
+      dispatch_async(dispatch_get_main_queue(), ^{
+        g_file_locations_restored = true;
+      });
     }
   });
 }
 
 namespace blender {
+
+void ED_file_places_restore_ios()
+{
+  IOS_ensure_file_location_observer();
+}
+
+bool ED_file_places_restored_ios()
+{
+  return g_file_locations_restored;
+}
+
+std::vector<IOSGrantedFolder> ED_fsmenu_ios_granted_folders()
+{
+  std::vector<IOSGrantedFolder> folders;
+  for (NSString *key in [g_file_location_urls.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+    NSURL *url = g_file_location_urls[key];
+    const char *path = url.path.UTF8String;
+    const char *name = url.lastPathComponent.UTF8String;
+    if (path && path[0]) {
+      folders.push_back({path, name ? name : "", [g_file_location_writable containsObject:key] == YES});
+    }
+  }
+  return folders;
+}
+
+void ED_file_place_set_writable_ios(const char *dir)
+{
+  const std::string given = GHOST_IOS_plainPath(dir);
+  for (NSString *key in g_file_location_urls) {
+    const char *path = g_file_location_urls[key].path.UTF8String;
+    if (path && GHOST_IOS_plainPath(path) == given) {
+      [g_file_location_writable addObject:key];
+    }
+  }
+}
 
 void fsmenu_read_system(FSMenu *fsmenu, int read_bookmarks)
 {

@@ -154,6 +154,7 @@ set(SRC
   GPU_compute.hh
   GPU_context.hh
   GPU_debug.hh
+  GPU_failure_ios.hh
   GPU_format.hh
   GPU_framebuffer.hh
   GPU_immediate.hh
@@ -423,6 +424,7 @@ set(METAL_SRC
   metal/mtl_command_buffer.mm
   metal/mtl_context.mm
   metal/mtl_debug.mm
+  metal/mtl_failure_ios.mm
   metal/mtl_framebuffer.mm
   metal/mtl_immediate.mm
   metal/mtl_index_buffer.mm
@@ -451,6 +453,7 @@ set(METAL_SRC
   metal/mtl_common.hh
   metal/mtl_context.hh
   metal/mtl_debug.hh
+  metal/mtl_failure_ios.hh
   metal/mtl_framebuffer.hh
   metal/mtl_immediate.hh
   metal/mtl_index_buffer.hh

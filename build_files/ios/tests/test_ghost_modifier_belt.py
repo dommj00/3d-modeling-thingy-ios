@@ -315,56 +315,31 @@ class GhostModifierBeltIntegrationTests(unittest.TestCase):
         self.assertIn("intern/GHOST_IOSModifierBelt.hh", cmake)
         self.assertIn("intern/GHOST_IOSModifierBelt.mm", cmake)
 
-    def test_belt_keys_expose_state_for_ui_tests(self) -> None:
+    def test_keys_expose_state_for_ui_tests(self) -> None:
         source = BELT_SOURCE.read_text()
         for identifier in (
             "blender_modifier_belt",
-            "blender_modifier_belt_handle",
+            "blender_keys_button",
             "blender_modifier_shift",
             "blender_modifier_control",
             "blender_modifier_alt",
-            "blender_modifier_command",
-            "blender_touch_mode",
-            "blender_help",
+            "blender_key_undo",
+            "blender_key_escape",
+            "blender_key_return",
         ):
             self.assertIn(identifier, source)
         self.assertIn("accessibilityValue", source)
 
-    def test_command_key_sends_blenders_os_key(self) -> None:
-        source = WINDOW_SOURCE.read_text()
-        mapping = source[source.index("static GHOST_TModifierKey IOS_belt_modifier_key(") :]
-        mapping = mapping[: mapping.index("\n}\n")]
-        self.assertIn("case GHOST_IOSModifier::Command:\n      return GHOST_kModifierKeyLeftOS;",
-                      mapping)
-        self.assertIn('@"command", @"Cmd", @"blender_modifier_command"', BELT_SOURCE.read_text())
-
     def test_escape_and_return_keys_send_their_hardware_keys(self) -> None:
-        belt = BELT_SOURCE.read_text()
-        self.assertIn('{GHOST_IOSBeltKey::Escape, @"escape", @"Esc", @"blender_key_escape"', belt)
-        self.assertIn('{GHOST_IOSBeltKey::Return, @"return", @"Return", @"blender_key_return"', belt)
         window = WINDOW_SOURCE.read_text()
         handler = window[window.index("- (void)modifierBeltActionKey:(GHOST_IOSBeltKey)key") :]
         handler = handler[: handler.index("\n}\n")]
         self.assertIn("GHOST_IOSBeltKey::Return ? GHOST_kKeyEnter : GHOST_kKeyEsc", handler)
         # A cancelled touch must still release the key Blender saw go down.
+        belt = BELT_SOURCE.read_text()
         cancel = belt[belt.index("- (void)cancelTracking\n{") :]
         cancel = cancel[: cancel.index("\n}\n")]
         self.assertIn("[self releaseActionKey];", cancel)
-
-    def test_help_opens_the_documentation_site(self) -> None:
-        site = (REPOSITORY / "docs-site" / "astro.config.mjs").read_text()
-        origin = site.split("site: '")[1].split("'")[0]
-        base = site.split("base: '")[1].split("'")[0]
-        belt = BELT_SOURCE.read_text()
-        self.assertIn(f'GHOST_IOSHelpURL = @"{origin}{base}/";', belt)
-        self.assertIn("openURL:[NSURL URLWithString:GHOST_IOSHelpURL]", belt)
-
-    def test_belt_moves_and_snaps_to_corners_and_remembers_the_corner(self) -> None:
-        source = BELT_SOURCE.read_text()
-        self.assertIn("UIPanGestureRecognizer", source)
-        self.assertIn("GHOST_IOSModifierBeltCorner", source)
-        self.assertIn("NSUserDefaults", source)
-        self.assertIn("safeAreaLayoutGuide", source)
 
     def test_belt_hides_while_a_hardware_keyboard_is_connected(self) -> None:
         source = BELT_SOURCE.read_text()

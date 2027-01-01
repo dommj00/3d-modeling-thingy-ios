@@ -24,6 +24,7 @@
 
 #include "BLI_fileops.hh"
 #include "BLI_fileops_types.hh"
+#include "BLI_build_config.hh"
 #include "BLI_listbase.hh"
 #include "BLI_math_color_c.hh"
 #include "BLI_math_vector_c.hh"
@@ -65,6 +66,7 @@
 #include "RNA_prototypes.hh"
 
 #include "ED_asset.hh"
+#include "ED_file_screen_ios.hh"
 #include "ED_fileselect.hh"
 #include "ED_screen.hh"
 
@@ -1447,11 +1449,21 @@ void file_draw_list(const bContext *C, ARegion *region)
   bool do_drag;
   uchar text_col[4];
   const uiWidgetColors wcol = ui::theme::theme_get()->tui.wcol_list_item;
-  const bool draw_columnheader = (params->display == FILE_VERTICALDISPLAY);
+  const bool draw_columnheader = (params->display == FILE_VERTICALDISPLAY)
+#if OS_IOS
+                                 && !ED_file_screen_ios(sfile)
+#endif
+      ;
   const float thumb_icon_aspect = std::min(64.0f / float(params->thumbnail_size), 4.0f);
 
   numfiles = filelist_files_ensure(files);
 
+#if OS_IOS
+  if (ED_file_screen_draw_background_ios(sfile, params, region)) {
+    /* The file screen draws its own. */
+  }
+  else
+#endif
   if (params->display != FILE_IMGDISPLAY) {
     draw_background(layout, v2d);
     draw_dividers(layout, v2d);
@@ -1531,6 +1543,13 @@ void file_draw_list(const bContext *C, ARegion *region)
     const bool is_selected = file_selflag & FILE_SEL_SELECTED;
     const bool is_highlighted = file_selflag & FILE_SEL_HIGHLIGHTED;
     copy_v4_v4_uchar(text_col, is_selected ? wcol.text_sel : wcol.text);
+#if OS_IOS
+    if (!(file_selflag & FILE_SEL_EDITING) &&
+        ED_file_screen_draw_row_ios(sfile, params, files, i, file, &tile_draw_rect, is_selected))
+    {
+      continue;
+    }
+#endif
 
     if (!(file_selflag & FILE_SEL_EDITING)) {
       BLI_assert(i == 0 || !FILENAME_IS_CURRPAR(file->relpath));

@@ -82,6 +82,7 @@
 #include "RNA_access.hh"
 
 #include "outliner_intern.hh"
+#include "outliner_rows_draw_ios.hh"
 #include "tree/tree_element.hh"
 #include "tree/tree_element_grease_pencil_node.hh"
 #include "tree/tree_element_id.hh"
@@ -106,7 +107,7 @@ static void outliner_tree_dimensions_impl(SpaceOutliner *space_outliner,
   for (TreeElement &te : *lb) {
     *width = std::max(*width, int(te.xend));
     if (height != nullptr) {
-      *height += UI_UNIT_Y;
+      *height += OL_ROW_HEIGHT;
     }
 
     TreeStoreElem *tselem = TREESTORE(&te);
@@ -1219,6 +1220,7 @@ static void outliner_draw_restrictbuts(ui::Block *block,
     int holdout;
   } restrict_offsets = {0};
   int restrict_column_offset = 0;
+  const int column_width = outliner_column_width(space_outliner);
 
   /* This will determine the order of drawing from RIGHT to LEFT. */
   if (ELEM(space_outliner->outlinevis, SO_VIEW_LAYER, SO_SCENES)) {
@@ -1229,31 +1231,32 @@ static void outliner_draw_restrictbuts(ui::Block *block,
   }
   if (space_outliner->outlinevis == SO_VIEW_LAYER) {
     if (space_outliner->show_restrict_flags & SO_RESTRICT_INDIRECT_ONLY) {
-      restrict_offsets.indirect_only = (++restrict_column_offset) * UI_UNIT_X + V2D_SCROLL_WIDTH;
+      restrict_offsets.indirect_only = (++restrict_column_offset) * column_width +
+                                       OUTLINER_SCROLLBAR_SPACE;
     }
     if (space_outliner->show_restrict_flags & SO_RESTRICT_HOLDOUT) {
-      restrict_offsets.holdout = (++restrict_column_offset) * UI_UNIT_X + V2D_SCROLL_WIDTH;
+      restrict_offsets.holdout = (++restrict_column_offset) * column_width + OUTLINER_SCROLLBAR_SPACE;
     }
   }
   if (space_outliner->show_restrict_flags & SO_RESTRICT_RENDER) {
-    restrict_offsets.render = (++restrict_column_offset) * UI_UNIT_X + V2D_SCROLL_WIDTH;
+    restrict_offsets.render = (++restrict_column_offset) * column_width + OUTLINER_SCROLLBAR_SPACE;
   }
   if (space_outliner->show_restrict_flags & SO_RESTRICT_VIEWPORT) {
-    restrict_offsets.viewport = (++restrict_column_offset) * UI_UNIT_X + V2D_SCROLL_WIDTH;
+    restrict_offsets.viewport = (++restrict_column_offset) * column_width + OUTLINER_SCROLLBAR_SPACE;
   }
   if (space_outliner->show_restrict_flags & SO_RESTRICT_HIDE) {
-    restrict_offsets.hide = (++restrict_column_offset) * UI_UNIT_X + V2D_SCROLL_WIDTH;
+    restrict_offsets.hide = (++restrict_column_offset) * column_width + OUTLINER_SCROLLBAR_SPACE;
   }
   if (space_outliner->show_restrict_flags & SO_RESTRICT_SELECT) {
-    restrict_offsets.select = (++restrict_column_offset) * UI_UNIT_X + V2D_SCROLL_WIDTH;
+    restrict_offsets.select = (++restrict_column_offset) * column_width + OUTLINER_SCROLLBAR_SPACE;
   }
   if (space_outliner->outlinevis == SO_VIEW_LAYER &&
       space_outliner->show_restrict_flags & SO_RESTRICT_ENABLE)
   {
-    restrict_offsets.enable = (++restrict_column_offset) * UI_UNIT_X + V2D_SCROLL_WIDTH;
+    restrict_offsets.enable = (++restrict_column_offset) * column_width + OUTLINER_SCROLLBAR_SPACE;
   }
 
-  BLI_assert((restrict_column_offset * UI_UNIT_X + V2D_SCROLL_WIDTH) ==
+  BLI_assert((restrict_column_offset * column_width + OUTLINER_SCROLLBAR_SPACE) ==
              outliner_right_columns_width(space_outliner));
 
   /* Create buttons. */
@@ -1263,7 +1266,7 @@ static void outliner_draw_restrictbuts(ui::Block *block,
     TreeStoreElem *tselem = TREESTORE(&te);
     RestrictPropertiesActive props_active = props_active_parent;
 
-    if (te.ys + 2 * UI_UNIT_Y >= region->v2d.cur.ymin && te.ys <= region->v2d.cur.ymax) {
+    if (te.ys + 2 * OL_ROW_HEIGHT >= region->v2d.cur.ymin && te.ys <= region->v2d.cur.ymax) {
       if (tselem->type == TSE_R_LAYER &&
           ELEM(space_outliner->outlinevis, SO_SCENES, SO_VIEW_LAYER))
       {
@@ -1277,8 +1280,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                ICON_RESTRICT_RENDER_OFF,
                                int(region->v2d.cur.xmax - restrict_offsets.render),
                                te.ys,
-                               UI_UNIT_X,
-                               UI_UNIT_Y,
+                               column_width,
+                               OL_ROW_HEIGHT,
                                &layer->flag,
                                0,
                                0,
@@ -1308,8 +1311,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                     ICON_NONE,
                                     int(region->v2d.cur.xmax - restrict_offsets.hide),
                                     te.ys,
-                                    UI_UNIT_X,
-                                    UI_UNIT_Y,
+                                    column_width,
+                                    OL_ROW_HEIGHT,
                                     &base_ptr,
                                     props.base_hide_viewport,
                                     -1,
@@ -1332,8 +1335,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                   ICON_NONE,
                                   int(region->v2d.cur.xmax - restrict_offsets.select),
                                   te.ys,
-                                  UI_UNIT_X,
-                                  UI_UNIT_Y,
+                                  column_width,
+                                  OL_ROW_HEIGHT,
                                   &ptr,
                                   props.object_hide_select,
                                   -1,
@@ -1355,8 +1358,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                   ICON_NONE,
                                   int(region->v2d.cur.xmax - restrict_offsets.viewport),
                                   te.ys,
-                                  UI_UNIT_X,
-                                  UI_UNIT_Y,
+                                  column_width,
+                                  OL_ROW_HEIGHT,
                                   &ptr,
                                   props.object_hide_viewport,
                                   -1,
@@ -1377,8 +1380,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                   ICON_NONE,
                                   int(region->v2d.cur.xmax - restrict_offsets.render),
                                   te.ys,
-                                  UI_UNIT_X,
-                                  UI_UNIT_Y,
+                                  column_width,
+                                  OL_ROW_HEIGHT,
                                   &ptr,
                                   props.object_hide_render,
                                   -1,
@@ -1401,8 +1404,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                     ICON_NONE,
                                     int(region->v2d.cur.xmax - restrict_offsets.holdout),
                                     te.ys,
-                                    UI_UNIT_X,
-                                    UI_UNIT_Y,
+                                    column_width,
+                                    OL_ROW_HEIGHT,
                                     &ptr,
                                     props.object_holdout,
                                     -1,
@@ -1424,8 +1427,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                       ICON_NONE,
                                       int(region->v2d.cur.xmax - restrict_offsets.indirect_only),
                                       te.ys,
-                                      UI_UNIT_X,
-                                      UI_UNIT_Y,
+                                      column_width,
+                                      OL_ROW_HEIGHT,
                                       &ptr,
                                       props.object_indirect_only,
                                       -1,
@@ -1458,8 +1461,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                   ICON_NONE,
                                   int(region->v2d.cur.xmax - restrict_offsets.hide),
                                   te.ys,
-                                  UI_UNIT_X,
-                                  UI_UNIT_Y,
+                                  column_width,
+                                  OL_ROW_HEIGHT,
                                   &ptr,
                                   props.constraint_enable,
                                   -1,
@@ -1483,8 +1486,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                   ICON_NONE,
                                   int(region->v2d.cur.xmax - restrict_offsets.viewport),
                                   te.ys,
-                                  UI_UNIT_X,
-                                  UI_UNIT_Y,
+                                  column_width,
+                                  OL_ROW_HEIGHT,
                                   &ptr,
                                   props.modifier_show_viewport,
                                   -1,
@@ -1503,8 +1506,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                   ICON_NONE,
                                   int(region->v2d.cur.xmax - restrict_offsets.render),
                                   te.ys,
-                                  UI_UNIT_X,
-                                  UI_UNIT_Y,
+                                  column_width,
+                                  OL_ROW_HEIGHT,
                                   &ptr,
                                   props.modifier_show_render,
                                   -1,
@@ -1530,8 +1533,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                   ICON_NONE,
                                   int(region->v2d.cur.xmax - restrict_offsets.viewport),
                                   te.ys,
-                                  UI_UNIT_X,
-                                  UI_UNIT_Y,
+                                  column_width,
+                                  OL_ROW_HEIGHT,
                                   &ptr,
                                   props.bone_hide_viewport,
                                   -1,
@@ -1552,8 +1555,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                ICON_RESTRICT_SELECT_OFF,
                                int(region->v2d.cur.xmax - restrict_offsets.select),
                                te.ys,
-                               UI_UNIT_X,
-                               UI_UNIT_Y,
+                               column_width,
+                               OL_ROW_HEIGHT,
                                &bone->flag,
                                0,
                                0,
@@ -1575,8 +1578,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                ICON_RESTRICT_VIEW_OFF,
                                int(region->v2d.cur.xmax - restrict_offsets.viewport),
                                te.ys,
-                               UI_UNIT_X,
-                               UI_UNIT_Y,
+                               column_width,
+                               OL_ROW_HEIGHT,
                                &ebone->flag,
                                0,
                                0,
@@ -1594,8 +1597,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                ICON_RESTRICT_SELECT_OFF,
                                int(region->v2d.cur.xmax - restrict_offsets.select),
                                te.ys,
-                               UI_UNIT_X,
-                               UI_UNIT_Y,
+                               column_width,
+                               OL_ROW_HEIGHT,
                                &ebone->flag,
                                0,
                                0,
@@ -1617,8 +1620,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                ICON_HIDE_OFF,
                                int(region->v2d.cur.xmax - restrict_offsets.hide),
                                te.ys,
-                               UI_UNIT_X,
-                               UI_UNIT_Y,
+                               column_width,
+                               OL_ROW_HEIGHT,
                                &gpl->flag,
                                0,
                                0,
@@ -1635,8 +1638,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                ICON_UNLOCKED,
                                int(region->v2d.cur.xmax - restrict_offsets.select),
                                te.ys,
-                               UI_UNIT_X,
-                               UI_UNIT_Y,
+                               column_width,
+                               OL_ROW_HEIGHT,
                                &gpl->flag,
                                0,
                                0,
@@ -1665,8 +1668,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                   0,
                                   int(region->v2d.cur.xmax - restrict_offsets.hide),
                                   te.ys,
-                                  UI_UNIT_X,
-                                  UI_UNIT_Y,
+                                  column_width,
+                                  OL_ROW_HEIGHT,
                                   &ptr,
                                   hide_prop,
                                   -1,
@@ -1699,8 +1702,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                       ICON_NONE,
                                       int(region->v2d.cur.xmax) - restrict_offsets.enable,
                                       te.ys,
-                                      UI_UNIT_X,
-                                      UI_UNIT_Y,
+                                      column_width,
+                                      OL_ROW_HEIGHT,
                                       &layer_collection_ptr,
                                       props.layer_collection_exclude,
                                       -1,
@@ -1720,8 +1723,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                       ICON_NONE,
                                       int(region->v2d.cur.xmax - restrict_offsets.hide),
                                       te.ys,
-                                      UI_UNIT_X,
-                                      UI_UNIT_Y,
+                                      column_width,
+                                      OL_ROW_HEIGHT,
                                       &layer_collection_ptr,
                                       props.layer_collection_hide_viewport,
                                       -1,
@@ -1746,8 +1749,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                       ICON_NONE,
                                       int(region->v2d.cur.xmax - restrict_offsets.holdout),
                                       te.ys,
-                                      UI_UNIT_X,
-                                      UI_UNIT_Y,
+                                      column_width,
+                                      OL_ROW_HEIGHT,
                                       &layer_collection_ptr,
                                       props.layer_collection_holdout,
                                       -1,
@@ -1773,8 +1776,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                   ICON_NONE,
                   int(region->v2d.cur.xmax - restrict_offsets.indirect_only),
                   te.ys,
-                  UI_UNIT_X,
-                  UI_UNIT_Y,
+                  column_width,
+                  OL_ROW_HEIGHT,
                   &layer_collection_ptr,
                   props.layer_collection_indirect_only,
                   -1,
@@ -1801,8 +1804,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                     ICON_NONE,
                                     int(region->v2d.cur.xmax - restrict_offsets.viewport),
                                     te.ys,
-                                    UI_UNIT_X,
-                                    UI_UNIT_Y,
+                                    column_width,
+                                    OL_ROW_HEIGHT,
                                     &collection_ptr,
                                     props.collection_hide_viewport,
                                     -1,
@@ -1835,8 +1838,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                     ICON_NONE,
                                     int(region->v2d.cur.xmax - restrict_offsets.render),
                                     te.ys,
-                                    UI_UNIT_X,
-                                    UI_UNIT_Y,
+                                    column_width,
+                                    OL_ROW_HEIGHT,
                                     &collection_ptr,
                                     props.collection_hide_render,
                                     -1,
@@ -1869,8 +1872,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                     ICON_NONE,
                                     int(region->v2d.cur.xmax - restrict_offsets.select),
                                     te.ys,
-                                    UI_UNIT_X,
-                                    UI_UNIT_Y,
+                                    column_width,
+                                    OL_ROW_HEIGHT,
                                     &collection_ptr,
                                     props.collection_hide_select,
                                     -1,
@@ -1945,9 +1948,10 @@ static void outliner_draw_userbuts(ui::Block *block,
                                    const ARegion *region,
                                    const SpaceOutliner *space_outliner)
 {
+  const int column_width = outliner_column_width(space_outliner);
   const int xmax_offset = ELEM(space_outliner->outlinevis, SO_VIEW_LAYER, SO_SCENES) ?
-                              int(UI_UNIT_X + V2D_SCROLL_WIDTH) :
-                              int(OL_TOG_USER_BUTS_USERS);
+                              int(column_width + OUTLINER_SCROLLBAR_SPACE) :
+                              int(OL_TOG_USER_BUTS_USERS(column_width));
 
   tree_iterator::all_open(*space_outliner, [&](const TreeElement *te) {
     if (!outliner_is_element_in_view(te, &region->v2d)) {
@@ -1979,8 +1983,8 @@ static void outliner_draw_userbuts(ui::Block *block,
                     overlay,
                     int(region->v2d.cur.xmax - xmax_offset),
                     te->ys,
-                    UI_UNIT_X,
-                    UI_UNIT_Y,
+                    column_width,
+                    OL_ROW_HEIGHT,
                     nullptr,
                     0.0,
                     0.0,
@@ -1993,8 +1997,8 @@ static void outliner_draw_userbuts(ui::Block *block,
                          ICON_FAKE_USER_OFF,
                          int(region->v2d.cur.xmax - xmax_offset),
                          te->ys,
-                         UI_UNIT_X,
-                         UI_UNIT_Y,
+                         column_width,
+                         OL_ROW_HEIGHT,
                          &idptr,
                          "use_fake_user",
                          -1,
@@ -2037,7 +2041,7 @@ static void outliner_draw_overrides_rna_buts(ui::Block *block,
   const float pad_x = 2.0f * UI_SCALE_FAC;
   const float pad_y = 0.5f * U.pixelsize;
   const float item_max_width = round_fl_to_int(OL_RNA_COL_SIZEX - 2 * pad_x);
-  const float item_height = round_fl_to_int(UI_UNIT_Y - 2.0f * pad_y);
+  const float item_height = round_fl_to_int(OL_ROW_HEIGHT - 2.0f * pad_y);
 
   for (const TreeElement &te : *lb) {
     const TreeStoreElem *tselem = TREESTORE(&te);
@@ -2139,6 +2143,7 @@ static void outliner_draw_overrides_restrictbuts(Main *bmain,
                                                  const ListBaseT<TreeElement> *lb,
                                                  const int x)
 {
+  const int column_width = outliner_column_width(space_outliner);
   for (const TreeElement &te : *lb) {
     const TreeStoreElem *tselem = TREESTORE(&te);
     if (TSELEM_OPEN(tselem, space_outliner)) {
@@ -2173,8 +2178,8 @@ static void outliner_draw_overrides_restrictbuts(Main *bmain,
                                     icon,
                                     x,
                                     te.ys,
-                                    UI_UNIT_X,
-                                    UI_UNIT_Y,
+                                    column_width,
+                                    OL_ROW_HEIGHT,
                                     "");
     /* "id" is used by the operator #ED_OT_lib_id_override_editable_toggle. */
     PointerRNA idptr = RNA_id_pointer_create(&id);
@@ -2238,7 +2243,7 @@ static void outliner_draw_rnabuts(ui::Block *block,
                                           sizex,
                                           te->ys,
                                           OL_RNA_COL_SIZEX,
-                                          UI_UNIT_Y - 1);
+                                          OL_ROW_HEIGHT - 1);
           button_flag_enable(but, ui::BUT_DISABLED);
         }
         else if (RNA_property_type(prop) == PROP_ENUM) {
@@ -2251,7 +2256,7 @@ static void outliner_draw_rnabuts(ui::Block *block,
                         sizex,
                         te->ys,
                         OL_RNA_COL_SIZEX,
-                        UI_UNIT_Y - 1);
+                        OL_ROW_HEIGHT - 1);
         }
         else {
           uiDefAutoButR(block,
@@ -2263,7 +2268,7 @@ static void outliner_draw_rnabuts(ui::Block *block,
                         sizex,
                         te->ys,
                         OL_RNA_COL_SIZEX,
-                        UI_UNIT_Y - 1);
+                        OL_ROW_HEIGHT - 1);
         }
       }
     }
@@ -2282,7 +2287,7 @@ static void outliner_draw_rnabuts(ui::Block *block,
                     sizex,
                     te->ys,
                     OL_RNA_COL_SIZEX,
-                    UI_UNIT_Y - 1);
+                    OL_ROW_HEIGHT - 1);
     }
   });
 }
@@ -2324,7 +2329,7 @@ static void outliner_buttons(const bContext *C,
                 spx,
                 te->ys,
                 dx,
-                UI_UNIT_Y - 1,
+                OL_ROW_HEIGHT - 1,
                 (void *)te->name,
                 1.0,
                 float(len),
@@ -2402,7 +2407,7 @@ static void outliner_draw_mode_column_toggle(ui::Block *block,
                                    x_pad,
                                    te->ys,
                                    UI_UNIT_X,
-                                   UI_UNIT_Y,
+                                   OL_ROW_HEIGHT,
                                    nullptr,
                                    0.0,
                                    0.0,
@@ -2444,7 +2449,7 @@ static void outliner_draw_mode_column_toggle(ui::Block *block,
                                  x_pad,
                                  te->ys,
                                  UI_UNIT_X,
-                                 UI_UNIT_Y,
+                                 OL_ROW_HEIGHT,
                                  nullptr,
                                  0.0,
                                  0.0,
@@ -2535,7 +2540,7 @@ static void outliner_draw_warning_tree_element(ui::Block *block,
                                  mode_column_offset,
                                  te_ys,
                                  UI_UNIT_X,
-                                 UI_UNIT_Y,
+                                 OL_ROW_HEIGHT,
                                  nullptr,
                                  0.0,
                                  0.0,
@@ -2776,6 +2781,8 @@ static bool tselem_draw_icon(ui::Block *block,
   }
 
   const bool is_collection = outliner_is_collection_tree_element(te);
+  /* The clickable icon is the one of the row itself, not of an item inside it. */
+  const uchar *row_color = is_clickable ? row_highlight_color_ios(tselem) : nullptr;
   ui::IconTextOverlay text_overlay;
   icon_text_overlay_init_from_count(&text_overlay, num_elements);
 
@@ -2808,7 +2815,7 @@ static bool tselem_draw_icon(ui::Block *block,
 
     /* Restrict column clip. it has been coded by simply overdrawing, doesn't work for buttons. */
     uchar color[4];
-    if (ui::icon_get_theme_color(data.icon, color)) {
+    if (!row_color && ui::icon_get_theme_color(data.icon, color)) {
       icon_draw_ex(x,
                    y,
                    data.icon,
@@ -2820,7 +2827,8 @@ static bool tselem_draw_icon(ui::Block *block,
                    &text_overlay);
     }
     else {
-      icon_draw_ex(x, y, data.icon, UI_INV_SCALE_FAC, alpha, 0.0f, nullptr, false, &text_overlay);
+      icon_draw_ex(
+          x, y, data.icon, UI_INV_SCALE_FAC, alpha, 0.0f, row_color, false, &text_overlay);
     }
   }
   else {
@@ -2837,6 +2845,9 @@ static bool tselem_draw_icon(ui::Block *block,
         0.0,
         (data.drag_id && ID_IS_LINKED(data.drag_id)) ? data.drag_id->lib->filepath : "");
     button_label_alpha_factor_set(but, alpha);
+    if (row_color) {
+      button_color_set(but, row_color);
+    }
   }
 
   return true;
@@ -2892,9 +2903,9 @@ static void outliner_draw_iconrow_doit(ui::Block *block,
     }
 
     outliner_draw_active_indicator(float(*offsx),
-                                   float(ys),
+                                   float(ys + OL_ROW_PAD),
                                    float(*offsx) + UI_UNIT_X,
-                                   float(ys) + UI_UNIT_Y,
+                                   float(ys + OL_ROW_PAD) + UI_UNIT_Y,
                                    icon_color,
                                    icon_border);
   }
@@ -2902,8 +2913,15 @@ static void outliner_draw_iconrow_doit(ui::Block *block,
   if (tselem->flag & TSE_HIGHLIGHTED_ICON) {
     alpha_fac += 0.5;
   }
-  tselem_draw_icon(
-      block, xmax, float(*offsx), float(ys), tselem, te, alpha_fac, false, num_elements);
+  tselem_draw_icon(block,
+                   xmax,
+                   float(*offsx),
+                   float(ys + OL_ROW_PAD),
+                   tselem,
+                   te,
+                   alpha_fac,
+                   false,
+                   num_elements);
   te->xs = *offsx;
   te->ys = ys;
   te->xend = short(*offsx) + UI_UNIT_X;
@@ -3180,8 +3198,13 @@ static void outliner_draw_tree_element(ui::Block *block,
   float icon_bgcolor[4], icon_border[4];
   outliner_icon_background_colors(icon_bgcolor, icon_border);
 
-  if (*starty + 2 * UI_UNIT_Y >= region->v2d.cur.ymin && *starty <= region->v2d.cur.ymax) {
-    const float alpha_fac = element_should_draw_faded(tvc, te, tselem) ? 0.5f : 1.0f;
+  if (*starty + 2 * OL_ROW_HEIGHT >= region->v2d.cur.ymin && *starty <= region->v2d.cur.ymax) {
+    /* Set for the active row on the iPad, which has a solid background. */
+    const uchar *row_color = row_highlight_color_ios(tselem);
+    const float alpha_fac = element_should_draw_faded(tvc, te, tselem) ?
+                                (row_color ? ROW_HIGHLIGHT_FADED_ALPHA_IOS : 0.5f) :
+                                1.0f;
+    const int center_y = *starty + OL_ROW_PAD;
     int xmax = region->v2d.cur.xmax;
 
     if ((tselem->flag & TSE_TEXTBUT) && (*te_edit == nullptr)) {
@@ -3192,6 +3215,15 @@ static void outliner_draw_tree_element(ui::Block *block,
     if (restrict_column_width > 0) {
       xmax -= restrict_column_width + UI_UNIT_X;
     }
+#if OS_IOS
+    /* Keep the name and the icons of this row out of the button for its menu. */
+    int scissor_prev[4];
+    GPU_scissor_get(scissor_prev);
+    if (const int menu_button_width = row_menu_button_width_ios(te)) {
+      xmax -= menu_button_width;
+      row_menu_button_clip_ios(region, space_outliner);
+    }
+#endif
 
     GPU_blend(GPU_BLEND_ALPHA);
 
@@ -3247,14 +3279,20 @@ static void outliner_draw_tree_element(ui::Block *block,
       }
     }
 
+    if (row_color) {
+      copy_v4_v4_uchar(text_color, row_color);
+    }
+
     /* Active circle. */
     if (active != OL_DRAWSEL_NONE) {
-      outliner_draw_active_indicator(float(startx) + offsx + UI_UNIT_X,
-                                     float(*starty),
-                                     float(startx) + offsx + 2.0f * UI_UNIT_X,
-                                     float(*starty) + UI_UNIT_Y,
-                                     icon_bgcolor,
-                                     icon_border);
+      if (!row_color) {
+        outliner_draw_active_indicator(float(startx) + offsx + UI_UNIT_X,
+                                       float(center_y),
+                                       float(startx) + offsx + 2.0f * UI_UNIT_X,
+                                       float(center_y) + UI_UNIT_Y,
+                                       icon_bgcolor,
+                                       icon_border);
+      }
 
       te->flag |= TE_ACTIVE; /* For lookup in display hierarchies. */
     }
@@ -3269,11 +3307,11 @@ static void outliner_draw_tree_element(ui::Block *block,
       /* Icons a bit higher. */
       if (TSELEM_OPEN(tselem, space_outliner)) {
         ui::icon_draw_alpha(
-            float(icon_x) + 2 * ufac, float(*starty) + 1 * ufac, ICON_DOWNARROW_HLT, alpha_fac);
+            float(icon_x) + 2 * ufac, float(center_y) + 1 * ufac, ICON_DOWNARROW_HLT, alpha_fac);
       }
       else {
         ui::icon_draw_alpha(
-            float(icon_x) + 2 * ufac, float(*starty) + 1 * ufac, ICON_RIGHTARROW, alpha_fac);
+            float(icon_x) + 2 * ufac, float(center_y) + 1 * ufac, ICON_RIGHTARROW, alpha_fac);
       }
     }
     offsx += UI_UNIT_X;
@@ -3283,7 +3321,7 @@ static void outliner_draw_tree_element(ui::Block *block,
         tselem_draw_icon(block,
                          xmax,
                          float(startx) + offsx,
-                         float(*starty),
+                         float(center_y),
                          tselem,
                          te,
                          (tselem->flag & TSE_HIGHLIGHTED_ICON) ? alpha_fac + 0.5f : alpha_fac,
@@ -3303,7 +3341,7 @@ static void outliner_draw_tree_element(ui::Block *block,
       const BIFIconID lib_icon = ui::icon_from_library(tselem->id);
       if (lib_icon != ICON_NONE) {
         ui::icon_draw_alpha(
-            float(startx) + offsx + 2 * ufac, float(*starty) + 2 * ufac, lib_icon, alpha_fac);
+            float(startx) + offsx + 2 * ufac, float(center_y) + 2 * ufac, lib_icon, alpha_fac);
         offsx += UI_UNIT_X + 4 * ufac;
       }
 
@@ -3311,7 +3349,7 @@ static void outliner_draw_tree_element(ui::Block *block,
         const Image *image = id_cast<Image *>(tselem->id);
         if (BKE_image_has_packedfile(image)) {
           ui::icon_draw_alpha(float(startx) + offsx + 2 * ufac,
-                              float(*starty) + 2 * ufac,
+                              float(center_y) + 2 * ufac,
                               ICON_PACKAGE,
                               alpha_fac);
           offsx += UI_UNIT_X + 4 * ufac;
@@ -3330,7 +3368,7 @@ static void outliner_draw_tree_element(ui::Block *block,
                                                                 ICON_NONE;
 
           ui::icon_draw_alpha(
-              float(startx) + offsx + 2 * ufac, float(*starty) + 2 * ufac, icon_io, alpha_fac);
+              float(startx) + offsx + 2 * ufac, float(center_y) + 2 * ufac, icon_io, alpha_fac);
           offsx += UI_UNIT_X + 4 * ufac;
         }
       }
@@ -3339,12 +3377,12 @@ static void outliner_draw_tree_element(ui::Block *block,
 
     /* Name. */
     if ((tselem->flag & TSE_TEXTBUT) == 0) {
-      if (ELEM(tselem->type, TSE_RNA_PROPERTY, TSE_RNA_ARRAY_ELEM)) {
+      if (!row_color && ELEM(tselem->type, TSE_RNA_PROPERTY, TSE_RNA_ARRAY_ELEM)) {
         ui::theme::get_color_blend_3ubv(TH_BACK, TH_TEXT, 0.75f, text_color);
         text_color[3] = 255;
       }
       text_color[3] *= alpha_fac;
-      ui::fontstyle_draw_simple(fstyle, startx + offsx, *starty + 5 * ufac, te->name, text_color);
+      ui::fontstyle_draw_simple(fstyle, startx + offsx, center_y + 5 * ufac, te->name, text_color);
     }
 
     offsx += int(UI_UNIT_X + ui::fontstyle_string_width(fstyle, te->name));
@@ -3380,6 +3418,9 @@ static void outliner_draw_tree_element(ui::Block *block,
         }
       }
     }
+#if OS_IOS
+    GPU_scissor(UNPACK4(scissor_prev));
+#endif
   }
   /* Store coord and continue, we need coordinates for elements outside view too. */
   te->xs = startx;
@@ -3387,7 +3428,7 @@ static void outliner_draw_tree_element(ui::Block *block,
   te->xend = startx + offsx;
 
   if (TSELEM_OPEN(tselem, space_outliner)) {
-    *starty -= UI_UNIT_Y;
+    *starty -= OL_ROW_HEIGHT;
 
     for (TreeElement &ten : te->subtree) {
       /* Check if element needs to be drawn grayed out, but also gray out
@@ -3408,7 +3449,7 @@ static void outliner_draw_tree_element(ui::Block *block,
   }
   else {
     outliner_set_subtree_coords(te);
-    *starty -= UI_UNIT_Y;
+    *starty -= OL_ROW_HEIGHT;
   }
 }
 
@@ -3427,7 +3468,7 @@ static void outliner_draw_hierarchy_line(
     const uint pos, const int x, const int y1, const int y2, const bool draw_dashed)
 {
   /* Small vertical padding. */
-  const short line_padding = UI_UNIT_Y / 4.0f;
+  const short line_padding = OL_ROW_HEIGHT / 4.0f;
 
   /* >= is 1.0 for un-dashed lines. */
   immUniform1f("udash_factor", draw_dashed ? 0.5f : 1.0f);
@@ -3459,7 +3500,7 @@ static void outliner_draw_hierarchy_lines_recursive(uint pos,
     TreeStoreElem *tselem = TREESTORE(&te);
     draw_hierarchy_line = false;
     use_dashed_line = false;
-    *starty -= UI_UNIT_Y;
+    *starty -= OL_ROW_HEIGHT;
     short color_tag = COLLECTION_COLOR_NONE;
 
     /* Only draw hierarchy lines for expanded collections and objects with children. */
@@ -3558,12 +3599,12 @@ static void outliner_draw_struct_marks(ARegion *region,
         uint pos = GPU_vertformat_attr_add(format, "pos", gpu::VertAttrType::SFLOAT_32_32);
         immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
         immThemeColorShadeAlpha(TH_BACK, -15, -200);
-        immRectf(pos, 0, *starty + 1, int(region->v2d.cur.xmax), *starty + UI_UNIT_Y - 1);
+        immRectf(pos, 0, *starty + 1, int(region->v2d.cur.xmax), *starty + OL_ROW_HEIGHT - 1);
         immUnbindProgram();
       }
     }
 
-    *starty -= UI_UNIT_Y;
+    *starty -= OL_ROW_HEIGHT;
     if (TSELEM_OPEN(tselem, space_outliner)) {
       outliner_draw_struct_marks(region, space_outliner, &te.subtree, starty);
       if (tselem->type == TSE_RNA_STRUCT) {
@@ -3573,8 +3614,8 @@ static void outliner_draw_struct_marks(ARegion *region,
         immThemeColorShadeAlpha(TH_BACK, -15, -200);
 
         immBegin(GPU_PRIM_LINES, 2);
-        immVertex2f(pos, 0, float(*starty) + UI_UNIT_Y);
-        immVertex2f(pos, region->v2d.cur.xmax, float(*starty) + UI_UNIT_Y);
+        immVertex2f(pos, 0, float(*starty) + OL_ROW_HEIGHT);
+        immVertex2f(pos, region->v2d.cur.xmax, float(*starty) + OL_ROW_HEIGHT);
         immEnd();
 
         immUnbindProgram();
@@ -3601,23 +3642,25 @@ static void outliner_draw_highlights(const ARegion *region,
     const int start_y = *io_start_y;
 
     const float ufac = UI_UNIT_X / 20.0f;
-    const float radius = UI_UNIT_Y / 8.0f;
+    const float radius = OS_IOS ? OL_ROW_HEIGHT / 5.0f : UI_UNIT_Y / 8.0f;
     const int padding_x = 3 * UI_SCALE_FAC;
     rctf rect{};
     BLI_rctf_init(&rect,
                   padding_x,
                   int(region->v2d.cur.xmax) - padding_x,
                   start_y + ufac,
-                  start_y + UI_UNIT_Y - ufac);
+                  start_y + OL_ROW_HEIGHT - ufac);
     draw_roundbox_corner_set(ui::CNR_ALL);
 
     /* Selection status. */
     if ((tselem->flag & TSE_ACTIVE) && (tselem->flag & TSE_SELECTED)) {
       ui::draw_roundbox_4fv(&rect, true, radius, col_active);
 
-      float col_active_outline[4];
-      ui::theme::get_color_shade_4fv(TH_SELECT_ACTIVE, 40, col_active_outline);
-      ui::draw_roundbox_4fv(&rect, false, radius, col_active_outline);
+      if (!OS_IOS) {
+        float col_active_outline[4];
+        ui::theme::get_color_shade_4fv(TH_SELECT_ACTIVE, 40, col_active_outline);
+        ui::draw_roundbox_4fv(&rect, false, radius, col_active_outline);
+      }
     }
     else if (tselem->flag & TSE_SELECTED) {
       ui::draw_roundbox_4fv(&rect, true, radius, col_selection);
@@ -3659,7 +3702,7 @@ static void outliner_draw_highlights(const ARegion *region,
       }
     }
 
-    *io_start_y -= UI_UNIT_Y;
+    *io_start_y -= OL_ROW_HEIGHT;
   });
 }
 
@@ -3719,14 +3762,14 @@ static void outliner_draw_tree(ui::Block *block,
 
   if (space_outliner->outlinevis == SO_DATA_API) {
     /* struct marks */
-    int starty = int(region->v2d.tot.ymax) - UI_UNIT_Y - OL_Y_OFFSET;
+    int starty = int(region->v2d.tot.ymax) - OL_ROW_HEIGHT - OL_Y_OFFSET;
     outliner_draw_struct_marks(region, space_outliner, &space_outliner->runtime->tree, &starty);
   }
 
   /* Draw highlights before hierarchy. */
   int scissor[4] = {0};
   {
-    int starty = int(region->v2d.tot.ymax) - UI_UNIT_Y - OL_Y_OFFSET;
+    int starty = int(region->v2d.tot.ymax) - OL_ROW_HEIGHT - OL_Y_OFFSET;
     int startx = 0;
     outliner_draw_highlights(region, space_outliner, startx, &starty);
 
@@ -3750,7 +3793,7 @@ static void outliner_draw_tree(ui::Block *block,
 
   /* Items themselves. */
   {
-    int starty = int(region->v2d.tot.ymax) - UI_UNIT_Y - OL_Y_OFFSET;
+    int starty = int(region->v2d.tot.ymax) - OL_ROW_HEIGHT - OL_Y_OFFSET;
     int startx = columns_offset;
     for (TreeElement &te : space_outliner->runtime->tree) {
       outliner_draw_tree_element(block,
@@ -3778,7 +3821,7 @@ static void outliner_back(ARegion *region)
   int ystart;
 
   ystart = int(region->v2d.tot.ymax);
-  ystart = UI_UNIT_Y * (ystart / (UI_UNIT_Y)) - OL_Y_OFFSET;
+  ystart = OL_ROW_HEIGHT * (ystart / (OL_ROW_HEIGHT)) - OL_Y_OFFSET;
 
   GPUVertFormat *format = immVertexFormat();
   uint pos = GPU_vertformat_attr_add(format, "pos", gpu::VertAttrType::SFLOAT_32_32);
@@ -3791,13 +3834,13 @@ static void outliner_back(ARegion *region)
 
   const float x1 = 0.0f, x2 = region->v2d.cur.xmax;
   float y1 = ystart, y2;
-  int tot = int(floor(ystart - region->v2d.cur.ymin + 2 * UI_UNIT_Y)) / (2 * UI_UNIT_Y);
+  int tot = int(floor(ystart - region->v2d.cur.ymin + 2 * OL_ROW_HEIGHT)) / (2 * OL_ROW_HEIGHT);
 
   if (tot > 0) {
     immBegin(GPU_PRIM_TRIS, 6 * tot);
     while (tot--) {
-      y1 -= 2 * UI_UNIT_Y;
-      y2 = y1 + UI_UNIT_Y;
+      y1 -= 2 * OL_ROW_HEIGHT;
+      y2 = y1 + OL_ROW_HEIGHT;
       immVertex2f(pos, x1, y1);
       immVertex2f(pos, x2, y1);
       immVertex2f(pos, x2, y2);
@@ -3822,7 +3865,7 @@ static int outliner_width(SpaceOutliner *space_outliner,
 {
   if (space_outliner->outlinevis == SO_DATA_API) {
     return outliner_data_api_buttons_start_x(max_tree_width) + OL_RNA_COL_SIZEX +
-           10 * UI_SCALE_FAC;
+           (10 + (OS_IOS ? MENU_BUTTON_WIDTH_UNITS_IOS : 0.0f)) * UI_SCALE_FAC;
   }
   return max_tree_width + right_column_width;
 }
@@ -3907,6 +3950,10 @@ void draw_outliner(const bContext *C, bool do_rebuild)
   const bool use_mode_column = outliner_shows_mode_column(*space_outliner);
   const bool use_warning_column = outliner_has_element_warnings(*space_outliner);
 
+#if OS_IOS
+  space_outliner->runtime->region_width_ios = region->winx;
+#endif
+
   /* Draw outliner stuff (background, hierarchy lines and names). */
   const float right_column_width = outliner_right_columns_width(space_outliner);
   outliner_back(region);
@@ -3985,6 +4032,10 @@ void draw_outliner(const bContext *C, bool do_rebuild)
   if (use_warning_column) {
     outliner_draw_warning_column(block, space_outliner, use_mode_column);
   }
+
+#if OS_IOS
+  row_menu_button_draw_ios(block, region, space_outliner);
+#endif
 
   block_emboss_set(block, ui::EmbossType::Emboss);
 

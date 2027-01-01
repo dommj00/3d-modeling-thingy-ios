@@ -19,8 +19,11 @@ set(SRC
   outliner_dragdrop.cc
   outliner_draw.cc
   outliner_edit.cc
+  outliner_header_ios.cc
   outliner_ops.cc
   outliner_query.cc
+  outliner_rows_draw_ios.cc
+  outliner_sort_ios.cc
   outliner_select.cc
   outliner_sync.cc
   outliner_tools.cc
@@ -83,6 +86,8 @@ set(SRC
   tree/tree_iterator.cc
 
   outliner_intern.hh
+  outliner_rows_draw_ios.hh
+  outliner_rows_ios.hh
   tree/common.hh
   tree/tree_display.hh
   tree/tree_element.hh

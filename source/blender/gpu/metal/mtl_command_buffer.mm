@@ -6,6 +6,7 @@
  * \ingroup gpu
  */
 
+#include "BLI_build_config.hh"
 #include "DNA_userdef_types.h"
 
 #include "GPU_debug.hh"
@@ -17,6 +18,7 @@
 #include "mtl_command_buffer.hh"
 #include "mtl_context.hh"
 #include "mtl_debug.hh"
+#include "mtl_failure_ios.hh"
 #include "mtl_framebuffer.hh"
 
 #include <fstream>
@@ -67,14 +69,22 @@ id<MTLCommandBuffer> MTLCommandBufferManager::ensure_begin()
       desc.errorOptions = MTLCommandBufferErrorOptionEncoderExecutionStatus;
       desc.retainedReferences = YES;
       BLI_assert(context_.queue != nil);
+#if OS_IOS
+      active_command_buffer_ = [mtl_queue_ios(context_.queue) commandBufferWithDescriptor:desc];
+#else
       active_command_buffer_ = [context_.queue commandBufferWithDescriptor:desc];
+#endif
 
       std::string group_name = "CmdBuf: " + GPU_debug_get_groups_names({0, 1});
       [active_command_buffer_ setLabel:@(group_name.c_str())];
       [desc release];
     }
     else {
+#if OS_IOS
+      active_command_buffer_ = mtl_command_buffer_new_ios(context_.queue);
+#else
       active_command_buffer_ = [context_.queue commandBuffer];
+#endif
     }
 
     [active_command_buffer_ retain];
@@ -137,6 +147,11 @@ bool MTLCommandBufferManager::submit(bool wait)
     /* Upon command buffer completion, decrement MTLSafeFreeList reference count
      * to allow buffers no longer in use by this CommandBuffer to be freed. */
     cmd_free_buffer_list->decrement_reference();
+
+#if OS_IOS
+    context_.main_command_buffer.failure_count_ios += mtl_command_buffer_failed_ios(
+        cmd_buffer_ref);
+#endif
 
     /* Release command buffer after completion callback handled. */
     [cmd_buffer_ref release];
@@ -336,6 +351,9 @@ id<MTLRenderCommandEncoder> MTLCommandBufferManager::ensure_begin_render_command
         renderCommandEncoderWithDescriptor:active_pass_descriptor_];
     [active_render_command_encoder_ retain];
     active_command_encoder_type_ = MTL_RENDER_COMMAND_ENCODER;
+#if OS_IOS
+    mtl_encoder_name_ios(active_render_command_encoder_, active_frame_buffer_->name_get());
+#endif
 
     /* Add debug label. */
     if (G.debug & G_DEBUG_GPU) {
@@ -427,6 +445,11 @@ id<MTLComputeCommandEncoder> MTLCommandBufferManager::ensure_begin_compute_encod
     BLI_assert(active_compute_command_encoder_ != nil);
     [active_compute_command_encoder_ retain];
     active_command_encoder_type_ = MTL_COMPUTE_COMMAND_ENCODER;
+#if OS_IOS
+    mtl_encoder_name_ios(active_compute_command_encoder_, context_.pipeline_state.active_shader ?
+                             context_.pipeline_state.active_shader->name_get().c_str() :
+                             nullptr);
+#endif
 
     /* Add debug label. */
     if (G.debug & G_DEBUG_GPU) {
@@ -764,6 +787,9 @@ void MTLCommandBufferManager::encode_signal_event(id<MTLEvent> event, uint64_t s
   BLI_assert(cmd_buf);
   this->end_active_command_encoder();
   [cmd_buf encodeSignalEvent:event value:signal_value];
+#if OS_IOS
+  mtl_signal_when_finished_ios(cmd_buf, event, signal_value);
+#endif
   register_encoder_counters();
 }
 

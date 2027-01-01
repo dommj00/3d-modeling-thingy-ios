@@ -44,6 +44,11 @@
 #include "buttons/interface_label_markdown.hh"
 #include "buttons/interface_textbox.hh"
 #include "interface_intern.hh"
+#include "interface_tabs_ios.hh"
+#include "interface_dropdown_button_ios.hh"
+#include "interface_icon_bar_ios.hh"
+#include "interface_text_button_ios.hh"
+#include "interface_tool_ios.hh"
 
 #include "GPU_batch.hh"
 #include "GPU_batch_presets.hh"
@@ -1441,7 +1446,14 @@ static void widget_draw_icon(
     uchar color[4] = {mono_color[0], mono_color[1], mono_color[2], mono_color[3]};
     const bTheme *btheme = theme::theme_get();
     /* Only use theme colors if the button doesn't override the color. */
-    const bool has_theme = !but->col[3] && icon_get_theme_color(int(icon), color);
+    bool has_theme = !but->col[3] && icon_get_theme_color(int(icon), color);
+#if OS_IOS
+    /* The icon of the selected tab tile has the color of its name. */
+    if (has_theme && tab_tile_is_ios(but) && (but->flag & (UI_SELECT | UI_SELECT_DRAW))) {
+      copy_v4_v4_uchar(color, mono_color);
+      has_theme = false;
+    }
+#endif
     const bool outline = force_outline || (btheme->tui.icon_border_intensity > 0.0f && has_theme);
 
     /* to indicate draggable */
@@ -2874,7 +2886,11 @@ static void widget_draw_text(const uiFontStyle *fstyle,
       style.shadow = 0;
       uchar col[4];
       copy_v4_v4_uchar(col, wcol->text);
+#if OS_IOS
+      placeholder_color_ios(col);
+#else
       col[3] *= UI_INPUT_HINT_ALPHA;
+#endif
       fontstyle_draw_ex(
           &style, rect, placeholder, strlen(placeholder), col, &params, nullptr, nullptr, nullptr);
     }
@@ -3073,6 +3089,17 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
   }
 
   const uchar *icon_color = (but->col[3] != 0) ? but->col : wcol->text;
+  const bool stacked_tab = tab_tile_is_ios(but);
+#if OS_IOS
+  uiFontStyle fstyle_ios = *fstyle;
+  const rcti button_rect = *rect;
+  button_text_style_ios(but, rect, &fstyle_ios);
+  fstyle = &fstyle_ios;
+  if (tool_is_stacked_ios(but, rect)) {
+    tool_stacked_draw_ios(but, fstyle, rect, wcol->text, widget_draw_icon);
+    return;
+  }
+#endif
 
   /* If there's an icon too (made with uiDefIconTextBut) then draw the icon
    * and offset the text label to accommodate it */
@@ -3107,6 +3134,22 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
 
     /* vertically centering text */
     rect->ymin += UI_UNIT_Y / 2;
+  }
+  /* iPad tab tiles: icon on top, name centered below. */
+  else if (stacked_tab) {
+    const float text_height = 0.8f * UI_UNIT_Y / but->block->aspect;
+    but->drawflag &= ~(BUT_TEXT_LEFT | BUT_TEXT_RIGHT | BUT_ICON_LEFT);
+
+    rcti icon_rect = *rect;
+    icon_rect.ymin += round_fl_to_int(text_height);
+    widget_draw_icon(but, button_icon(but), alpha, &icon_rect, icon_color);
+
+    rect->ymin += round_fl_to_int(2.0f * UI_SCALE_FAC / but->block->aspect);
+    rect->ymax = rect->ymin + round_fl_to_int(text_height);
+
+    /* The name is known to fit, so don't let the margin for clipping shorten it. */
+    BLI_rcti_pad(rect, round_fl_to_int(UI_TEXT_CLIP_MARGIN), 0);
+    no_left_padding = no_right_padding = true;
   }
   /* Icons on the left with optional text label on the right */
   else if (but->flag & UI_HAS_ICON || show_menu_icon) {
@@ -3207,6 +3250,11 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
       }
     }
   }
+
+#if OS_IOS
+  button_text_fit_ios(
+      but, &button_rect, BLI_rcti_size_x(rect), int(UI_TEXT_CLIP_MARGIN) + 1, &fstyle_ios);
+#endif
 
   /* Text-box wraps content in lines, skip clipping text.  */
   if (but->type == ButtonType::TextBox) {
@@ -3673,6 +3721,10 @@ static void widget_menu_back(uiWidgetColors *wcol,
       roundboxalign |= (CNR_TOP_LEFT | CNR_BOTTOM_LEFT);
     }
   }
+
+#if OS_IOS
+  roundboxalign = CNR_ALL;
+#endif
 
   GPU_blend(GPU_BLEND_ALPHA);
   const float radius = widget_radius_from_zoom(zoom, wcol);
@@ -5183,12 +5235,17 @@ static void widget_optionbut(uiWidgetColors *wcol,
                              rcti *rect,
                              const WidgetStateInfo *state,
                              int /*roundboxalign*/,
-                             const float /*zoom*/)
+                             const float zoom)
 {
   /* For a right aligned layout (signified by #BUT_TEXT_RIGHT), draw the text on the left of the
    * checkbox. */
   const bool text_before_widget = (state->but_drawflag & BUT_TEXT_RIGHT);
   rcti recttemp = *rect;
+#if OS_IOS
+  checkbox_rect_ios(&recttemp, zoom);
+#else
+  UNUSED_VARS(zoom);
+#endif
 
   WidgetBase wtb;
   widget_init(&wtb);
@@ -5765,6 +5822,11 @@ static WidgetType *popover_widget_type(Button *but, rcti *rect)
 
 void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but, rcti *rect)
 {
+#if OS_IOS
+  if (icon_bar_button_draw_ios(but, rect)) {
+    return;
+  }
+#endif
   const bTheme *btheme = theme::theme_get();
   const ThemeUI *tui = &btheme->tui;
   const uiFontStyle *fstyle = &style->widget;
@@ -5941,7 +6003,8 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
         }
         else {
           /* Popover button. */
-          wt = popover_widget_type(but, rect);
+          wt = tab_tile_is_ios(but) ? widget_type(WidgetStyle::Radio) :
+                                      popover_widget_type(but, rect);
         }
         break;
 
@@ -6104,6 +6167,12 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
   if (state.but_drawflag & BUT_INDETERMINATE) {
     state.but_flag &= ~UI_SELECT;
   }
+#if OS_IOS
+  const bool has_tick = dropdown_has_tick_ios(but);
+  if (has_tick) {
+    state.but_flag &= ~UI_SELECT;
+  }
+#endif
 
   const float zoom = 1.0f / but->block->aspect;
   wt->state(wt, &state, but->emboss);
@@ -6124,6 +6193,14 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
        * For example, ensuring that the Splash version text is always white. */
       copy_v4_v4_uchar(wt->wcol.text, but->col);
     }
+
+#if OS_IOS
+    button_text_color_ios(but, wt->wcol.text);
+    if (has_tick) {
+      dropdown_tick_draw_ios(but, wt->wcol.text, rect);
+    }
+    dropdown_switch_draw_ios(but, wt->wcol.text, rect);
+#endif
 
     wt->text(fstyle, &wt->wcol, but, rect);
     if (use_alpha_blend) {

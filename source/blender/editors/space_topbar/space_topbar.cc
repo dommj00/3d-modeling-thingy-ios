@@ -23,6 +23,7 @@
 #include "BKE_screen.hh"
 #include "BKE_undo_system.hh"
 
+#include "ED_icon_bar_ios.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 
@@ -38,6 +39,10 @@
 #include "WM_api.hh"
 #include "WM_message.hh"
 #include "WM_types.hh"
+
+#if OS_IOS
+#  include "topbar_workspaces_ios.hh"
+#endif
 
 namespace blender {
 
@@ -100,7 +105,12 @@ static void topbar_main_region_init(wmWindowManager *wm, ARegion *region)
   WM_event_add_keymap_handler(&region->runtime->handlers, keymap);
 }
 
-static void topbar_operatortypes() {}
+static void topbar_operatortypes()
+{
+#if OS_IOS
+  topbar_workspaces_operatortypes_ios();
+#endif
+}
 
 static void topbar_keymap(wmKeyConfig * /*keyconf*/) {}
 
@@ -372,6 +382,12 @@ void ED_spacetype_topbar()
   art->init = topbar_header_region_init;
   art->layout = ED_region_header_layout;
   art->draw = ED_region_header_draw;
+#if OS_IOS
+  art->poll = ED_icon_bar_region_poll_ios;
+  art->listener = ED_icon_bar_region_listener_ios;
+  art->layout = ED_icon_bar_region_layout_ios;
+  topbar_workspaces_menu_register_ios();
+#endif
 
   BLI_addhead(&st->regiontypes, art);
 

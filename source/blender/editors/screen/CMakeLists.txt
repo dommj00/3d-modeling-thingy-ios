@@ -7,6 +7,7 @@ set(INC
   ../include
   ../space_graph
   ../../makesrna
+  ../../../../intern/ghost
   ../../nodes
   # RNA_prototypes.hh
   ${CMAKE_BINARY_DIR}/source/blender/makesrna
@@ -20,18 +21,27 @@ set(SRC
   area_query.cc
   area_utils.cc
   glutil.cc
+  screen_character_mode_ios.cc
   screen_context.cc
   screen_draw.cc
   screen_edit.cc
   screen_geometry.cc
+  screen_icon_bar_ios.cc
+  screen_layers_panel_ios.cc
+  screen_panel_handle_ios.cc
+  screen_sidebar_ios.cc
   screen_ops.cc
+  screen_toolbar_ios.cc
   screen_user_menu.cc
   screendump.cc
   workspace_edit.cc
   workspace_layout_edit.cc
   workspace_listen.cc
 
+  screen_character_mode_ios.hh
   screen_intern.hh
+  screen_layers_panel_ios.hh
+  screen_panel_handle_ios.hh
 )
 
 set(LIB

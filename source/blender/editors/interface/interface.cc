@@ -77,6 +77,9 @@
 #include "buttons/interface_label.hh"
 #include "buttons/interface_label_markdown.hh"
 #include "interface_intern.hh"
+#include "interface_dropdown_button_ios.hh"
+#include "interface_text_button_ios.hh"
+#include "interface_tool_ios.hh"
 
 namespace blender::ui {
 static CLG_LogRef LOG = {"ui"};
@@ -435,7 +438,8 @@ static void block_bounds_calc_text(Block *block, float offset)
   std::unique_ptr<Button> *init_col_bt = block->buttons_ptrs.begin();
   for (std::unique_ptr<Button> *bt = init_col_bt; bt < end; bt++) {
     if (!ELEM((*bt)->type, ButtonType::Sepr, ButtonType::SeprLine, ButtonType::SeprSpacer)) {
-      j = BLF_width(style->widget.uifont_id, (*bt)->drawstr.c_str(), (*bt)->drawstr.size());
+      j = BLF_width(style->widget.uifont_id, (*bt)->drawstr.c_str(), (*bt)->drawstr.size()) *
+          dropdown_text_scale_ios(block);
 
       i = std::max(j, i);
     }
@@ -576,8 +580,6 @@ static void block_bounds_calc_centered_pie(Block *block)
 static void block_bounds_calc_popup(
     wmWindow *window, Block *block, BlockBoundsCalc bounds_calc, const int xy[2], int r_xy[2])
 {
-  const int oldbounds = block->bounds;
-
   /* Place the default button under the cursor. */
   if (bounds_calc == BLOCK_BOUNDS_POPUP_MOUSE) {
     if (const Button *but = block_active_default_button_find(block)) {
@@ -585,6 +587,15 @@ static void block_bounds_calc_popup(
       block->bounds_offset[1] = -BLI_rctf_cent_y(&but->rect);
     }
   }
+
+#if OS_IOS
+  /* Before the bounds are kept below: these lists have their own border. */
+  const bool is_tool_list = tool_list_fit_ios(block);
+#else
+  const bool is_tool_list = false;
+#endif
+
+  const int oldbounds = block->bounds;
 
   /* compute mouse position with user defined offset */
   block_bounds_calc(block);
@@ -597,7 +608,7 @@ static void block_bounds_calc_popup(
 
   /* first we ensure wide enough text bounds */
   if (bounds_calc == BLOCK_BOUNDS_POPUP_MENU) {
-    if (block->flag & BLOCK_LOOP) {
+    if ((block->flag & BLOCK_LOOP) && !is_tool_list) {
       block->bounds = 2.5f * UI_UNIT_X;
       block_bounds_calc_text(block, block->rect.xmin);
     }
@@ -1439,6 +1450,11 @@ void button_add_shortcut(Button *but, const char *shortcut_str, const bool do_st
   if (shortcut_str == nullptr) {
     return;
   }
+#if OS_IOS
+  if (!dropdown_shows_shortcuts_ios(but->block)) {
+    return;
+  }
+#endif
 
   but->str = fmt::format("{}" UI_SEP_CHAR_S "{}", but->str, shortcut_str);
   but->flag |= BUT_HAS_SEP_CHAR;
@@ -2456,6 +2472,10 @@ void block_draw(const bContext *C, Block *block)
   /* restore matrix */
   GPU_matrix_pop_projection();
   GPU_matrix_pop();
+
+#if OS_IOS
+  number_pad_draw_ios(C, region, block);
+#endif
 }
 
 /** \} */
@@ -4105,6 +4125,10 @@ Block *block_begin(const bContext *C,
   if (region) {
     block_region_set(block, region);
   }
+#if OS_IOS
+  const ScrArea *area = CTX_wm_area(C);
+  block->is_statusbar_ios = region && area && area->spacetype == SPACE_STATUSBAR;
+#endif
 
   /* Prevent reallocations on redraw, most of the time blocks layout will be the same. */
   if (block->oldblock) {

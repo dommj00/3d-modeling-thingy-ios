@@ -51,6 +51,45 @@ for what can run on iPhone and iPad.
 In Files, select a `.blend` file and choose **3D Modeling Thingy** from the share
 or Open In menu. You can also use **File > Open** inside the app.
 
+## The file screen
+
+Opening, importing, choosing a folder and **More options** use a full screen:
+
+| Part | What it does |
+| --- | --- |
+| Top row | Close, the title, and the operation's settings (only if it has any). The settings open as a panel from the right; they start open when you came from **More options**. |
+| Second row | Back, up, the current folder (tap it to switch folders or **Add a folder…**), and new folder. |
+| Third row | Search, and **View and sort**. |
+| Files | Tap a file to select it, double-tap to open it. While saving, a double tap only picks the name. A folder opens with one tap. Swipe to scroll. In touch mode, touch and hold for a menu with **Rename**, **Delete** and more. |
+| Bottom row | The file's name (you can edit it when saving), **Cancel**, and the button that does the job. **Open** and **Import** stay dim until you pick a file. |
+
+If you use the on-screen pointer (trackpad mode), a tap clicks where the
+pointer is. Move it onto the row first.
+
+A hardware keyboard types into the name and Search fields, and Blender's
+shortcuts work again once you leave the field. Return or Enter saves under a new
+name, or opens the file you picked. It never writes over a file: for that, tap
+**Replace**. In Search, Return only closes the keyboard.
+
+## Save and export
+
+Saving a new project, **Save As**, **Save Copy**, saving an image and exporting
+a model open a sheet over your work:
+
+| Part | What it does |
+| --- | --- |
+| **Name** | The file's name. The extension, such as `.blend` or `.stl`, is added for you. |
+| **Save in** | **Blender folder** (On My iPad), the folders you added, or **Choose another folder…** for iCloud Drive or a USB drive. |
+| **Make the file smaller** | Compresses a `.blend` file. |
+| **More options** | Opens the file browser with the export or save settings. |
+
+If the folder already has a file with that name, the name turns red and the
+button says **Replace**. Only tapping **Replace** writes over the file: Return
+or **Done** just closes the keyboard. With a new name, they save. Tap **Cancel**
+or swipe the sheet down to close the sheet.
+An export that writes many files, such as a batch export, opens the file
+browser instead.
+
 ## Import a model
 
 To bring in an OBJ, FBX, glTF, STL, or another format:
@@ -68,16 +107,15 @@ ZIP, tap it in Files to unpack it first.
 The app needs your permission before it can use a folder outside its own
 storage.
 
-1. Open the app's file browser.
-2. Tap the folder-plus button in the bottom-left corner, above the close button.
+1. Open the file screen, for example with **File > Open**.
+2. Tap the current folder in the second row, then **Add a folder…**.
 3. Choose a folder in Files and tap **Open**.
-4. Look under **System** in the app's file browser for that folder.
+
+The app then goes to that folder, and it's in the folder list from now on.
 
 The app remembers the folder after you close the app. Adding it again shouldn't
 create a duplicate. Cloud providers can take a moment to respond, so wait for
 the Files picker to finish.
-
-<Clip name="files-add-folder" />
 
 Network shares work the same way. Connect to the server in the Files app first, then choose
 its folder in step 3.
@@ -87,8 +125,9 @@ changing its permissions, or signing the app with a different account.
 
 ## Close a window
 
-The file browser, render display, and Preferences can open in separate
-windows. Close one with the round button in the bottom-left corner, or press
-`Command-W` on a keyboard.
+The file screen, render display, and Preferences can open in separate
+windows. On the file screen, tap the close button at the top left. On the others,
+use the round button in the bottom-left corner. `Command-W` on a keyboard also
+works.
 
 <Clip name="window-close" />

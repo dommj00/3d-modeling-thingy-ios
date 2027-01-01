@@ -583,6 +583,8 @@ enum eScrArea_Flag : short {
   // AREA_FLAG_UNUSED_5 = (1 << 5),
 
   AREA_FLAG_UNUSED_6 = (1 << 6), /* cleared */
+  /** One of the two areas of the iPad layers panel, see `BKE_layers_panel_ios.hh`. */
+  AREA_FLAG_IOS_PANEL = AREA_FLAG_UNUSED_6,
 
   /**
    * For temporary full-screens (file browser, image editor render)

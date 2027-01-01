@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 
+#include "BLI_build_config.hh"
 #include "BLI_compiler_attrs.hh"
 #include "BLI_enum_flags.hh"
 #include "BLI_map.hh"
@@ -27,6 +28,10 @@
 #include "RNA_types.hh"
 
 #include "BKE_context.hh"
+
+#if OS_IOS
+#  include "BKE_region_id_ios.hh"
+#endif
 
 namespace blender {
 namespace bke::id {
@@ -630,6 +635,22 @@ ENUM_OPERATORS(ARegionRuntimeFlag)
 struct ARegionRuntime {
   /** Callbacks for this region type. */
   struct ARegionType *type;
+
+#if OS_IOS
+  /** Never used again for another region, see `BKE_view_target_ios.hh`. */
+  uint64_t id_ios = region_id_new_ios();
+  /** Shown even though it's hidden, see `ED_icon_bar_ios.hh`. */
+  bool is_kept_ios = false;
+  /** Height of the buttons of a toolbar, zero before they were laid out. See `ED_toolbar_ios.hh`. */
+  int toolbar_content_height_ios = 0;
+  /* The sidebar with two bars, see `ED_sidebar_ios.hh`. None of this is saved. */
+  bool sidebar_ios = false;
+  bool sidebar_tabs_only_ios = false;
+  int sidebar_tabs_num_ios = 0;
+  int sidebar_open_height_ios = 0;
+  int sidebar_tabs_scroll_ios = 0;
+  int sidebar_shift_ios = 0;
+#endif
 
   /** Runtime for partial redraw, same or smaller than #ARegion::winrct. */
   rcti drawrct = {};

@@ -15,6 +15,7 @@
 
 #include <cstring>
 
+#include "BLI_build_config.hh"
 #include "DNA_ID_enums.h"
 #include "DNA_layer_types.h"
 #include "DNA_windowmanager_types.h"
@@ -46,6 +47,9 @@
 #include "WM_message.hh"
 #include "WM_types.hh"
 #include "wm.hh"
+#include "wm_keys_ios.hh"
+#include "wm_strip_ios.hh"
+#include "wm_save_sheet_ios.hh"
 #include "wm_draw.hh"
 #include "wm_event_system.hh"
 #include "wm_window.hh"
@@ -54,6 +58,7 @@
 #endif
 
 #include "BKE_undo_system.hh"
+#include "ED_file_screen_ios.hh"
 #include "ED_screen.hh"
 
 #ifdef WITH_PYTHON
@@ -643,6 +648,13 @@ void WM_main_loop_body(bContext *C)
 
   /* Events have left notes about changes, we handle and cache it. */
   wm_event_do_notifiers(C);
+
+#if OS_IOS
+  wm_save_sheet_update_ios(C);
+  wm_keys_update_ios(C);
+  wm_strip_update_ios(C);
+  ED_file_screen_update_ios(C);
+#endif
 
   /* Execute cached changes draw. */
   wm_draw_update(C);

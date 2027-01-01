@@ -78,9 +78,11 @@ _modules = [
     "space_graph",
     "space_image",
     "space_info",
+    "space_layers_ios",
     "space_nla",
     "space_node",
     "space_outliner",
+    "space_outliner_ios",
     "space_project",
     "space_properties",
     "space_sequencer",
@@ -89,6 +91,7 @@ _modules = [
     "space_text",
     "space_time",
     "space_topbar",
+    "space_topbar_ios",
     "space_userpref",
     "space_view3d",
     "space_view3d_sidebar",
@@ -126,6 +129,8 @@ def register():
 
     space_filebrowser.register_props()
     properties_paint_common.register()
+    space_layers_ios.register()
+    space_topbar_ios.register()
 
     from bpy.props import (
         EnumProperty,
@@ -183,6 +188,8 @@ def register():
 def unregister():
     from bpy.utils import unregister_class
 
+    space_topbar_ios.unregister()
+    space_layers_ios.unregister()
     properties_paint_common.unregister()
 
     for mod in reversed(_modules_loaded):

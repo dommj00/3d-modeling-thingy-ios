@@ -526,7 +526,13 @@ void style_init()
 
   if (style == nullptr) {
     style = style_new(&U.uistyles, "Default Style", UIFONT_DEFAULT);
+#if OS_IOS
+    U.flag &= ~USER_FLAG_IOS_TEXT;
+#endif
   }
+#if OS_IOS
+  text_ios::style_apply_once(U, *const_cast<uiStyle *>(style));
+#endif
 
   BLF_cache_flush_set_fn(widgetbase_draw_cache_flush);
 
