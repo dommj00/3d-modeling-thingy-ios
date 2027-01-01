@@ -2472,6 +2472,10 @@ void block_draw(const bContext *C, Block *block)
   /* restore matrix */
   GPU_matrix_pop_projection();
   GPU_matrix_pop();
+
+#if OS_IOS
+  number_pad_draw_ios(C, region, block);
+#endif
 }
 
 /** \} */

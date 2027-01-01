@@ -13,22 +13,20 @@ class GhostTextEntryPolishTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.source = WINDOW_SOURCE.read_text()
 
-    def test_accessory_toolbar_uses_conventional_cancel_and_done_layout(self) -> None:
+    def test_accessory_bar_is_the_apps_own_with_cancel_and_done(self) -> None:
+        # Its look and layout are tested on the real view by `test_ios_number_pad.py`.
         toolbar = self.source[
             self.source.rindex("- (void)initToolbar") : self.source.rindex(
                 "- (void)generateKeyboardReturnEvent"
             )
         ]
 
-        self.assertIn("UIBarButtonSystemItemFlexibleSpace", toolbar)
-        items = toolbar[toolbar.index("toolbar.items = @[") :]
-        cancel_position = items.index("toolbar_cancel_editing_item")
-        flexible_position = items.index("toolbar_flexible_space_item")
-        done_position = items.index("toolbar_done_editing_item")
-        self.assertLess(cancel_position, flexible_position)
-        self.assertLess(flexible_position, done_position)
-        self.assertIn("toolbar_text_item", toolbar)
-        self.assertIn("toolbar_value_label", toolbar)
+        self.assertIn("[[GHOSTIOSTextBar alloc]", toolbar)
+        for button, action in (("leftButton", "handleCancelButton"),
+                               ("padButton", "handlePadButton"),
+                               ("doneButton", "handleDoneButton")):
+            start = toolbar.index(f"[toolbar.{button} addTarget:self")
+            self.assertIn(f"@selector({action})", toolbar[start : toolbar.index("];", start)])
 
     def test_native_text_responder_does_not_cover_the_blender_field(self) -> None:
         self.assertIn('accessibilityIdentifier = @"blender_text_entry"', self.source)
@@ -40,20 +38,16 @@ class GhostTextEntryPolishTests(unittest.TestCase):
         self.assertNotIn("text_field.frame = displayRect;", self.source)
 
     def test_accessory_prioritizes_the_live_value_and_truncates_the_tip(self) -> None:
-        toolbar = self.source[
-            self.source.rindex("- (void)initToolbar") : self.source.rindex(
-                "- (void)generateKeyboardReturnEvent"
-            )
-        ]
+        bar = (WINDOW_SOURCE.parent / "GHOST_IOSNumberPad.mm").read_text()
         change_handler = self.source[
             self.source.rindex("- (void)handleKeyboardEditChange:") : self.source.rindex(
                 "- (void)handleKeyboardEditBegin:"
             )
         ]
 
-        self.assertIn("NSLineBreakByTruncatingTail", toolbar)
-        self.assertIn("monospacedDigitSystemFontOfSize", toolbar)
-        self.assertIn('accessibilityIdentifier = @"blender_text_entry_value"', toolbar)
+        self.assertIn("NSLineBreakByTruncatingTail", bar)
+        self.assertIn("monospacedDigitSystemFontOfSize", bar)
+        self.assertIn('accessibilityIdentifier = @"blender_text_entry_value"', bar)
         self.assertIn("toolbar_value_label.text = sender.text", change_handler)
 
     def test_cancel_uses_blenders_escape_semantics(self) -> None:

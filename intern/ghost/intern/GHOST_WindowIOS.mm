@@ -17,6 +17,7 @@
 #include "GHOST_IOSModifierBelt.hh"
 #include "GHOST_IOSModifierLatch.hh"
 #include "GHOST_IOSStrip.hh"
+#include "GHOST_IOSNumberPad.hh"
 #include "GHOST_IOSTextInput.hh"
 #include "GHOST_IOSPencilContact.hh"
 #include "GHOST_IOSFinger.hh"
@@ -459,7 +460,8 @@ static GHOST_TabletData finger_data(const float kind)
 @end
 
 /* GHOSTUIWindow interface. */
-@interface GHOSTUIWindow : UIWindow <UIGestureRecognizerDelegate,
+@interface GHOSTUIWindow : UIWindow <GHOSTIOSNumberPadDelegate,
+                                      UIGestureRecognizerDelegate,
                                       UIPencilInteractionDelegate,
                                       UITextFieldDelegate,
                                       GHOSTIOSModifierBeltDelegate>
@@ -508,6 +510,15 @@ static GHOST_TabletData finger_data(const float kind)
   NSMutableSet<UIPress *> *system_presses;
   /* Hardware keys edit Blender's string directly, leaving the native field's copy out of date. */
   bool text_field_stale;
+  /* The number pad: the field being edited, and whether it edits a number and shows the pad or
+   * the full keyboard. `keyboard_pad` outlives the edit, for the next field reached with Tab. */
+  GHOSTIOSNumberPadView *number_pad;
+  GHOST_IOSFieldInfo field_info;
+  CGSize number_pad_window;
+  bool keyboard_number, keyboard_pad;
+  /* Blender's text and selection, also while the native field is behind. */
+  std::string blender_text;
+  int blender_selection[2];
   std::string text_field_string;
   /* What the native field last held. Changes from it wait here until Blender takes them. */
   NSString *mirrored_text;
@@ -518,14 +529,9 @@ static GHOST_TabletData finger_data(const float kind)
 
   /* Toolbar */
   bool toolbar_enabled;
-  UIToolbar *toolbar;
+  GHOSTIOSTextBar *toolbar;
   UILabel *toolbar_tip_label;
   UILabel *toolbar_value_label;
-  UIStackView *toolbar_text_stack;
-  UIBarButtonItem *toolbar_text_item;
-  UIBarButtonItem *toolbar_flexible_space_item;
-  UIBarButtonItem *toolbar_done_editing_item;
-  UIBarButtonItem *toolbar_cancel_editing_item;
 
   /* Native controls for Blender child windows. */
   UIButton *close_window_button;
@@ -547,6 +553,13 @@ static GHOST_TabletData finger_data(const float kind)
 - (void)registerFileDrop;
 - (void)modifierBeltPointerButton:(bool)pressed;
 - (void)modifierBeltCursorMoved:(CGPoint)point visible:(bool)visible;
+- (void)numberPadField:(const GHOST_IOSFieldInfo &)info begins:(bool)begins;
+- (void)applyKeyboardKind;
+- (void)updateNumberPad;
+- (void)useNumberPad:(bool)pad;
+- (void)handlePadButton;
+- (bool)numberPadCovers:(CGPoint)point;
+- (bool)numberPadTakesPointer:(CGPoint)point primary:(bool)primary down:(bool)down;
 - (void)updateFileAccessControls;
 - (void)handleCloseWindow;
 - (BOOL)allowsPointerLock;
@@ -774,6 +787,8 @@ static bool modifierForKey(const GHOST_TKey key, GHOST_TModifierKey &modifier)
   original_text = nil;
   onscreen_keyboard_active = false;
   text_field_stale = false;
+  number_pad = nil;
+  keyboard_number = keyboard_pad = false;
   text_field_string.clear();
   current_pencil_touch = nil;
   tablet_data = GHOST_TABLET_DATA_NONE;
@@ -809,6 +824,10 @@ static bool modifierForKey(const GHOST_TKey key, GHOST_TModifierKey &modifier)
   file_access_controls = nil;
   GHOST_IOSFileDrop_uninstall(file_drop);
   file_drop = nil;
+
+  [number_pad removeFromSuperview];
+  [number_pad release];
+  number_pad = nil;
 
   GHOST_IOSModifierBelt_destroy(modifier_belt);
   modifier_belt = nil;
@@ -898,25 +917,10 @@ static bool modifierForKey(const GHOST_TKey key, GHOST_TModifierKey &modifier)
   [mirrored_text release];
   mirrored_text = nil;
 
-  if (toolbar != nil) {
-    toolbar.items = nil;
-  }
-  [toolbar_text_item release];
-  [toolbar_text_stack release];
-  [toolbar_tip_label release];
-  [toolbar_value_label release];
-  [toolbar_flexible_space_item release];
-  [toolbar_done_editing_item release];
-  [toolbar_cancel_editing_item release];
   [toolbar release];
-  toolbar_text_item = nil;
-  toolbar_text_stack = nil;
+  toolbar = nil;
   toolbar_tip_label = nil;
   toolbar_value_label = nil;
-  toolbar_flexible_space_item = nil;
-  toolbar_done_editing_item = nil;
-  toolbar_cancel_editing_item = nil;
-  toolbar = nil;
 
   current_pencil_touch = nil;
   tablet_data = GHOST_TABLET_DATA_NONE;
@@ -1673,7 +1677,9 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
   if (GHOST_IOSFileAccess_containsView(file_access_controls, touch.view)) {
     return NO;
   }
-  if (GHOST_IOSModifierBelt_containsView(modifier_belt, touch.view)) {
+  if (GHOST_IOSModifierBelt_containsView(modifier_belt, touch.view) ||
+      GHOST_IOSNumberPad_containsView(number_pad, touch.view))
+  {
     return NO;
   }
   if (GHOST_IOSStrip_containsView(window ? window->getView() : nil, touch.view) ||
@@ -1732,7 +1738,8 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
     /* A finger holding a key is no finger on Blender either. */
     if (GHOST_IOSStrip_containsView(window->getView(), touch.view) ||
         GHOST_IOSFileScreen_containsView(window->getView(), touch.view) ||
-        GHOST_IOSModifierBelt_containsView(modifier_belt, touch.view))
+        GHOST_IOSModifierBelt_containsView(modifier_belt, touch.view) ||
+        GHOST_IOSNumberPad_containsView(number_pad, touch.view))
     {
       g_strip_touches.insert(touch);
     }
@@ -1811,7 +1818,8 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
            (touch.view == close_window_button ||
             [touch.view isDescendantOfView:close_window_button])) ||
           GHOST_IOSFileAccess_containsView(file_access_controls, touch.view) ||
-          GHOST_IOSModifierBelt_containsView(modifier_belt, touch.view) || [self beganOnStrip:touch])
+          GHOST_IOSModifierBelt_containsView(modifier_belt, touch.view) ||
+          GHOST_IOSNumberPad_containsView(number_pad, touch.view) || [self beganOnStrip:touch])
       {
         continue;
       }
@@ -2453,72 +2461,185 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
 
 - (void)initToolbar
 {
-  UIView *ui_view = window->getView();
-  CGSize frame_size = ui_view.bounds.size;
-  toolbar = [[UIToolbar alloc] initWithFrame:CGRectMake(0, 0, frame_size.width, 44)];
-  toolbar.barStyle = UIBarStyleDefault;
-  toolbar.translucent = true;
-  toolbar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-  toolbar.accessibilityIdentifier = @"blender_text_entry_toolbar";
-  [toolbar sizeToFit];
+  toolbar = [[GHOSTIOSTextBar alloc] initWithWidth:window->getView().bounds.size.width];
+  toolbar_tip_label = toolbar.nameLabel;
+  toolbar_value_label = toolbar.valueLabel;
+  [toolbar.leftButton addTarget:self
+                         action:@selector(handleCancelButton)
+               forControlEvents:UIControlEventTouchUpInside];
+  [toolbar.padButton addTarget:self
+                        action:@selector(handlePadButton)
+              forControlEvents:UIControlEventTouchUpInside];
+  [toolbar.doneButton addTarget:self
+                         action:@selector(handleDoneButton)
+               forControlEvents:UIControlEventTouchUpInside];
+}
 
-  toolbar_tip_label = [[UILabel alloc] init];
-  toolbar_tip_label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption2];
-  toolbar_tip_label.textColor = UIColor.secondaryLabelColor;
-  toolbar_tip_label.textAlignment = NSTextAlignmentCenter;
-  toolbar_tip_label.numberOfLines = 1;
-  toolbar_tip_label.lineBreakMode = NSLineBreakByTruncatingTail;
-  toolbar_tip_label.accessibilityIdentifier = @"blender_text_entry_description";
+- (void)handlePadButton
+{
+  [self useNumberPad:true];
+}
 
-  toolbar_value_label = [[UILabel alloc] init];
-  toolbar_value_label.font = [UIFont monospacedDigitSystemFontOfSize:18.0f
-                                                              weight:UIFontWeightSemibold];
-  toolbar_value_label.textColor = UIColor.labelColor;
-  toolbar_value_label.textAlignment = NSTextAlignmentCenter;
-  toolbar_value_label.numberOfLines = 1;
-  toolbar_value_label.adjustsFontSizeToFitWidth = YES;
-  toolbar_value_label.minimumScaleFactor = 0.65f;
-  toolbar_value_label.accessibilityIdentifier = @"blender_text_entry_value";
+/** Blender says where the field is: before it asks for the keyboard, and whenever it draws it. */
+- (void)numberPadField:(const GHOST_IOSFieldInfo &)info begins:(bool)begins
+{
+  field_info = info;
+  if (!begins && onscreen_keyboard_active) {
+    [self updateNumberPad];
+  }
+}
 
-  toolbar_text_stack = [[UIStackView alloc]
-      initWithArrangedSubviews:@[ toolbar_tip_label, toolbar_value_label ]];
-  toolbar_text_stack.axis = UILayoutConstraintAxisVertical;
-  toolbar_text_stack.alignment = UIStackViewAlignmentFill;
-  toolbar_text_stack.distribution = UIStackViewDistributionFill;
-  toolbar_text_stack.spacing = -2.0f;
-  toolbar_text_stack.translatesAutoresizingMaskIntoConstraints = NO;
-  const CGFloat available_width = std::max<CGFloat>(120.0f, frame_size.width - 190.0f);
-  [NSLayoutConstraint activateConstraints:@[
-    [toolbar_text_stack.widthAnchor
-        constraintEqualToConstant:std::min<CGFloat>(available_width, 520.0f)],
-    [toolbar_text_stack.heightAnchor constraintEqualToConstant:40.0f],
-  ]];
-  toolbar_text_item = [[UIBarButtonItem alloc] initWithCustomView:toolbar_text_stack];
+/** The pad is the app's own, so the field then gets an empty system keyboard. */
+- (void)applyKeyboardKind
+{
+  UIView *empty = keyboard_pad ? [[[UIView alloc] initWithFrame:CGRectZero] autorelease] : nil;
+  if ((text_field.inputView != nil) == keyboard_pad &&
+      (text_field.inputAccessoryView != nil) != keyboard_pad)
+  {
+    return;
+  }
+  text_field.inputView = empty;
+  text_field.inputAccessoryView = keyboard_pad ? nil : toolbar;
+  /* No bar of shortcuts beside an empty keyboard. */
+  if (keyboard_pad) {
+    text_field.inputAssistantItem.leadingBarButtonGroups = @[];
+    text_field.inputAssistantItem.trailingBarButtonGroups = @[];
+  }
+  if (text_field.isFirstResponder) {
+    [text_field reloadInputViews];
+  }
+}
 
-  toolbar_flexible_space_item = [[UIBarButtonItem alloc]
-      initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace
-                           target:nil
-                           action:nil];
+- (void)updateNumberPad
+{
+  if (!onscreen_keyboard_active || !keyboard_pad || window == nullptr) {
+    [number_pad removeFromSuperview];
+    [number_pad release];
+    number_pad = nil;
+    return;
+  }
+  UIView *canvas = window->getView();
+  const CGFloat scale = canvas.contentScaleFactor;
+  const CGFloat height = canvas.bounds.size.height;
+  /* Blender counts pixels from the bottom. */
+  const auto points = [&](const float rect[4]) {
+    if (rect[2] <= rect[0] || rect[3] <= rect[1]) {
+      return CGRectNull;
+    }
+    return CGRectMake(rect[0] / scale,
+                      height - rect[3] / scale,
+                      (rect[2] - rect[0]) / scale,
+                      (rect[3] - rect[1]) / scale);
+  };
+  const CGRect field = points(field_info.field);
+  if (CGRectIsNull(field)) {
+    return;
+  }
+  /* After turning or resizing it is placed anew, otherwise it stays where it is if it can. */
+  CGRect previous = CGRectNull;
+  if (number_pad != nil && CGSizeEqualToSize(number_pad_window, canvas.bounds.size)) {
+    previous = number_pad.frame;
+  }
+  number_pad_window = canvas.bounds.size;
+  if (number_pad == nil) {
+    number_pad = [[GHOSTIOSNumberPadView alloc] initWithDelegate:self];
+    [canvas addSubview:number_pad];
+  }
+  const CGRect holder = points(field_info.holder);
+  number_pad.frame = GHOST_IOSNumberPad_place(
+      UIEdgeInsetsInsetRect(canvas.bounds, canvas.safeAreaInsets),
+      field,
+      CGRectIsNull(holder) ? field : holder,
+      points(field_info.avoid),
+      field_info.bar,
+      previous);
+  number_pad.accessibilityValue = [NSString stringWithFormat:@"%g %g %g %g",
+                                                             field.origin.x,
+                                                             field.origin.y,
+                                                             field.size.width,
+                                                             field.size.height];
+  /* Above the Keys window. */
+  [canvas bringSubviewToFront:number_pad];
+}
 
-  toolbar_done_editing_item = [[UIBarButtonItem alloc]
-      initWithBarButtonSystemItem:UIBarButtonSystemItemDone
-                           target:self
-                           action:@selector(handleDoneButton)];
+/** Between the pad and the full keyboard: the text, the cursor and the edit stay. */
+- (void)useNumberPad:(bool)pad
+{
+  @synchronized(self) {
+    if (!onscreen_keyboard_active || !keyboard_number) {
+      return;
+    }
+    keyboard_pad = pad;
+    if (!pad) {
+      /* The field may be behind Blender, after a hardware key or the pad. */
+      text_field_stale = false;
+      const std::string text = blender_text;
+      [self showBlenderText:text.c_str()
+             selectionStart:blender_selection[0]
+                        end:blender_selection[1]];
+    }
+    [self applyKeyboardKind];
+    [self updateNumberPad];
+  }
+}
 
-  toolbar_cancel_editing_item = [[UIBarButtonItem alloc]
-      initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
-                           target:self
-                           action:@selector(handleCancelButton)];
+- (void)numberPadInsert:(NSString *)text
+{
+  /* The pad stays a moment after its field. */
+  if (!onscreen_keyboard_active) {
+    return;
+  }
+  @synchronized(self) {
+    GHOST_IOSTextEdit edit;
+    edit.text = GHOST_IOSText_utf8(text);
+    [self generateTextEdit:edit];
+  }
+}
 
-  toolbar_cancel_editing_item.accessibilityIdentifier = @"blender_text_entry_cancel";
-  toolbar_done_editing_item.accessibilityIdentifier = @"blender_text_entry_done";
+- (void)numberPadDelete
+{
+  /* The pad stays a moment after its field. */
+  if (!onscreen_keyboard_active) {
+    return;
+  }
+  @synchronized(self) {
+    GHOST_IOSTextEdit edit;
+    edit.kind = GHOST_IOSTextEdit::Kind::Backspace;
+    [self generateTextEdit:edit];
+  }
+}
 
-  toolbar.items = @[
-    toolbar_cancel_editing_item,
-    toolbar_flexible_space_item,
-    toolbar_text_item,
-    toolbar_done_editing_item
-  ];
+- (void)numberPadDone
+{
+  /* The pad stays a moment after its field. */
+  if (!onscreen_keyboard_active) {
+    return;
+  }
+  [self handleDoneButton];
+}
+
+- (void)numberPadUndo
+{
+  /* The pad stays a moment after its field. */
+  if (!onscreen_keyboard_active) {
+    return;
+  }
+  [self handleCancelButton];
+}
+
+- (void)numberPadKeyboard
+{
+  [self useNumberPad:false];
+}
+
+- (bool)numberPadCovers:(CGPoint)point
+{
+  return [number_pad covers:point];
+}
+
+- (bool)numberPadTakesPointer:(CGPoint)point primary:(bool)primary down:(bool)down
+{
+  return [number_pad takesPointerButton:primary down:down at:point];
 }
 
 - (void)generateKeyboardReturnEvent
@@ -2580,6 +2701,12 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
 /** A key press without text tells Blender to take the change, in its turn after earlier input. */
 - (void)generateTextEdit:(const GHOST_IOSTextEdit &)edit
 {
+  /* The Tab key of the on-screen keyboard types a tab character. To Blender it is Tab, which goes
+   * to the next field. */
+  if (edit.text == "\t") {
+    [self generateKeyboardCompletionEvent:GHOST_kKeyTab];
+    return;
+  }
   text_edits.push_back(edit);
   [self generateKeyEvent:GHOST_kKeyUnknown down:true utf8:nullptr];
   [self generateKeyEvent:GHOST_kKeyUnknown down:false utf8:nullptr];
@@ -2641,6 +2768,11 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
 - (void)showBlenderText:(const char *)text selectionStart:(int)selsta end:(int)selend
 {
   @synchronized(self) {
+    if (text != blender_text.c_str()) {
+      blender_text = text;
+    }
+    blender_selection[0] = selsta;
+    blender_selection[1] = selend;
     /* With changes still waiting, what Blender has is older than the native field. */
     if (!onscreen_keyboard_active || text_field_stale || !text_edits.empty()) {
       return;
@@ -2787,12 +2919,19 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
   toolbar_value_label.text = text_field.text;
   toolbar_value_label.accessibilityValue = text_field.text;
 
-  /* Numeric Blender fields also accept expressions, units and drivers. Keep the full keyboard
-   * available for every field until a Blender-specific expression keyboard exists. */
+  /* A number field starts with the app's number pad, also after the full keyboard was used for
+   * the one before. One reached with Tab keeps what is in use. The system keyboard stays the full
+   * one: expressions, units and drivers need it. */
+  keyboard_number = keyboard_properties.keyboard_type ==
+                    GHOST_KeyboardProperties::decimal_numpad_keyboard_type;
+  keyboard_pad = keyboard_number && !(field_info.from_tab && !keyboard_pad);
+  blender_text = keyboard_properties.text_string ? keyboard_properties.text_string : "";
+  blender_selection[0] = keyboard_properties.text_select_range[0];
+  blender_selection[1] = keyboard_properties.text_select_range[1];
   text_field.keyboardType = UIKeyboardTypeDefault;
   text_field.textAlignment = NSTextAlignmentLeft;
   /* Set light/dark mode or adopt system default. */
-  text_field.keyboardAppearance = UIKeyboardAppearanceDefault;
+  text_field.keyboardAppearance = UIKeyboardAppearanceDark;
 
   /* Blender owns validation and completion. UIKit must not rewrite expressions. */
   text_field.autocapitalizationType = UITextAutocapitalizationTypeNone;
@@ -2807,7 +2946,9 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
                         [NSString stringWithCString:keyboard_properties.tip_text
                                            encoding:NSUTF8StringEncoding] :
                         @"";
-    toolbar_tip_label.text = tip.length != 0 ? tip : @"Value";
+    NSString *name = [NSString stringWithUTF8String:field_info.name.c_str()];
+    [toolbar setNumberField:keyboard_number
+                       name:name.length != 0 ? name : tip.length != 0 ? tip : @"Value"];
     toolbar_tip_label.accessibilityLabel = tip;
   }
 }
@@ -2861,6 +3002,7 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
     showing_blender_text = true;
     text_edits.clear();
     [self setupKeyboard:keyboard_properties];
+    [self applyKeyboardKind];
 
     if (!onscreen_keyboard_active) {
       text_field.userInteractionEnabled = YES;
@@ -2877,6 +3019,7 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
     [self applyKeyboardSelection:keyboard_properties];
     [self rememberKeyboardText];
     showing_blender_text = false;
+    [self updateNumberPad];
   }
   return GHOST_kSuccess;
 }
@@ -2927,6 +3070,13 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
       toolbar_tip_label.text = @"";
       toolbar_value_label.text = @"";
       text_field.hidden = YES;
+      /* A moment later: the next field may be starting, on the release of the tap or click that
+       * ended this one, and the pad must not flash. */
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC),
+                     dispatch_get_main_queue(),
+                     ^{
+                       [self updateNumberPad];
+                     });
     }
   }
   IOS_INPUT_LOG(@"Text field value was %s", text_field_string.c_str());
@@ -2960,6 +3110,20 @@ bool GHOST_IOSTextInput_take(void *ghostwin, GHOST_IOSTextEdit &r_edit)
   GHOSTUIWindow *window = (GHOSTUIWindow *)
       static_cast<GHOST_WindowIOS *>(static_cast<GHOST_IWindow *>(ghostwin))->rootWindow;
   return [window takeTextEdit:r_edit];
+}
+
+void GHOST_IOSNumberPad_begin(void *ghostwin, const GHOST_IOSFieldInfo &info)
+{
+  GHOSTUIWindow *window = (GHOSTUIWindow *)
+      static_cast<GHOST_WindowIOS *>(static_cast<GHOST_IWindow *>(ghostwin))->rootWindow;
+  [window numberPadField:info begins:true];
+}
+
+void GHOST_IOSNumberPad_moved(void *ghostwin, const GHOST_IOSFieldInfo &info)
+{
+  GHOSTUIWindow *window = (GHOSTUIWindow *)
+      static_cast<GHOST_WindowIOS *>(static_cast<GHOST_IWindow *>(ghostwin))->rootWindow;
+  [window numberPadField:info begins:false];
 }
 
 void GHOST_IOSTextInput_show(void *ghostwin, const char *text, const int selsta, const int selend)
@@ -3299,6 +3463,21 @@ void GHOST_WindowIOS::sendStripKey(const bool done)
 void GHOST_WindowIOS::modifierBeltPointerButton(const bool pressed)
 {
   [(GHOSTUIWindow *)rootWindow modifierBeltPointerButton:pressed];
+}
+
+bool GHOST_WindowIOS::numberPadCovers(const double x, const double y)
+{
+  return [(GHOSTUIWindow *)rootWindow numberPadCovers:CGPointMake(x, y)];
+}
+
+bool GHOST_WindowIOS::numberPadTakesPointerButton(const double x,
+                                                  const double y,
+                                                  const bool primary,
+                                                  const bool down)
+{
+  return [(GHOSTUIWindow *)rootWindow numberPadTakesPointer:CGPointMake(x, y)
+                                                    primary:primary
+                                                       down:down];
 }
 
 void GHOST_WindowIOS::modifierBeltCursorMoved(const double x, const double y, const bool visible)

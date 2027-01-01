@@ -58,7 +58,8 @@ template<typename T, typename... A> bool elem(const T &v, const A &...a) { retur
 }
 @end
 
-enum { UIKeyboardTypeDefault, NSTextAlignmentLeft, UIKeyboardAppearanceDefault, UITextAutocapitalizationTypeNone,
+enum { UIKeyboardTypeDefault, NSTextAlignmentLeft, UIKeyboardAppearanceDefault, UIKeyboardAppearanceDark,
+       UITextAutocapitalizationTypeNone,
        UITextAutocorrectionTypeNo, UITextSpellCheckingTypeNo, UITextSmartDashesTypeNo, UITextSmartQuotesTypeNo };
 
 @interface UILabel : NSObject
@@ -67,6 +68,36 @@ enum { UIKeyboardTypeDefault, NSTextAlignmentLeft, UIKeyboardAppearanceDefault, 
 @property(nonatomic, copy) NSString *accessibilityLabel;
 @end
 @implementation UILabel
+@end
+
+@interface UIView : NSObject
+- (instancetype)initWithFrame:(CGRect)frame;
+@end
+@implementation UIView
+- (instancetype)initWithFrame:(CGRect)frame
+{
+  return [super init];
+}
+@end
+@interface UITextInputAssistantItem : NSObject
+@property(nonatomic, retain) NSArray *leadingBarButtonGroups, *trailingBarButtonGroups;
+@end
+@implementation UITextInputAssistantItem
+@end
+/* The bar above the full keyboard. */
+@interface Bar : UIView {
+ @public
+  bool number;
+  std::string name;
+}
+- (void)setNumberField:(bool)is_number name:(NSString *)text;
+@end
+@implementation Bar
+- (void)setNumberField:(bool)is_number name:(NSString *)text
+{
+  number = is_number;
+  name = text.UTF8String;
+}
 @end
 
 @interface UITextField : NSObject {
@@ -78,6 +109,10 @@ enum { UIKeyboardTypeDefault, NSTextAlignmentLeft, UIKeyboardAppearanceDefault, 
 @property(nonatomic) BOOL hidden, userInteractionEnabled;
 @property(nonatomic) int keyboardType, textAlignment, keyboardAppearance, autocapitalizationType,
     autocorrectionType, spellCheckingType, smartDashesType, smartQuotesType;
+@property(nonatomic, retain) UIView *inputView, *inputAccessoryView;
+@property(nonatomic, readonly) UITextInputAssistantItem *inputAssistantItem;
+@property(nonatomic, readonly) BOOL isFirstResponder;
+- (void)reloadInputViews;
 @end
 
 @protocol TextFieldListener
@@ -158,6 +193,18 @@ enum { UIKeyboardTypeDefault, NSTextAlignmentLeft, UIKeyboardAppearanceDefault, 
 - (void)resignFirstResponder
 {
 }
+- (UITextInputAssistantItem *)inputAssistantItem
+{
+  static UITextInputAssistantItem *item = [[UITextInputAssistantItem alloc] init];
+  return item;
+}
+- (BOOL)isFirstResponder
+{
+  return NO;
+}
+- (void)reloadInputViews
+{
+}
 /* What the keyboard does to replace a range. */
 - (void)replace:(NSRange)range with:(NSString *)string
 {
@@ -176,16 +223,22 @@ enum { UIKeyboardTypeDefault, NSTextAlignmentLeft, UIKeyboardAppearanceDefault, 
 
 /* ------------------------------------------------------------------- GHOST */
 
-enum GHOST_TKey { GHOST_kKeyUnknown, GHOST_kKeyEnter, GHOST_kKeyEsc, GHOST_kKeyBackSpace };
+enum GHOST_TKey { GHOST_kKeyUnknown, GHOST_kKeyEnter, GHOST_kKeyEsc, GHOST_kKeyBackSpace, GHOST_kKeyTab };
 enum GHOST_TEventType { GHOST_kEventKeyDown, GHOST_kEventKeyUp };
 struct GHOST_KeyboardProperties {
   enum text_field_state { move_cursor_to_start, move_cursor_to_end, select_all_text, select_text_range };
+  enum keyboard_type_desc { ascii_keyboard_type, decimal_numpad_keyboard_type };
+  keyboard_type_desc keyboard_type;
   text_field_state inital_text_state;
   int text_select_range[2];
   const char *tip_text;
   const char *text_string;
 };
 enum GHOST_TSuccess { GHOST_kFailure, GHOST_kSuccess };
+struct GHOST_IOSFieldInfo {
+  bool from_tab = false;
+  std::string name;
+};
 
 /* ------------------------------------------------------------- One queue */
 
@@ -211,7 +264,8 @@ static void push_key(const GHOST_TKey key, const bool down, const char *utf8)
 {
   wmEvent event;
   event.type = key == GHOST_kKeyEnter ? EVT_RETKEY : key == GHOST_kKeyEsc ? EVT_ESCKEY :
-               key == GHOST_kKeyBackSpace ? EVT_BACKSPACEKEY : EVT_UNKNOWNKEY;
+               key == GHOST_kKeyBackSpace ? EVT_BACKSPACEKEY : key == GHOST_kKeyTab ? EVT_TABKEY :
+               EVT_UNKNOWNKEY;
   event.val = down ? KM_PRESS : KM_RELEASE;
   if (down && utf8) {
     strncpy(event.utf8_buf, utf8, sizeof(event.utf8_buf) - 1);
@@ -232,6 +286,11 @@ static System the_system;
   bool onscreen_keyboard_active, text_field_stale, toolbar_enabled;
   std::string text_field_string;
   UILabel *toolbar_tip_label, *toolbar_value_label;
+  Bar *toolbar;
+  GHOST_IOSFieldInfo field_info;
+  bool keyboard_number, keyboard_pad;
+  std::string blender_text;
+  int blender_selection[2];
   System *system;
   void *window;
   /* @GHOST_IVARS@ */
@@ -243,6 +302,7 @@ static System the_system;
 - (void)generateKeyboardReturnEvent;
 - (void)generateKeyboardCompletionEvent:(GHOST_TKey)key;
 - (void)applyKeyboardSelection:(const GHOST_KeyboardProperties &)keyboard_properties;
+- (void)updateNumberPad;
 /* @GHOST_DECLARATIONS@ */
 @end
 
@@ -257,6 +317,10 @@ static System the_system;
 - (void)generateKeyEvent:(GHOST_TKey)key down:(bool)is_down utf8:(const char *)utf8
 {
   push_key(key, is_down, utf8);
+}
+/* Placing the pad needs the window's view: `test_ios_number_pad.py` and the simulator case. */
+- (void)updateNumberPad
+{
 }
 /* @GHOST_METHODS@ */
 @end
@@ -390,6 +454,7 @@ static const char *textedit_undo(void *, int, int *) { return nullptr; }
 static void textedit_undo_push(void *, const char *, int) {}
 static void textedit_next_but(Block *, Button *, HandleButtonData *) {}
 static void textedit_prev_but(Block *, Button *, HandleButtonData *) {}
+static void number_pad_tab_ios() {}
 static void textbox_jump_line(ButtonTextBox *, eStrCursorJumpDirection, bool) {}
 static void textbox_scroll_to_cursor(ButtonTextBox *) {}
 static bool searchbox_event(bContext *, void *, Button *, void *, const wmEvent *) { return false; }
@@ -463,6 +528,9 @@ static void begin(const char *value, ButtonType type = ButtonType::Num)
   keyboard.text_select_range[0] = but.selsta;
   keyboard.text_select_range[1] = but.selend;
   keyboard.text_string = buffer;
+  keyboard.keyboard_type = type == ButtonType::Num || type == ButtonType::NumSlider ?
+                               GHOST_KeyboardProperties::decimal_numpad_keyboard_type :
+                               GHOST_KeyboardProperties::ascii_keyboard_type;
   [ui_window popupOnscreenKeyboard:keyboard];
 }
 /* Blender catches up with everything that happened. */
@@ -534,6 +602,7 @@ int main(int argc, char **argv)
     ui_window->text_field.delegate = ui_window;
     ui_window->toolbar_value_label = [[UILabel alloc] init];
     ui_window->toolbar_tip_label = [[UILabel alloc] init];
+    ui_window->toolbar = [[Bar alloc] init];
     ui_window->system = &the_system;
     ui_window->toolbar_enabled = true;
     /* @SCENARIOS@ */

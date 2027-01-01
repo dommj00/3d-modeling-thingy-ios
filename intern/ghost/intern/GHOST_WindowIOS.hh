@@ -345,6 +345,9 @@ class GHOST_WindowIOS : public GHOST_Window {
   void modifierBeltPointerButton(bool pressed);
   /** The app-drawn cursor moved, in view points. */
   void modifierBeltCursorMoved(double x, double y, bool visible);
+  /** Whether the number pad covers a point of the view, and takes a pointer button there. */
+  bool numberPadCovers(double x, double y);
+  bool numberPadTakesPointerButton(double x, double y, bool primary, bool down);
   bool hasDeferredSwapBuffers() const
   {
     return deferred_swap_buffers_;

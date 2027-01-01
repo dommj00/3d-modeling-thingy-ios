@@ -108,3 +108,4 @@ CLG_
 (^|\s)GHOST_IOSFinger_setClaimed\(
 BKE_screen_remove_double_scredges
 WM_window_status_area_find
+blender::ui::number_pad_

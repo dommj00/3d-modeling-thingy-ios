@@ -316,6 +316,12 @@ class GHOST_IOSVirtualPointer::Impl {
     int32_t x = int32_t(std::lround(state_.x()));
     int32_t y = int32_t(std::lround(state_.y()));
     constrainCursorForEvent(x, y);
+    /* Over the number pad the pointer stays where Blender last had it, so a menu stays open. */
+    const CGFloat scale = window_->getWindowScaleFactor();
+    if (!anyButtonDown() && window_->numberPadCovers(state_.x() / scale, state_.y() / scale)) {
+      updateCursorLayer();
+      return;
+    }
     system_->pushEvent(std::make_unique<GHOST_EventCursor>(
         system_->getMilliSeconds(), GHOST_kEventCursorMove, window_, x, y, tablet));
     updateCursorLayer();
@@ -381,6 +387,12 @@ class GHOST_IOSVirtualPointer::Impl {
                        const GHOST_TabletData &tablet)
   {
     if (window_ == nullptr) {
+      return;
+    }
+    const CGFloat scale = window_->getWindowScaleFactor();
+    if (window_->numberPadTakesPointerButton(
+            state_.x() / scale, state_.y() / scale, button == GHOST_kButtonMaskLeft, down))
+    {
       return;
     }
     if (down) {

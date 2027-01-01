@@ -4021,6 +4021,12 @@ static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
     keyboard_properties.text_box_size[1] = BLI_rctf_size_y(&text_box);
     keyboard_properties.tip_text = but->tip.is_empty() ? nullptr : but->tip.data();
     keyboard_properties.text_string = text_edit.edit_string;
+#if OS_IOS
+    keyboard_properties.keyboard_type =
+        is_num_but ? GHOST_KeyboardProperties::decimal_numpad_keyboard_type :
+                     keyboard_properties.keyboard_type;
+    number_pad_begin_ios(win, data->region, but->block, but);
+#endif
 
     ghost_system->popupOnScreenKeyboard(
         static_cast<GHOST_IWindow *>(win->runtime->ghostwin), keyboard_properties);
@@ -4587,6 +4593,11 @@ static int do_but_textedit(
           else {
             textedit_next_but(block, but, data);
           }
+#if OS_IOS
+          if (data->postbut) {
+            number_pad_tab_ios();
+          }
+#endif
           button_activate_state(C, but, BUTTON_STATE_EXIT);
         }
         retval = WM_UI_HANDLER_BREAK;
@@ -10960,6 +10971,11 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
 #endif
     }
 
+#if OS_IOS
+    const bool pad_field_left = state_orig == BUTTON_STATE_TEXT_EDITING &&
+                                ELEM(but->type, ButtonType::Num, ButtonType::NumSlider);
+    ARegion *edited_region = data->region;
+#endif
     button_activate_exit(C, but, data, (post_but == nullptr), false);
 
     /* for jumping to the next button with tab while text editing */
@@ -10971,6 +10987,26 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
 
       button_activate_init(C, region, post_but, post_type);
     }
+#if OS_IOS
+    /* The tap that leaves a number field for another one also presses that one. */
+    else if (pad_field_left && event->type == LEFTMOUSE && event->val == KM_PRESS) {
+      ScrArea *area = CTX_wm_area(C);
+      ARegion *context_region = CTX_wm_region(C);
+      ARegion *next_region = nullptr;
+      ScrArea *next_area = nullptr;
+      Button *next = number_pad_field_at_ios(C, edited_region, event, &next_area, &next_region);
+      if (next) {
+        if (next_area) {
+          CTX_wm_area_set(C, next_area);
+          CTX_wm_region_set(C, next_region);
+        }
+        button_activate_init(C, next_region, next, BUTTON_ACTIVATE_OVER);
+        do_button(C, next->block, next, event);
+        CTX_wm_area_set(C, area);
+        CTX_wm_region_set(C, context_region);
+      }
+    }
+#endif
     else if (!((event->type == EVT_BUT_CANCEL) && (event->val == 1))) {
       /* XXX issue is because WM_event_add_mousemove(wm) is a bad hack and not reliable,
        * if that gets coded better this bypass can go away too.

@@ -985,3 +985,49 @@ The two items left under "Seen, not changed" above (Enter, and the empty middle 
 **Checked by hand in the simulator:** letters, Backspace, arrows and Cmd+A in the name fields of the
 sheet and the file screen; letters, Backspace, Left and Cmd+A in Search; Return in all three;
 Blender's shortcuts after each field closes. The render output button was seen ready, not pressed.
+
+## Step 13: number pad for number fields (2027-01-01, not confirmed on iPad)
+
+Mani tested step 12 on the iPad on 2027-01-01: "Everything works perfectly." Typing on a hardware
+keyboard was not mentioned.
+
+Built as drawn in `mockups/number-pad.html`.
+
+- **Pad:** every number field opens the app's own pad (`intern/ghost/intern/GHOST_IOSNumberPad.mm`)
+  in place of the system keyboard. It types at Blender's cursor. The system field keeps the edit with
+  an empty keyboard, so hardware keys work as before.
+- **Full keyboard:** dark, with the new bar (Undo, 123, name and value, Done; text fields keep
+  Cancel and have no 123). It gets Blender's current text, also after pad or hardware keys.
+- **Place:** beside the panel, menu or dialog, else below or above the field; below a bar; clear of
+  the view's gizmo buttons when there is room. Blender reports the rectangles in
+  `interface_number_pad_ios.cc`, before the keyboard is asked for and again on each redraw.
+  `GHOST_KeyboardProperties` is unchanged apart from asking for the number type.
+- **Touches:** the pad is left out like the Keys window.
+
+**Code notes that were wrong or incomplete:**
+
+- The Keys window does not stop the on-screen pointer's clicks from reaching Blender, it only fades.
+  The virtual pointer now asks the pad first.
+- A tap on another field while editing was used up ending the edit. A press on another number field
+  is now passed on to it as an ordinary press, so a drag there still changes its value.
+- The Tab key of the on-screen keyboard did nothing: it typed a tab character that Blender drops.
+  It now sends Blender a Tab key.
+
+**Behaviour to know:** Done in a menu applies the value and the menu closes, as a hardware Return
+does. In a dialog with no room beside it the pad covers the dialog's other fields until Done or Undo.
+
+**Checked:** 817 tests; the simulator case `number-pad` (portrait and landscape) on an iPad Air
+11-inch. Screenshots: `build/simulator/screenshots/pad`.
+
+**Differences from the mockup:** Apple's system font, not Inter; the bar's buttons are 2 points
+wider; Apple's keyboard is taller than the drawing's, so the bar sits higher, and its keys are
+Apple's. The pad itself is at the drawn place and size (90, 366, 278 x 256).
+
+**Not checked:** a real iPad or iPhone, Pencil, dragging a second field while one is edited, opening
+a file or leaving the app with the pad open.
+
+**Found:** the suite runner and `simulator_modifier_belt.py` ask for an "iPad Pro 13-inch M5"
+simulator that this Mac cannot create.
+
+**Related cases:** `save-sheet` and `file-screen` pass on an iPad Air 11-inch. `modifier-belt` did not
+run: it needs the Maestro test tool, which is not on this Mac.

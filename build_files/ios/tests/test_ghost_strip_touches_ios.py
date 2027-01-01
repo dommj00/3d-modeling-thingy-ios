@@ -142,6 +142,13 @@ struct GHOST_WindowIOS {
 
 static const char strip_key = 0;
 
+/* The number pad, which counts like the strip. */
+static UIView *number_pad = nil;
+static bool GHOST_IOSNumberPad_containsView(UIView *pad, UIView *view)
+{
+  return pad != nil && [view isDescendantOfView:pad];
+}
+
 /* The keys, which count like the strip. */
 static UIView *modifier_belt = nil;
 static bool GHOST_IOSModifierBelt_containsView(UIView *belt, UIView *view)
@@ -299,6 +306,11 @@ int main()
   UIView *key = view_in(modifier_belt);
   UITouch *holding = touch_on(key);
   [win trackFingers:event_of(@[ holding ])];
+  CHECK(GHOST_IOSFinger_downCount() == 0 && g_touch_count == 0);
+  /* A finger on the number pad is none either. */
+  number_pad = view_in(ghost.canvas);
+  UITouch *typing = touch_on(view_in(number_pad));
+  [win trackFingers:event_of(@[ typing ])];
   CHECK(GHOST_IOSFinger_downCount() == 0 && g_touch_count == 0);
   /* The other finger draws: it is the only finger, its drag goes on. */
   holding->phase = UITouchPhaseStationary;

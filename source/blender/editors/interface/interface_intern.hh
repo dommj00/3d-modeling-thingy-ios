@@ -894,6 +894,23 @@ void block_to_window_rctf(const ARegion *region,
                           const Block *block,
                           rctf *rct_dst,
                           const rctf *rct_src);
+
+#if OS_IOS
+/* `interface_number_pad_ios.cc`. */
+void number_pad_tab_ios();
+/** The number field under a press outside the one just edited, in `from` or, for an editor, in
+ * any other. `r_area` is set when it is in another region than `from`. */
+Button *number_pad_field_at_ios(const bContext *C,
+                                ARegion *from,
+                                const wmEvent *event,
+                                ScrArea **r_area,
+                                ARegion **r_region);
+void number_pad_begin_ios(const wmWindow *win,
+                          const ARegion *region,
+                          const Block *block,
+                          const Button *but);
+void number_pad_draw_ios(const bContext *C, const ARegion *region, const Block *block);
+#endif
 float block_to_window_scale(const ARegion *region, const Block *block);
 /**
  * For mouse cursor.

@@ -127,6 +127,7 @@ set(SRC
   interface_icon_bar_ios.cc
   interface_target_ios.cc
   interface_text_ios.cc
+  interface_number_pad_ios.cc
   interface_tool_ios.cc
   interface_report_ios.cc
   interface_report_ios.hh

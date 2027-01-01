@@ -41,7 +41,9 @@ def program(scenarios):
     methods += [cut_optional(WINDOW, start) for start in (
         '- (BOOL)textField:', '- (void)textFieldDidChangeSelection:', '- (NSRange)keyboardSelection',
         '- (void)rememberKeyboardText', '- (void)generateTextEdit:', '- (bool)takeTextEdit:',
-        '- (void)showBlenderText:')]
+        '- (void)showBlenderText:', '- (void)applyKeyboardKind\n', '- (void)useNumberPad:',
+        '- (void)handlePadButton', '- (void)numberPadInsert:', '- (void)numberPadDelete\n', '- (void)numberPadDone\n',
+        '- (void)numberPadUndo\n', '- (void)numberPadKeyboard\n')]
     declarations = [method.split('\n{')[0] + ';' for method in methods if method]
     blender = [cut(HANDLERS, start) for start in (
         'static bool textedit_delete_selection(', 'static void textedit_set_cursor_select(',
@@ -100,6 +102,63 @@ def select_rest():
 
 
 SCENARIOS = r'''
+    UITextField *field = ui_window->text_field;
+    scenario = "a number field starts with the pad, a name with the full keyboard";
+    begin("2");
+    EXPECT(std::to_string(field.inputView != nil), "1");
+    EXPECT(std::to_string(field.inputAccessoryView == nil), "1");
+    done();
+    begin("Cube", ButtonType::Text);
+    EXPECT(std::to_string(field.inputView == nil), "1");
+    EXPECT(std::to_string(field.inputAccessoryView != nil), "1");
+    EXPECT(std::to_string(ui_window->toolbar->number), "0");
+    done();
+
+    scenario = "typing on the pad replaces the selection, and deletes";
+    begin("6");
+    [ui_window numberPadInsert:@"1"]; [ui_window numberPadInsert:@"."]; [ui_window numberPadInsert:@"5"];
+    [ui_window numberPadDelete]; [ui_window numberPadInsert:@"2"]; run();
+    [ui_window numberPadDone]; run();
+    EXPECT(committed, "1.2");
+
+    scenario = "Undo on the pad";
+    begin("6");
+    [ui_window numberPadInsert:@"9"]; run();
+    [ui_window numberPadUndo]; run();
+    EXPECT(committed, "<cancelled>");
+
+    scenario = "the full keyboard gets Blender's text, and 123 goes back";
+    begin("6");
+    [ui_window numberPadInsert:@"0"]; [ui_window numberPadInsert:@"."]; [ui_window numberPadInsert:@"5"];
+    run();
+    ui_window->text_field_stale = true; /* As after a key of a hardware keyboard. */
+    [ui_window numberPadKeyboard];
+    EXPECT(std::to_string(field.inputView == nil), "1");
+    EXPECT(std::to_string(ui_window->toolbar->number), "1");
+    EXPECT(shown(), "0.5");
+    type("*3"); run(); SAME();
+    [ui_window handlePadButton];
+    EXPECT(std::to_string(field.inputView != nil), "1");
+    [ui_window numberPadDone]; run();
+    EXPECT(committed, "0.5*3");
+
+    scenario = "the Tab key of the keyboard is Tab to Blender, and types nothing";
+    begin("6");
+    [ui_window numberPadKeyboard];
+    type("\t");
+    EXPECT(std::to_string(queue.size() == 2 && queue.front().type == EVT_TABKEY), "1");
+    queue.clear();
+
+    scenario = "the field reached with Tab keeps the full keyboard, the next one tapped does not";
+    ui_window->field_info.from_tab = true;
+    begin("7");
+    EXPECT(std::to_string(field.inputView == nil), "1");
+    done();
+    ui_window->field_info.from_tab = false;
+    begin("8");
+    EXPECT(std::to_string(field.inputView != nil), "1");
+    done();
+
     scenario = "change the last digit";
     begin("0.388237");
     EXPECT(selected(), "0.388237");
