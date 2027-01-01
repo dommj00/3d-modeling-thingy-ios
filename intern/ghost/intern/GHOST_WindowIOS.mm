@@ -515,6 +515,8 @@ static GHOST_TabletData finger_data(const float kind)
   GHOSTIOSNumberPadView *number_pad;
   GHOST_IOSFieldInfo field_info;
   CGSize number_pad_window;
+  /* The keyboard's own buttons (cut, copy, paste), put aside while the pad is in use. */
+  NSArray *assistant_leading, *assistant_trailing;
   bool keyboard_number, keyboard_pad;
   /* Blender's text and selection, also while the native field is behind. */
   std::string blender_text;
@@ -788,6 +790,7 @@ static bool modifierForKey(const GHOST_TKey key, GHOST_TModifierKey &modifier)
   onscreen_keyboard_active = false;
   text_field_stale = false;
   number_pad = nil;
+  assistant_leading = assistant_trailing = nil;
   keyboard_number = keyboard_pad = false;
   text_field_string.clear();
   current_pencil_touch = nil;
@@ -828,6 +831,9 @@ static bool modifierForKey(const GHOST_TKey key, GHOST_TModifierKey &modifier)
   [number_pad removeFromSuperview];
   [number_pad release];
   number_pad = nil;
+  [assistant_leading release];
+  [assistant_trailing release];
+  assistant_leading = assistant_trailing = nil;
 
   GHOST_IOSModifierBelt_destroy(modifier_belt);
   modifier_belt = nil;
@@ -2501,9 +2507,18 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
   text_field.inputView = empty;
   text_field.inputAccessoryView = keyboard_pad ? nil : toolbar;
   /* No bar of shortcuts beside an empty keyboard. */
+  UITextInputAssistantItem *assistant = text_field.inputAssistantItem;
   if (keyboard_pad) {
-    text_field.inputAssistantItem.leadingBarButtonGroups = @[];
-    text_field.inputAssistantItem.trailingBarButtonGroups = @[];
+    if (assistant_leading == nil) {
+      assistant_leading = [assistant.leadingBarButtonGroups copy];
+      assistant_trailing = [assistant.trailingBarButtonGroups copy];
+    }
+    assistant.leadingBarButtonGroups = @[];
+    assistant.trailingBarButtonGroups = @[];
+  }
+  else if (assistant_leading != nil) {
+    assistant.leadingBarButtonGroups = assistant_leading;
+    assistant.trailingBarButtonGroups = assistant_trailing;
   }
   if (text_field.isFirstResponder) {
     [text_field reloadInputViews];

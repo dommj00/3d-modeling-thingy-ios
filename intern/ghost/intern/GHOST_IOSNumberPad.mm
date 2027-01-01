@@ -80,6 +80,16 @@ CGRect GHOST_IOSNumberPad_place(const CGRect safe,
     return result;
   }
 
+  /* Below or above all of what holds the field, so that none of it is covered. */
+  const CGFloat under = CGRectGetMaxY(holder) + PAD_GAP;
+  const CGFloat over = CGRectGetMinY(holder) - PAD_GAP - PAD_HEIGHT;
+  if (under <= max_y && !CGRectIntersectsRect(pad(centered_x, under), field)) {
+    return pad(centered_x, under);
+  }
+  if (over >= CGRectGetMinY(safe) && !CGRectIntersectsRect(pad(centered_x, over), field)) {
+    return pad(centered_x, over);
+  }
+
   /* Below or above the field. */
   const CGFloat below = CGRectGetMaxY(field) + PAD_GAP;
   const CGFloat above = CGRectGetMinY(field) - PAD_GAP - PAD_HEIGHT;

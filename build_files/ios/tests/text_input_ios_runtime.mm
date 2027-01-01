@@ -195,7 +195,13 @@ enum { UIKeyboardTypeDefault, NSTextAlignmentLeft, UIKeyboardAppearanceDefault, 
 }
 - (UITextInputAssistantItem *)inputAssistantItem
 {
-  static UITextInputAssistantItem *item = [[UITextInputAssistantItem alloc] init];
+  static UITextInputAssistantItem *item = nil;
+  if (item == nil) {
+    item = [[UITextInputAssistantItem alloc] init];
+    /* What stands for the system's groups. */
+    item.leadingBarButtonGroups = @[ @"undo", @"redo" ];
+    item.trailingBarButtonGroups = @[ @"paste" ];
+  }
   return item;
 }
 - (BOOL)isFirstResponder
@@ -289,6 +295,7 @@ static System the_system;
   Bar *toolbar;
   GHOST_IOSFieldInfo field_info;
   bool keyboard_number, keyboard_pad;
+  NSArray *assistant_leading, *assistant_trailing;
   std::string blender_text;
   int blender_selection[2];
   System *system;

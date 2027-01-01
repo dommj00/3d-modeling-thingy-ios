@@ -39,8 +39,8 @@ void GHOST_IOSNumberPad_moved(void *ghostwin, const GHOST_IOSFieldInfo &info);
 
 /**
  * Where the pad goes, in the view's points: beside what holds the field, to the left if it fits,
- * otherwise to the right, otherwise below or above the field. Below or above a bar. It never
- * covers the field, and stays where it was unless it would.
+ * otherwise to the right, otherwise below or above all of it, otherwise below or above the field.
+ * Below or above a bar. It never covers the field, and stays where it was unless it would.
  */
 CGRect GHOST_IOSNumberPad_place(
     CGRect safe, CGRect field, CGRect holder, CGRect avoid, bool bar, CGRect previous);

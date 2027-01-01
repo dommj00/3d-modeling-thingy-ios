@@ -103,6 +103,25 @@ def select_rest():
 
 SCENARIOS = r'''
     UITextField *field = ui_window->text_field;
+    scenario = "the keyboard's cut, copy and paste buttons come back after the pad";
+    NSArray *leading = field.inputAssistantItem.leadingBarButtonGroups;
+    NSArray *trailing = field.inputAssistantItem.trailingBarButtonGroups;
+    begin("2");
+    EXPECT(std::to_string(field.inputAssistantItem.leadingBarButtonGroups.count), "0");
+    done();
+    begin("Cube", ButtonType::Text);
+    EXPECT(std::to_string([field.inputAssistantItem.leadingBarButtonGroups isEqual:leading]), "1");
+    EXPECT(std::to_string([field.inputAssistantItem.trailingBarButtonGroups isEqual:trailing]), "1");
+    done();
+    begin("3");
+    [ui_window numberPadKeyboard];
+    EXPECT(std::to_string([field.inputAssistantItem.leadingBarButtonGroups isEqual:leading]), "1");
+    [ui_window handlePadButton];
+    EXPECT(std::to_string(field.inputAssistantItem.trailingBarButtonGroups.count), "0");
+    [ui_window numberPadKeyboard];
+    EXPECT(std::to_string([field.inputAssistantItem.trailingBarButtonGroups isEqual:trailing]), "1");
+    done();
+
     scenario = "a number field starts with the pad, a name with the full keyboard";
     begin("2");
     EXPECT(std::to_string(field.inputView != nil), "1");

@@ -30,6 +30,7 @@ ui = ctypes.CDLL(FIXTURE)
 for name in ("frame", "value", "window_size"):
     getattr(ui, "blender_test_" + name).restype = ctypes.c_char_p
 ui.blender_test_click.argtypes = ui.blender_test_hover.argtypes = [ctypes.c_double] * 2
+ui.blender_test_drag.argtypes = [ctypes.c_double] * 4
 done = []
 frames = {}
 
@@ -291,6 +292,7 @@ def elsewhere():
     yield from wait(20)
     point = yield from dialog_field()
     check_place("dialog")
+    assert frame("number_pad")[1] >= 200, ("the pad covers the dialog", frame("number_pad"))
     yield from picture("5-dialog")
     yield from pad("2")
     yield from done_editing()
@@ -384,6 +386,65 @@ def on_screen_pointer():
     assert cube().location.z == 7.0, cube().location.z
     done.append("on-screen-pointer")
 
+def nothing_left(what):
+    yield from until(lambda: not pad_up() and not keyboard_up(), "the pad to be gone " + what)
+    yield from wait(20)
+    assert not pad_up() and not keyboard_up(), "something stayed " + what
+
+def interruptions():
+    yield from sidebar()
+    cube().location = (0, 0, 0)
+    yield from wait()
+    second = yield from find('VIEW_3D', 'UI', 'location', 1)
+    third = yield from find('VIEW_3D', 'UI', 'location', 2)
+    # What a sideways drag does when nothing is being edited.
+    ui.blender_test_drag(third[0], third[1], third[0] + 60, third[1])
+    yield from wait(20)
+    usual = cube().location.z
+    assert usual > 0.0, "the drag did nothing"
+    yield from open_field('VIEW_3D', 'UI', 'location', 0)
+    yield from pad("5")
+    # Dragging another field sideways keeps what was typed and changes that field.
+    ui.blender_test_drag(second[0], second[1], second[0] + 60, second[1])
+    yield from nothing_left("after a drag")
+    assert cube().location.x == 5.0, ("the typed value was lost", tuple(cube().location))
+    assert abs(cube().location.y - usual) < 1e-6, ("Location Y did not drag as usual", usual,
+                                                   tuple(cube().location))
+    done.append("drag-second-field")
+
+    point = yield from open_field('VIEW_3D', 'UI', 'location', 0)
+    yield from pad("4")
+    # The runner leaves for another app and comes back; this app sleeps in between.
+    (root / "leave").write_text("")
+    yield from until(lambda: (root / "returned").exists(), "the app to come back")
+    yield from wait(30)
+    assert pad_up(), "the edit did not survive leaving the app"
+    yield from picture("10-returned")
+    yield from pad("2")
+    yield from done_editing()
+    yield from nothing_left("after coming back")
+    assert cube().location.x == 42.0, cube().location.x
+    done.append("leave-and-return")
+
+    other = str(root / "other.blend")
+    with bpy.context.temp_override(window=window()):
+        bpy.ops.wm.save_as_mainfile(filepath=other, copy=True)
+    yield from open_field('VIEW_3D', 'UI', 'location', 0)
+    yield from pad("9")
+    with bpy.context.temp_override(window=window()):
+        bpy.ops.wm.open_mainfile(filepath=other)
+    yield from wait(30)
+    yield from nothing_left("after opening a file")
+    assert bpy.data.filepath == other, bpy.data.filepath
+    assert cube().location.x == 42.0, cube().location.x
+    # The next field works as ever.
+    yield from sidebar()
+    yield from open_field('VIEW_3D', 'UI', 'location', 0)
+    yield from pad("3")
+    yield from done_editing()
+    assert cube().location.x == 3.0, cube().location.x
+    done.append("open-file")
+
 def turning():
     point = yield from open_field('VIEW_3D', 'UI', 'location', 0)
     ui.blender_test_turn(1)
@@ -427,6 +488,7 @@ def steps():
     yield from elsewhere()
     yield from kinds()
     yield from on_screen_pointer()
+    yield from interruptions()
     yield from turning()
     yield from wait(20)
     cube().location = (0, 0, 0)
@@ -450,12 +512,13 @@ def tick():
     (root / "state.tmp").replace(root / "state.json")
     return again
 bpy.context.preferences.view.show_splash = False
-bpy.app.timers.register(tick, first_interval=3.0)
+bpy.app.timers.register(tick, first_interval=3.0, persistent=True)
 '''
 
 BASE = ["done-and-undo", "delete", "keyboard-and-back", "next-field"]
 EXPECTED = (BASE + ["settings", "top-bar", "dialog", "menu", "whole-number-and-angle",
-                    "hardware-and-pad", "tab", "name", "on-screen-pointer", "turned"] + [name + "-landscape" for name in BASE])
+                    "hardware-and-pad", "tab", "name", "on-screen-pointer",
+                    "drag-second-field", "leave-and-return", "open-file", "turned"] + [name + "-landscape" for name in BASE])
 
 
 def exercise(app: Path, udid: str, output: Path) -> None:
@@ -487,6 +550,15 @@ def exercise(app: Path, udid: str, output: Path) -> None:
                 name = (directory / "picture").read_text()
                 run("xcrun", "simctl", "io", udid, "screenshot", str(output / f"{name}.png"))
                 (directory / "picture").unlink()
+            if (directory / "leave").exists():
+                (directory / "leave").unlink()
+                run("xcrun", "simctl", "launch", udid, "com.apple.Preferences")
+                time.sleep(4)
+                run("xcrun", "simctl", "io", udid, "screenshot", str(output / "10-away.png"))
+                # Without ending the app: this brings the running one back.
+                run("xcrun", "simctl", "launch", udid, bundle_id)
+                time.sleep(2)
+                (directory / "returned").write_text("")
             if (directory / "state.json").exists():
                 state = json.loads((directory / "state.json").read_text())
             time.sleep(0.2)

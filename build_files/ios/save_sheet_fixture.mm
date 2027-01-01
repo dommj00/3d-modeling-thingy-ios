@@ -212,6 +212,29 @@ static UIWindow *blender_window()
 }
 @end
 
+/** A finger dragging: `point` is where it is, `start` where it landed. */
+@interface BlenderTestPan : BlenderTestPointer {
+ @public
+  CGPoint start;
+  UIGestureRecognizerState phase;
+}
+@end
+@implementation BlenderTestPan
+- (UIGestureRecognizerState)state
+{
+  return phase;
+}
+- (NSTimeInterval)getInitialTouchTimestamp
+{
+  return NSProcessInfo.processInfo.systemUptime - 0.2;
+}
+- (CGPoint)getScaledInitialTouchPoint:(void *)ghost_window
+{
+  const CGFloat scale = blender_window().rootViewController.view.contentScaleFactor;
+  return CGPointMake(start.x * scale, start.y * scale);
+}
+@end
+
 static void send_pointer(NSString *selector, BlenderTestPointer *sender, double x, double y)
 {
   sender->point = CGPointMake(x, y);
@@ -226,6 +249,18 @@ extern "C" void blender_test_click(double x, double y)
 extern "C" void blender_test_hover(double x, double y)
 {
   send_pointer(@"handleHover:", [[BlenderTestHover alloc] init], x, y);
+}
+
+extern "C" void blender_test_drag(double x0, double y0, double x1, double y1)
+{
+  BlenderTestPan *pan = [[BlenderTestPan alloc] init];
+  pan->start = CGPointMake(x0, y0);
+  const UIGestureRecognizerState phases[] = {
+      UIGestureRecognizerStateBegan, UIGestureRecognizerStateChanged, UIGestureRecognizerStateEnded};
+  for (int i = 0; i < 3; i++) {
+    pan->phase = phases[i];
+    send_pointer(@"handlePan:", pan, x0 + (x1 - x0) * (i ? 1 : 0.5), y0 + (y1 - y0) * (i ? 1 : 0.5));
+  }
 }
 
 /** "width height scale" of the window. */

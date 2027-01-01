@@ -1014,7 +1014,7 @@ Built as drawn in `mockups/number-pad.html`.
   It now sends Blender a Tab key.
 
 **Behaviour to know:** Done in a menu applies the value and the menu closes, as a hardware Return
-does. In a dialog with no room beside it the pad covers the dialog's other fields until Done or Undo.
+does.
 
 **Checked:** 817 tests; the simulator case `number-pad` (portrait and landscape) on an iPad Air
 11-inch. Screenshots: `build/simulator/screenshots/pad`.
@@ -1023,11 +1023,24 @@ does. In a dialog with no room beside it the pad covers the dialog's other field
 wider; Apple's keyboard is taller than the drawing's, so the bar sits higher, and its keys are
 Apple's. The pad itself is at the drawn place and size (90, 366, 278 x 256).
 
-**Not checked:** a real iPad or iPhone, Pencil, dragging a second field while one is edited, opening
-a file or leaving the app with the pad open.
+**Not checked:** a real iPad or iPhone, and Pencil.
 
 **Found:** the suite runner and `simulator_modifier_belt.py` ask for an "iPad Pro 13-inch M5"
 simulator that this Mac cannot create.
 
 **Related cases:** `save-sheet` and `file-screen` pass on an iPad Air 11-inch. `modifier-belt` did not
 run: it needs the Maestro test tool, which is not on this Mac.
+
+### Step 13: after the review (2027-01-01, not confirmed on iPad)
+
+- **Place:** with no room beside what holds the field, the pad now goes 8 below all of it, else 8
+  above it, and only then below or above the field. A dialog is no longer covered.
+- **Keyboard buttons:** the pad emptied the keyboard's own shortcut buttons and never put them back,
+  so the full keyboard lost them afterwards. The first groups are kept and restored. In the simulator
+  Undo, Redo and Paste show again, which makes the keyboard one row taller than in `3-keyboard`
+  before.
+- **Checked in the simulator, nothing needed fixing:** dragging Location Y sideways while Location X
+  is edited (X keeps the typed value, Y drags as usual); leaving for Settings with the pad open, then
+  typing and Done; opening another file with the pad open. No pad or keyboard stayed behind. The drag
+  is a stand-in finger through the app's pan handler, and the file is opened by Blender's operator,
+  not from the Files app.

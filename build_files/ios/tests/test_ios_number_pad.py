@@ -67,10 +67,14 @@ static void placement()
   CHECK(is(place(ipad, field, panel), 90, 206, 278, 256));
   /* No room on the left: to the right of the panel. */
   CHECK(is(place(ipad, CGRectMake(140, 600, 180, 27), CGRectMake(0, 300, 367, 700)), 375, 600, 278, 256));
-  /* Neither side: below the field, or above it at the bottom. */
+  /* Neither side: below the whole holder, above it at the bottom. */
   const CGRect popup = CGRectMake(150, 300, 520, 600);
-  CHECK(is(place(ipad, CGRectMake(300, 400, 200, 24), popup), 261, 432, 278, 256));
-  CHECK(is(place(ipad, CGRectMake(300, 1100, 200, 24), popup), 261, 836, 278, 256));
+  CHECK(is(place(ipad, CGRectMake(300, 400, 200, 24), popup), 261, 908, 278, 256));
+  CHECK(is(place(ipad, CGRectMake(300, 700, 200, 24), CGRectMake(150, 500, 520, 600)), 261, 236, 278, 256));
+  /* A holder with no room below or above it: below the field, or above it at the bottom. */
+  const CGRect tall = CGRectMake(150, 100, 520, 1000);
+  CHECK(is(place(ipad, CGRectMake(300, 400, 200, 24), tall), 261, 432, 278, 256));
+  CHECK(is(place(ipad, CGRectMake(300, 1060, 200, 24), tall), 261, 796, 278, 256));
   /* A header: below the bar, above a bar at the bottom. */
   CHECK(is(place(ipad, CGRectMake(300, 32, 120, 28), CGRectMake(0, 24, 820, 44), CGRectNull, true),
            221, 76, 278, 256));
