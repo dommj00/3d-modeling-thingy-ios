@@ -26,6 +26,20 @@ UIDocumentPickerViewController *GHOST_IOSFileAccess_newFolderPicker(id<UIDocumen
 }
 unsigned long GHOST_IOSFileAccess_grant(NSArray<NSURL *> *urls) { return urls.count; }
 
+/* Relative luminance of a color laid over another, as WCAG has it. */
+static double luminance(UIColor *over, UIColor *under, double alpha)
+{
+  CGFloat a[4], b[4];
+  [over getRed:&a[0] green:&a[1] blue:&a[2] alpha:&a[3]];
+  [under getRed:&b[0] green:&b[1] blue:&b[2] alpha:&b[3]];
+  double sum = 0;
+  const double weight[3] = {0.2126, 0.7152, 0.0722};
+  for (int i = 0; i < 3; i++) {
+    const double c = a[i] * a[3] * alpha + b[i] * (1 - a[3] * alpha);
+    sum += weight[i] * (c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4));
+  }
+  return sum;
+}
 static UIView *canvas;
 static GHOSTIOSFileScreenView *screen()
 {
@@ -174,6 +188,13 @@ int main()
     [screen() nameChanged];
     results = update(state);
     CHECK(results.size() == 1 && results[0].value == "Other.blend");
+    /* Return asks Blender to save, which it refuses for a file that is there. */
+    [screen() textFieldShouldReturn:screen()->name_field];
+    results = update(state);
+    CHECK(results.size() == 1 && results[0].action != GHOST_IOSFileScreenAction::Execute);
+    /* Return in Search only closes the keyboard. */
+    [screen() textFieldShouldReturn:screen()->search_field];
+    CHECK(update(state).empty());
     state.file_name = "Other.blend";
     state.exists = true;
     update(state);
@@ -190,7 +211,19 @@ int main()
     /* "Open" is dimmed until there is something to open. */
     state.execute_enabled = false;
     update(state);
-    CHECK(!screen()->execute_button.enabled && screen()->execute_button.alpha < 0.5);
+    CHECK(!screen()->execute_button.enabled);
+    /* Dim, and its words can still be read: 4.5 to 1 against what is behind them. */
+    const double behind = luminance(screen()->execute_button.backgroundColor, screen()->bottom.backgroundColor,
+                                    screen()->execute_button.alpha);
+    const double words = luminance([screen()->execute_button titleColorForState:UIControlStateDisabled],
+                                   screen()->bottom.backgroundColor, screen()->execute_button.alpha);
+    CHECK((MAX(words, behind) + 0.05) / (MIN(words, behind) + 0.05) >= 4.5);
+    /* And it doesn't pass for "Cancel", a button that does work. */
+    const double working = luminance(screen()->cancel_button.tintColor, screen()->bottom.backgroundColor, 1);
+    CHECK((working + 0.05) / (words + 0.05) >= 2.0);
+    CHECK(luminance(screen()->execute_button.backgroundColor, screen()->bottom.backgroundColor, 1) <
+          luminance([UIColor colorWithRed:0x35 / 255.0 green:0x63 / 255.0 blue:0xc9 / 255.0 alpha:1],
+                    screen()->bottom.backgroundColor, 1));
     state.execute_enabled = true;
     update(state);
     CHECK(screen()->execute_button.enabled && screen()->execute_button.alpha == 1.0);

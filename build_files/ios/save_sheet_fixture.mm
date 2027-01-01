@@ -142,6 +142,13 @@ extern "C" const char *blender_test_typing(void)
   return "";
 }
 
+/** Return or Done in a field, as the keyboard says it. */
+extern "C" void blender_test_return(const char *identifier)
+{
+  UITextField *field = (UITextField *)control(identifier);
+  [field.delegate textFieldShouldReturn:field];
+}
+
 extern "C" void blender_test_type(const char *identifier, const char *text)
 {
   UITextField *field = (UITextField *)control(identifier);

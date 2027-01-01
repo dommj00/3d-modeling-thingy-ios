@@ -146,6 +146,9 @@ int main()
     sheet = open(state);
     CHECK([title(sheet->save_button) isEqual:@"Replace"] && sheet->save_button.enabled);
     CHECK(rgb(sheet->save_button.backgroundColor, 0xb3372f) && rgb(sheet->field.layer.borderColor, 0xff7a70));
+    /* Return or Done never writes over it, only the button does. */
+    [sheet textFieldShouldReturn:sheet->name_field];
+    CHECK(sheet->result.action == GHOST_IOSSaveAction::None);
     CHECK(!sheet->exists_label.superview.hidden && rgb(sheet->exists_label.textColor, 0xff9a92));
     printf("replace sheet height %.1f\n", sheet->card.frame.size.height);
     CHECK(near(sheet->card.frame.size.height, 555, 3) && sheet->smaller_switch == nil);

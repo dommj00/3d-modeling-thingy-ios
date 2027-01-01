@@ -965,8 +965,23 @@ The two items left under "Seen, not changed" above (Enter, and the empty middle 
   inside the app, in a second launch without simulated events, and needs a simulator whose app is full
   screen at the start (a new one is).
 
-**Seen, not changed:**
-- In the simulator, typing on a hardware keyboard does not reach the name field (or the save sheet's):
-  the letters run Blender's shortcuts instead. Safari takes the same typing. Likely cause: the window's
-  key handler in `GHOST_WindowIOS.mm` passes nothing on to the field.
-- Return with the cursor in Search saves or exports, if the name is new.
+**Seen then, fixed below:** typing did not reach the native fields, and Return in Search saved.
+
+### Step 12: typing on a hardware keyboard (2027-01-01, not confirmed on iPad)
+
+- **Typing** reaches the name and Search fields of the file screen and the sheet's name field. The
+  window's press handlers (`GHOST_WindowIOS.mm`) pass the keys of a field that has the cursor to iPadOS
+  and not to Blender. A key that went down for Blender comes up for Blender, so no modifier sticks.
+  iPadOS keeps naming a field as a press's receiver after it has closed, so the field is asked too.
+  Blender's own hidden text field gets its keys as before.
+- **Sheet:** Return or Done no longer writes over a file; it closes the keyboard. A new name is saved.
+- **File screen:** Return in the name field saves a new name once and never an existing one. Return in
+  Search only closes the keyboard.
+- **Render output** and other uses of the folder button (`BUTTONS_OT_file_browse`): the button is ready
+  with an empty name, so a folder alone can be chosen.
+- **Dim button:** hollow, grey words (5 to 1 against the row) instead of the whole button faded.
+- A broken `\return` in the comment in `ED_file_screen_ios.hh` is repaired.
+
+**Checked by hand in the simulator:** letters, Backspace, arrows and Cmd+A in the name fields of the
+sheet and the file screen; letters, Backspace, Left and Cmd+A in Search; Return in all three;
+Blender's shortcuts after each field closes. The render output button was seen ready, not pressed.

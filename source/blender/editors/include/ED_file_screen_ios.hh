@@ -79,8 +79,8 @@ bool ED_file_screen_draw_background_ios(const SpaceFile *sfile,
 
 /**
  * What is under a point of the list: the folder and the file, and whether the screen saves.
- * 
-eturn false if the point isn't on the list of a file screen.
+ *
+ * \return false if the point isn't on the list of a file screen.
  */
 bool ED_file_screen_row_ios(const wmWindow *win,
                             const int xy[2],

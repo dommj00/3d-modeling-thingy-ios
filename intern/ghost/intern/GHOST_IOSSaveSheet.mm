@@ -779,7 +779,15 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
 - (BOOL)textFieldShouldReturn:(UITextField *)text_field
 {
   (void)text_field;
-  [self saveTapped];
+  /* Only the "Replace" button writes over a file: here the keyboard just closes. */
+  if (exists && !is_folder && checked_path == [self path]) {
+    [name_field resignFirstResponder];
+    /* Blender's view takes the hardware keys again. */
+    [self.view.window becomeFirstResponder];
+  }
+  else {
+    [self saveTapped];
+  }
   return NO;
 }
 

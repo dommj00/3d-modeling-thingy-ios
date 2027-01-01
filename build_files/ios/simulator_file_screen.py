@@ -37,6 +37,7 @@ def control(name): return ui.blender_test_control(("blender_" + name).encode())
 def title(name): return ui.blender_test_title(("blender_" + name).encode()).decode()
 def tap(name): ui.blender_test_tap(("blender_" + name).encode())
 def frame(name): return [float(v) for v in ui.blender_test_frame(("blender_" + name).encode()).split()]
+def press_return(name): ui.blender_test_return(("blender_" + name).encode())
 def turn(): ui.blender_test_turn(int(file_area()[0].width < file_area()[0].height))
 def type_into(name, text): ui.blender_test_type(("blender_" + name).encode(), text.encode())
 
@@ -247,6 +248,29 @@ def steps():
     with bpy.context.temp_override(window=file_area()[0], area=file_area()[1], region=region('WINDOW')):
         assert bpy.ops.file.execute() == {'CANCELLED'}, "the operator wrote over the file"
     assert existing.read_bytes() == b"keep me"
+    # Return in the name field neither, even before the button has turned red.
+    type_into("file_name", "Free.stl")
+    yield from wait()
+    type_into("file_name", existing.name)
+    press_return("file_name")
+    yield from wait(20)
+    assert existing.read_bytes() == b"keep me", "Return in the name field wrote over the file"
+    assert file_area()[1] and control("file_execute"), "Return closed the screen"
+    # Return in Search never saves, Return in the name field saves a new name.
+    type_into("file_name", "Saved by Return.stl")
+    yield from wait()
+    press_return("file_search")
+    yield from wait(20)
+    assert not (documents / "Saved by Return.stl").exists(), "Return in Search saved"
+    press_return("file_name")
+    yield from closed()
+    yield from until(lambda: (documents / "Saved by Return.stl").exists(), "the export by Return")
+    run(bpy.ops.wm.stl_export)
+    yield from until(lambda: control("save_confirm") == 3, "the sheet")
+    tap("save_more")
+    yield from opened()
+    type_into("file_name", existing.name)
+    yield from until(lambda: title("file_execute") == "Replace", "the Replace button")
     # Under a new name Enter saves.
     type_into("file_name", "Saved by Enter.stl")
     yield from until(lambda: title("file_execute") != "Replace", "a name that is free")

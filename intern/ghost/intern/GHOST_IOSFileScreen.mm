@@ -27,6 +27,8 @@ constexpr uint32_t SEPARATOR = 0x3d4047;
 constexpr uint32_t SELECTED = 0x24365e;
 constexpr uint32_t REPLACE = 0xb3372f;
 constexpr uint32_t REPLACE_TEXT = 0xff7a70;
+/* The words of a button that can't be used yet: dim, and 5 to 1 against the row. */
+constexpr uint32_t DIM_TEXT = 0x8e929b;
 
 UIColor *color(uint32_t rgb, CGFloat alpha = 1.0)
 {
@@ -349,10 +351,16 @@ enum { LINE_TITLE = 10001, LINE_MARK, LINE_RULE };
   [cancel_button setTitle:text(state.cancel) forState:UIControlStateNormal];
   [execute_button setTitle:text(state.exists ? state.replace : state.execute)
                   forState:UIControlStateNormal];
-  execute_button.backgroundColor = color(state.exists ? REPLACE : ghost_ios_colors::ACTIVE);
-  execute_button.layer.borderColor = execute_button.backgroundColor.CGColor;
   execute_button.enabled = state.execute_enabled;
-  execute_button.alpha = execute_button.enabled ? 1.0 : 0.4;
+  /* Dim means hollow, with grey words that can still be read. */
+  execute_button.backgroundColor = color(!state.execute_enabled ? BAR :
+                                         state.exists          ? REPLACE :
+                                                                 ghost_ios_colors::ACTIVE);
+  execute_button.layer.borderColor = state.execute_enabled ?
+                                         execute_button.backgroundColor.CGColor :
+                                         color(BORDER).CGColor;
+  [execute_button setTitleColor:color(DIM_TEXT)
+                       forState:UIControlStateDisabled];
 
   if (menu != GHOSTIOSMenu::None && menu_changed) {
     [self buildMenu];
@@ -643,6 +651,9 @@ enum { LINE_TITLE = 10001, LINE_MARK, LINE_RULE };
   [field resignFirstResponder];
   /* Blender's view takes the hardware keys again. */
   [self.window becomeFirstResponder];
+  if (field == name_field) {
+    [self send:GHOST_IOSFileScreenAction::Return value:""];
+  }
   return NO;
 }
 - (void)textFieldDidEndEditing:(UITextField *)field

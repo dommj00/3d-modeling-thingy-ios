@@ -82,6 +82,8 @@ enum class GHOST_IOSFileScreenAction {
   Name,
   /** A folder was picked with "Add a folder", its path. */
   Added,
+  /** Return or Done in the name field: save, but never over a file. */
+  Return,
 };
 
 struct GHOST_IOSFileScreenResult {

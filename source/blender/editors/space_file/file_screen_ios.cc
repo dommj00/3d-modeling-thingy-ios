@@ -693,8 +693,10 @@ static GHOST_IOSFileScreenState state_of(bContext *C, ScrArea *area, SpaceFile *
   }
   const bool saves = saves_file(sfile, params);
   state.exists = saves && is_file;
-  /* Saving needs a name, opening a file that is there. A folder is always chosen. */
+  /* Saving needs a name, opening a file that is there. A folder is always chosen, and an output
+   * path such as the render's may be a folder alone. */
   state.execute_enabled = (params->flag & FILE_DIRSEL_ONLY) ||
+                          (sfile->op && STREQ(sfile->op->type->idname, "BUTTONS_OT_file_browse")) ||
                           (saves ? params->file[0] != '\0' : is_file);
   return state;
 }
@@ -810,6 +812,12 @@ static void tapped(bContext *C,
       run(C, "FILE_OT_execute");
       button_tapped = false;
       break;
+    case GHOST_IOSFileScreenAction::Return:
+      /* Without "button_tapped", so a file that is there is left alone. */
+      if (params->file[0]) {
+        run(C, "FILE_OT_execute");
+      }
+      break;
     case GHOST_IOSFileScreenAction::Back:
       run(C, "FILE_OT_previous");
       break;
@@ -908,7 +916,8 @@ void ED_file_screen_update_ios(bContext *C)
       tapped(C, area, sfile, result);
       if (ELEM(result.action,
                GHOST_IOSFileScreenAction::Cancel,
-               GHOST_IOSFileScreenAction::Execute))
+               GHOST_IOSFileScreenAction::Execute,
+               GHOST_IOSFileScreenAction::Return))
       {
         /* The window, the area and the list can all be gone. */
         CTX_wm_window_set(C, nullptr);

@@ -504,6 +504,8 @@ static GHOST_TabletData finger_data(const float kind)
   UITextField *text_field;
   NSString *original_text;
   bool onscreen_keyboard_active;
+  /* Key presses that went down in a native field, which are iPadOS's until they come up. */
+  NSMutableSet<UIPress *> *system_presses;
   /* Hardware keys edit Blender's string directly, leaving the native field's copy out of date. */
   bool text_field_stale;
   std::string text_field_string;
@@ -1173,6 +1175,7 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
 
 - (void)dealloc
 {
+  [system_presses release];
   [self invalidateInput];
   [super dealloc];
 }
@@ -1304,22 +1307,67 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
   }
 }
 
+/**
+ * The presses that are for iPadOS: typed into a native field, such as a file name, which Blender
+ * must not act on too. One that Blender saw go down stays Blender's, so that nothing sticks.
+ */
+- (NSSet<UIPress *> *)takeSystemPresses:(NSSet<UIPress *> *)presses phase:(UIPressPhase)phase
+{
+  NSMutableSet<UIPress *> *taken = [NSMutableSet set];
+  for (UIPress *press in presses) {
+    if (phase == UIPressPhaseBegan) {
+      UIResponder *responder = press.responder;
+      /* A press goes on naming a field that has closed, so ask the field too. */
+      if (![responder isKindOfClass:UITextField.class] || responder == text_field ||
+          !responder.isFirstResponder)
+      {
+        continue;
+      }
+      if (system_presses == nil) {
+        system_presses = [[NSMutableSet alloc] init];
+      }
+      [system_presses addObject:press];
+      [taken addObject:press];
+    }
+    else if ([system_presses containsObject:press]) {
+      [taken addObject:press];
+      [system_presses removeObject:press];
+    }
+  }
+  return taken;
+}
+
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
 {
-  (void)event;
-  [self generateHardwareKeyEvents:presses type:GHOST_kEventKeyDown];
+  NSSet<UIPress *> *system_set = [self takeSystemPresses:presses phase:UIPressPhaseBegan];
+  if (system_set.count != 0) {
+    [super pressesBegan:system_set withEvent:event];
+  }
+  NSMutableSet<UIPress *> *rest = [NSMutableSet setWithSet:presses];
+  [rest minusSet:system_set];
+  [self generateHardwareKeyEvents:rest type:GHOST_kEventKeyDown];
 }
 
 - (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
 {
-  (void)event;
-  [self generateHardwareKeyEvents:presses type:GHOST_kEventKeyUp];
+  NSSet<UIPress *> *system_set = [self takeSystemPresses:presses phase:UIPressPhaseEnded];
+  if (system_set.count != 0) {
+    [super pressesEnded:system_set withEvent:event];
+  }
+  NSMutableSet<UIPress *> *rest = [NSMutableSet setWithSet:presses];
+  [rest minusSet:system_set];
+  [self generateHardwareKeyEvents:rest type:GHOST_kEventKeyUp];
 }
 
 - (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
 {
-  (void)event;
-  [self generateHardwareKeyEvents:presses type:GHOST_kEventKeyUp];
+  NSSet<UIPress *> *system_set = [self takeSystemPresses:presses phase:UIPressPhaseCancelled];
+  if (system_set.count != 0) {
+    [super pressesCancelled:system_set withEvent:event];
+  }
+  NSMutableSet<UIPress *> *rest = [NSMutableSet setWithSet:presses];
+  [rest minusSet:system_set];
+  [self generateHardwareKeyEvents:rest type:GHOST_kEventKeyUp];
 }
 
 - (void)registerGestureRecognizers
