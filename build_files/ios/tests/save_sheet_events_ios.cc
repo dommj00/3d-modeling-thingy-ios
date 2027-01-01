@@ -328,6 +328,12 @@ static std::string documents, granted;
 const char *BKE_appdir_folder_default() { return documents.c_str(); }
 static std::vector<IOSGrantedFolder> more_granted;
 static bool granted_writable = true;
+/* Whether the file screen was told to show the operator's settings. */
+static const wmOperator *settings_asked = nullptr;
+void ED_file_screen_settings_next_ios(const wmOperator *op)
+{
+  settings_asked = op;
+}
 void ED_file_place_set_writable_ios(const char *dir)
 {
   if (dir == granted) {
@@ -584,6 +590,7 @@ int main(int, char **argv)
     add_fileselect(op);
     tap(GHOST_IOSSaveAction::More, "part", granted);
     CHECK(!sheet_is_open && file_screens == 1 && op->ran == 0 && !op->props["hide_props_region"].b);
+    CHECK(settings_asked == op);
     CHECK(op->props["filepath"].s == granted + "/part.stl" && !wm_save_sheet_owns_ios(op));
   }
   if (which == "extension") {

@@ -86,6 +86,7 @@ static bool ED_keys_reserve_set_ios(const void *, const ScrArea *area, int toolb
   reserved = area; reserved_toolbar = toolbar; return false;
 }
 static void ED_area_tag_region_size_update(ScrArea *, ARegion *) {}
+static void ED_file_screen_message_top_ios(const ScrArea *, int *) {}
 '''
 
 FUNCTIONS = lambda: (between(STRIP, 'ScrArea *strip_area_ios(', '/** Below the headers')

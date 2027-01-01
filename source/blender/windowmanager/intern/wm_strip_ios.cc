@@ -34,6 +34,7 @@
 #  include "DNA_userdef_types.h"
 #  include "DNA_windowmanager_types.h"
 
+#  include "ED_file_screen_ios.hh"
 #  include "ED_icon_bar_ios.hh"
 #  include "ED_report_ios.hh"
 
@@ -143,6 +144,7 @@ static void strip_place(wmWindow *win, GHOST_IOSStripState &state)
       sides = std::max(sides, int(region.winx));
     }
   }
+  ED_file_screen_message_top_ios(area, &top);
   int x = (left + right) / 2, y = top;
   WM_window_native_pixel_coords(win, &x, &y);
   state.center_x = x;

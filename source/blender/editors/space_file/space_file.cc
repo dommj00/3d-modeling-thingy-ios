@@ -346,7 +346,7 @@ static void file_refresh(const bContext *C, ScrArea *area)
         if ((params->flag & FILE_HIDE_TOOL_PROPS)
 #if OS_IOS
             /* The operator's settings open over the list when asked for. */
-            || ED_file_screen_ios(sfile)
+            || ED_file_screen_settings_start_closed_ios(sfile)
 #endif
         )
         {
@@ -780,6 +780,11 @@ static void file_tools_region_init(wmWindowManager *wm, ARegion *region)
 
 static void file_tools_region_draw(const bContext *C, ARegion *region)
 {
+#if OS_IOS
+  if (ED_file_screen_draw_settings_ios(C, region)) {
+    return;
+  }
+#endif
   ED_region_panels(C, region);
 }
 

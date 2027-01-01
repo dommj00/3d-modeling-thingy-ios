@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace blender {
 
 struct ARegion;
@@ -24,10 +26,20 @@ struct FileSelectParams;
 struct rcti;
 struct ScrArea;
 struct SpaceFile;
+struct wmOperator;
+struct wmWindow;
 
 bool ED_file_screen_ios(const SpaceFile *sfile);
 /** Whether an area is the file screen. Its edges have no arrows or scroll bars to grab. */
 bool ED_file_screen_area_ios(const ScrArea *area);
+/** The operator's settings are what was asked for, as with "More options": they start open. */
+void ED_file_screen_settings_next_ios(const wmOperator *op);
+/** Otherwise they start closed. */
+bool ED_file_screen_settings_start_closed_ios(const SpaceFile *sfile);
+/** Menus and lists stay out from under the native rows, which are drawn over the window. */
+void ED_file_screen_popup_room_ios(const wmWindow *window, float *r_low, float *r_high);
+/** Messages go below the top rows, not over the title. `r_top` is in the window's pixels. */
+void ED_file_screen_message_top_ios(const ScrArea *area, int *r_top);
 /** Room for the rows. Blender's own header, side list and button rows get none. */
 void ED_file_screen_region_size_ios(const ScrArea *area,
                                     const ARegion *region,
@@ -37,6 +49,11 @@ void ED_file_screen_region_size_ios(const ScrArea *area,
 bool ED_file_screen_region_overlap_ios(const ScrArea *area, const ARegion *region);
 /** Draws the regions under the native rows. \return true if this is the file screen. */
 bool ED_file_screen_draw_covered_ios(const bContext *C);
+/**
+ * Draws the operator's settings with rows a finger can tap, as the approved picture has them.
+ * \return true if this is the file screen.
+ */
+bool ED_file_screen_draw_settings_ios(const bContext *C, ARegion *region);
 /** The list starts as rows, or as thumbnails if that was chosen last. */
 void ED_file_screen_display_ios(const SpaceFile *sfile, FileSelectParams *params);
 /** Rows of 60 points. \return true if the layout was set. */
@@ -57,6 +74,16 @@ bool ED_file_screen_draw_row_ios(const SpaceFile *sfile,
 bool ED_file_screen_draw_background_ios(const SpaceFile *sfile,
                                         const FileSelectParams *params,
                                         const ARegion *region);
+
+/**
+ * What is under a point of the list: the folder and the file, and whether the screen saves.
+ * 
+eturn false if the point isn't on the list of a file screen.
+ */
+bool ED_file_screen_row_ios(const wmWindow *win,
+                            const int xy[2],
+                            std::string &r_row,
+                            bool &r_saves);
 
 /** Call on each pass of the main loop: shows the rows and runs what was tapped. */
 void ED_file_screen_update_ios(bContext *C);

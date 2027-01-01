@@ -132,6 +132,21 @@ class SwipeTests(unittest.TestCase):
     def test_a_quick_second_flick_on_the_file_screen_scrolls_too(self):
         self.run_case('file_screen')
 
+    def test_a_second_tap_does_nothing_after_a_folder_opened(self):
+        self.run_case('file_folder_opened')
+
+    def test_a_double_tap_does_not_write_over_a_file(self):
+        self.run_case('file_saving')
+
+    def test_a_long_press_on_a_file_opens_its_menu(self):
+        self.run_case('file_long_press')
+
+    def test_the_file_settings_scroll_by_finger(self):
+        self.run_case('file_settings')
+
+    def test_a_quick_second_flick_in_the_settings_presses_nothing(self):
+        self.run_case('double')
+
     def test_a_mouse_is_as_before(self):
         self.run_case('mouse')
 

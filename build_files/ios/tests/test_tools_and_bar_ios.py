@@ -192,6 +192,7 @@ static void WM_window_native_pixel_coords(wmWindow *, int *, int *) {}
 static ToolButtons window_tool_buttons(const wmWindow *) { return buttons_now; }
 static bool keys_open = false;
 static bool wm_keys_panel_is_open_ios(const wmWindow *) { return keys_open; }
+static void ED_file_screen_message_top_ios(const ScrArea *, int *) {}
 ''' + cut(REPOSITORY / 'intern/ghost/GHOST_IOSStrip.hh', 'struct GHOST_IOSStripState {', '\n};\n') + '''
 static std::vector<GHOST_IOSStripState> states;
 static bool GHOST_IOSStrip_update(void *, const GHOST_IOSStripState &state)

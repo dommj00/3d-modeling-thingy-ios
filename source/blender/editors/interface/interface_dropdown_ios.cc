@@ -34,6 +34,7 @@
 #  include "DNA_screen_types.h"
 #  include "DNA_userdef_types.h"
 
+#  include "ED_file_screen_ios.hh"
 #  include "ED_screen.hh"
 #  include "ED_toolbar_ios.hh"
 
@@ -365,8 +366,9 @@ void dropdown_place_ios(const wmWindow *window, ARegion *butregion, Button *but,
 {
   const int2 size = WM_window_native_pixel_size(window);
   PopupBlockHandle *menu = block->handle;
-  const float low[2] = {float(UI_SCREEN_MARGIN), float(UI_SCREEN_MARGIN)};
-  const float high[2] = {float(size[0] - UI_SCREEN_MARGIN), float(size[1] - UI_POPUP_MENU_TOP)};
+  float low[2] = {float(UI_SCREEN_MARGIN), float(UI_SCREEN_MARGIN)};
+  float high[2] = {float(size[0] - UI_SCREEN_MARGIN), float(size[1] - UI_POPUP_MENU_TOP)};
+  ED_file_screen_popup_room_ios(window, &low[1], &high[1]);
   if (!menu->refresh) {
     menu->window_size_ios[0] = size[0];
     menu->window_size_ios[1] = size[1];

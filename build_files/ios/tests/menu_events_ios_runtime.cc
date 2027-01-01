@@ -174,6 +174,8 @@ int2 WM_window_native_pixel_size(const wmWindow *win)
 {
   return {win->sizex, win->sizey};
 }
+/* No file screen is open here. */
+void ED_file_screen_popup_room_ios(const wmWindow * /*win*/, float * /*low*/, float * /*high*/) {}
 void WM_cursor_set(wmWindow * /*win*/, int /*cursor*/) {}
 void WM_cursor_modal_restore(wmWindow * /*win*/) {}
 void WM_cursor_grab_enable(wmWindow * /*win*/, eWM_CursorWrapAxis, const rcti *, bool) {}

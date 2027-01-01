@@ -180,6 +180,21 @@ int main()
     CHECK([[screen()->execute_button titleForState:UIControlStateNormal] isEqual:@"Replace"]);
     CHECK(rgb(screen()->execute_button.backgroundColor, 0xb3372f));
 
+    /* Nothing changed, so nothing is laid out again. */
+    const CGRect cancel_frame = screen()->cancel_button.frame;
+    screen()->cancel_button.frame = CGRectMake(1, 2, 3, 4);
+    update(state);
+    CHECK(CGRectEqualToRect(screen()->cancel_button.frame, CGRectMake(1, 2, 3, 4)));
+    screen()->cancel_button.frame = cancel_frame;
+
+    /* "Open" is dimmed until there is something to open. */
+    state.execute_enabled = false;
+    update(state);
+    CHECK(!screen()->execute_button.enabled && screen()->execute_button.alpha < 0.5);
+    state.execute_enabled = true;
+    update(state);
+    CHECK(screen()->execute_button.enabled && screen()->execute_button.alpha == 1.0);
+
     /* Without settings there is no button for them. */
     state.has_settings = false;
     state.can_back = false;
@@ -207,6 +222,13 @@ int main()
         CHECK(r.origin.x >= 0 && CGRectGetMaxX(r) <= size.width);
       }
     }
+
+    /* A folder picked with "Add a folder" is handed over, to be gone to. */
+    [screen() documentPicker:(UIDocumentPickerViewController *)nil
+        didPickDocumentsAtURLs:@[ [NSURL fileURLWithPath:@"/provider/Cats" isDirectory:YES] ]];
+    results = update(state);
+    CHECK(results.size() == 1 && results[0].action == GHOST_IOSFileScreenAction::Added &&
+          results[0].value == "/provider/Cats");
 
     /* A part of a window, and gone again. */
     canvas.frame = CGRectMake(0, 0, 1180, 820);

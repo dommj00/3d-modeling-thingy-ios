@@ -114,8 +114,9 @@ def program():
         cut(menu, 'PopupMenu *popup_menu_begin('), cut(menu, 'void popup_menu_but_set('),
         CREATE, cut(menu, 'void popup_menu_end('), cut(menu, 'Layout *popup_menu_layout('),
         MENU_DRAW, cut(layout, 'static void item_menu_hold('),
-        cut(popup, 'static void popup_block_position('), cut(popup, 'static void popup_block_clip('),
+        cut(popup, 'static void popup_block_position('),
         cut('interface_popup_fit_ios.hh', 'inline float popup_fit_offset_ios('),
+        cut(popup, 'static void popup_block_clip('),
         cut('interface_dropdown_ios.cc', 'static void tool_list_place_ios('),
         cut('interface_dropdown_ios.cc', 'void dropdown_place_ios('),
         MAIN.replace('@LISTS@', tables)))
@@ -410,6 +411,14 @@ static wmWindow *CTX_wm_window(bContext *C) { return C->window; }
 static ARegion *CTX_wm_region(bContext *C) { return C->region; }
 static int2 WM_window_native_pixel_size(const wmWindow *) { return {1640, 2360}; }
 static void WM_event_add_mousemove(wmWindow *) {}
+static float rows_low = 0.0f, rows_high = 0.0f;
+static void ED_file_screen_popup_room_ios(const wmWindow *, float *low, float *high)
+{
+  if (rows_high != 0.0f) {
+    *low = std::max(*low, rows_low);
+    *high = std::min(*high, rows_high);
+  }
+}
 static MenuType the_menu;
 static MenuType *WM_menutype_find(const char *, bool) { return &the_menu; }
 struct PopupRangeIOS { float low = 0, high = 0; bool is_above = false; };
@@ -601,6 +610,24 @@ int main()
         const float low = toolbar.winrct.ymin + button_y, top_of_button = low + high;
         EXPECT(block->rect.ymin < top_of_button && block->rect.ymax > low, "not beside its button");
       }
+    }
+  }
+  /* The file screen's native rows cover the top and the bottom of the window. A list that would
+   * reach under them moves clear, with its entries, and a very tall one keeps its first in sight. */
+  const ToolList list = {"file screen", {}};
+  rows_low = 230.0f;
+  rows_high = 1900.0f;
+  for (const rctf rect : {rctf{400, 800, 40, 700}, rctf{400, 800, 1700, 2300}, rctf{400, 800, 100, 2300}}) {
+    Block block;
+    Button *top = uiDefBut(&block, ButtonType::But, "X", 400, int(rect.ymax) - 60, 400, 60, nullptr, 0, 0, "");
+    Button *bottom = uiDefBut(&block, ButtonType::But, "-Z", 400, int(rect.ymin), 400, 60, nullptr, 0, 0, "");
+    block.rect = rect;
+    popup_block_clip(&window, &block);
+    EXPECT(block.rect.ymin >= rows_low && block.rect.ymax <= rows_high, "%.0f to %.0f", block.rect.ymin,
+           block.rect.ymax);
+    EXPECT(top->rect.ymax <= rows_high && top->rect.ymin >= rows_low, "the first entry is covered");
+    if (rect.ymax - rect.ymin <= rows_high - rows_low) {
+      EXPECT(bottom->rect.ymin >= rows_low, "the last entry is covered");
     }
   }
   return failures ? 1 : 0;

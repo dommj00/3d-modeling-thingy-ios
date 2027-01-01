@@ -104,6 +104,9 @@ class SidebarTests(unittest.TestCase):
     def test_only_dragging_the_edge_changes_the_saved_width(self):
         self.run_case('width')
 
+    def test_the_folder_list_is_not_a_toolbar(self):
+        self.run_case('lists_are_not_toolbars')
+
     @unittest.skipIf(BEFORE, 'the bars are new')
     def test_character_mode_hides_animation_and_saves_nothing(self):
         self.run_case('character_mode')

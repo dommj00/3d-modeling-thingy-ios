@@ -11,7 +11,8 @@
  * The press of a finger (and of a Pencil on empty space) is held back here until it is clear what
  * it is. A tap gets it back at once, as it lifts. A swipe scrolls, and the press never reaches a
  * button. A finger that rested first, or a sideways swipe on a number, gets it back and drags.
- * Nothing is kept once the finger is up.
+ * On the list of the file screen a second quick tap also counts only if it is on the same file as
+ * the first. Apart from that nothing is kept once the finger is up.
  */
 
 #include "BLI_build_config.hh"
@@ -20,6 +21,7 @@
 
 #  include <algorithm>
 #  include <cmath>
+#  include <string>
 
 #  include "MEM_guardedalloc.h"
 
@@ -104,6 +106,13 @@ struct State {
   /** This touch only stopped the scrolling. */
   bool stops_glide = false;
   float list_rest = 0.0f;
+  /** A finger rested on a file: this press and its release open the menu. */
+  bool menu_press = false;
+  /** A second tap that may do nothing, as its row isn't the one of the first. */
+  bool refused = false;
+  /** The row of the file screen under the held press, and under the last one that got through. */
+  std::string pressed_row;
+  std::string tapped_row;
 
   /** The finger rested, so its next press drags. */
   uint64_t held_finger = 0;
@@ -145,21 +154,14 @@ bool region_scrolls_by_finger(const ScrArea *area, const ARegion *region)
   if (area->spacetype == SPACE_OUTLINER) {
     return region->regiontype == RGN_TYPE_WINDOW;
   }
-  /* The rows of the file screen. */
+  /* The rows of the file screen, and the operator's settings over them. */
   if (ED_file_screen_area_ios(area)) {
-    return region->regiontype == RGN_TYPE_WINDOW;
+    return ELEM(region->regiontype, RGN_TYPE_WINDOW, RGN_TYPE_TOOL_PROPS);
   }
   if (area->spacetype == SPACE_PROPERTIES) {
     return ELEM(region->regiontype, RGN_TYPE_WINDOW, RGN_TYPE_NAV_BAR);
   }
   return false;
-}
-
-bool on_file_screen(const wmWindow *win, const int xy[2])
-{
-  const bScreen *screen = WM_window_get_active_screen(win);
-  const ScrArea *area = BKE_screen_find_area_xy(screen, SPACE_TYPE_ANY, xy);
-  return area != nullptr && ED_file_screen_area_ios(area);
 }
 
 /** The region under the finger, or nothing if something else has the say there. */
@@ -361,6 +363,34 @@ void replay_press(wmWindow *win, wmEvent *before)
   GHOST_IOSFinger_setClaimed(true);
 }
 
+/**
+ * On the list of the file screen, a double tap may only open the file that the first tap was on,
+ * in the same folder. While saving it only picks the name, as one tap does.
+ */
+void file_row_press(const wmWindow *win, wmEvent *event)
+{
+  const std::string before = state.tapped_row;
+  state.tapped_row.clear();
+  state.pressed_row.clear();
+  state.refused = false;
+  bool saves = false;
+  if (!ED_file_screen_row_ios(win, event->xy, state.pressed_row, saves) ||
+      event->val != KM_DBL_CLICK)
+  {
+    return;
+  }
+  if (before.empty()) {
+    /* Nothing got through the first time, so this is the first tap. */
+    event->val = KM_PRESS;
+  }
+  else if (before != state.pressed_row) {
+    state.refused = true;
+  }
+  else if (saves) {
+    event->val = KM_PRESS;
+  }
+}
+
 bool press_event(bContext *C, wmWindow *win, wmEvent *event)
 {
   const bool finger = event->flag & WM_EVENT_IS_FINGER;
@@ -381,6 +411,13 @@ bool press_event(bContext *C, wmWindow *win, wmEvent *event)
     GHOST_IOSFinger_setClaimed(true);
     state.place = place;
     state.phase = Phase::Passed;
+    if (ED_file_screen_area_ios(place.area) && place.region->regiontype == RGN_TYPE_WINDOW) {
+      /* The rows have nothing to drag. A long press is a right click there. */
+      event->type = RIGHTMOUSE;
+      state.menu_press = true;
+      state.tapped_row.clear();
+      state.pressed_row.clear();
+    }
     return false;
   }
   Button *but = button_find_mouse_over_ex(place.region, event->xy, false, false, nullptr, nullptr);
@@ -472,6 +509,12 @@ bool motion_event(bContext *C, wmWindow *win, wmEvent *event)
         GHOST_IOSFinger_setClaimed(true);
         break;
       case SwipeUse::Button:
+        if (state.refused) {
+          state.phase = Phase::Swallow;
+          break;
+        }
+        /* It is a drag, not a second tap. */
+        state.press.val = KM_PRESS;
         replay_press(win, event);
         return true;
       case SwipeUse::Nothing:
@@ -501,11 +544,12 @@ bool release_event(bContext *C, wmWindow *win, wmEvent *event)
       clear_held(C, win);
       return false;
     case Phase::Waiting:
-      if (cancelled || state.stops_glide) {
+      if (cancelled || state.stops_glide || state.refused) {
         reset(win);
         return true;
       }
       /* A tap: the press goes first, then this release. */
+      state.tapped_row = state.pressed_row;
       replay_press(win, event);
       return true;
     case Phase::Scrolling: {
@@ -527,6 +571,11 @@ bool release_event(bContext *C, wmWindow *win, wmEvent *event)
     case Phase::Passed: {
       clear_held(C, win);
       reset(win);
+      if (state.menu_press) {
+        state.menu_press = false;
+        event->type = RIGHTMOUSE;
+        return false;
+      }
       if (cancelled) {
         /* A drag of objects or a box selection is called off rather than finished. */
         bool blocking = !CTX_wm_manager(C)->runtime->drags.is_empty();
@@ -607,16 +656,28 @@ bool swipe_event_ios(bContext *C, wmWindow *win, wmEvent *event)
     return motion_event(C, win, event);
   }
   if (event->type == LEFTMOUSE) {
-    /* A second press right after the first arrives as a double click. On the file screen it is a
-     * press like any other, or a quick second flick would open the folder under the finger. */
-    if (event->val == KM_PRESS ||
-        (event->val == KM_DBL_CLICK && on_file_screen(win, event->xy)))
-    {
+    /* A second press right after the first arrives as a double click. It is held like any other,
+     * or a quick second flick would press what is under the finger. */
+    if (ELEM(event->val, KM_PRESS, KM_DBL_CLICK)) {
       /* A press without the release of the one before: start over. */
       if (state.phase != Phase::Idle) {
         reset(win);
       }
-      return press_event(C, win, event);
+      file_row_press(win, event);
+      state.menu_press = false;
+      if (press_event(C, win, event)) {
+        return true;
+      }
+      if (state.refused) {
+        /* A mouse, which isn't held. Everything up to its release is used up. */
+        state.phase = Phase::Swallow;
+        state.place.win = win;
+        return true;
+      }
+      if (!state.menu_press) {
+        state.tapped_row = state.pressed_row;
+      }
+      return false;
     }
     if (event->val == KM_RELEASE) {
       return release_event(C, win, event);

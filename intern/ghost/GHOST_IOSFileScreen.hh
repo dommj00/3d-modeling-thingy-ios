@@ -29,6 +29,7 @@ struct GHOST_IOSFileScreenItem {
   /** For folders. */
   bool cloud = false;
   bool local = false;
+  bool operator==(const GHOST_IOSFileScreenItem &) const = default;
 };
 
 struct GHOST_IOSFileScreenState {
@@ -53,6 +54,8 @@ struct GHOST_IOSFileScreenState {
   /** Saving over a file that is there. */
   bool exists = false;
   std::string execute;
+  /** Dimmed while there is nothing to open. */
+  bool execute_enabled = true;
   /* Words, already translated. */
   std::string cancel = "Cancel";
   std::string replace = "Replace";
@@ -60,7 +63,10 @@ struct GHOST_IOSFileScreenState {
   std::string view_label = "View and sort";
   std::string recent_label = "Recent folders";
   std::string add_label = "Add a folder\xe2\x80\xa6";
+  bool operator==(const GHOST_IOSFileScreenState &) const;
 };
+
+inline bool GHOST_IOSFileScreenState::operator==(const GHOST_IOSFileScreenState &other) const = default;
 
 enum class GHOST_IOSFileScreenAction {
   None,
@@ -74,6 +80,8 @@ enum class GHOST_IOSFileScreenAction {
   Search,
   View,
   Name,
+  /** A folder was picked with "Add a folder", its path. */
+  Added,
 };
 
 struct GHOST_IOSFileScreenResult {

@@ -265,6 +265,40 @@ int main(int argc, char **argv)
       CHECK(label.size() <= 41);
     }
   }
+  if (which == "once") {
+    /* Asked on every pass of the main loop, tried only once for a folder. */
+    const std::string folder = documents + "/models";
+    CHECK(ED_file_place_writable_once_ios(folder.c_str()));
+    chmod(folder.c_str(), 0555);
+    CHECK(ED_file_place_writable_once_ios(folder.c_str()));
+    /* Another folder is tried, and this one again after that. */
+    CHECK(ED_file_place_writable_once_ios(documents.c_str()));
+    CHECK(!ED_file_place_writable_once_ios(folder.c_str()));
+    chmod(folder.c_str(), 0755);
+    CHECK(!ED_file_place_writable_once_ios(folder.c_str()));
+    /* After an action it is tried again. */
+    ED_file_place_writable_again_ios();
+    CHECK(ED_file_place_writable_once_ios(folder.c_str()));
+  }
+  if (which == "claim") {
+    /* The folder picked with "Add a folder" is gone to once it is listed. */
+    CHECK(ED_file_place_claim_ios((root + "/provider/other").c_str()) == IOSClaim::Waiting);
+    CHECK(ED_file_place_claim_ios((granted + "/").c_str()) == IOSClaim::Ready);
+    chmod(granted.c_str(), 0000);
+    CHECK(ED_file_place_claim_ios(granted.c_str()) == IOSClaim::Unreadable);
+    chmod(granted.c_str(), 0755);
+  }
+  if (which == "open") {
+    /* Whether there is something for "Open" to open. */
+    const std::string models = documents + "/models/";
+    CHECK(!ED_file_place_has_file_ios(models.c_str(), ""));
+    CHECK(!ED_file_place_has_file_ios(models.c_str(), "gone.blend"));
+    CHECK(!ED_file_place_has_file_ios((documents + "/").c_str(), "models"));
+    CHECK(ED_file_place_has_file_ios(models.c_str(), "cat.blend"));
+    /* Inside a .blend file, for Append, the name is not a file on its own. */
+    CHECK(ED_file_place_has_file_ios((models + "cat.blend/Object/").c_str(), "Cube"));
+    CHECK(!ED_file_place_has_file_ios((models + "cat.blend/Object/").c_str(), ""));
+  }
   chmod(locked.c_str(), 0755);
   return 0;
 }
@@ -323,6 +357,15 @@ class FilePlacesTest(unittest.TestCase):
 
     def test_paths_from_before_an_update_point_to_todays_documents(self):
         self.run_case('stale')
+
+    def test_a_folder_is_tried_once_not_on_every_pass(self):
+        self.run_case('once')
+
+    def test_a_picked_folder_is_known_once_claimed(self):
+        self.run_case('claim')
+
+    def test_open_needs_a_file(self):
+        self.run_case('open')
 
     def test_a_long_report_wraps(self):
         self.run_case('popup')

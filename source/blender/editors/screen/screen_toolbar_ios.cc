@@ -107,9 +107,12 @@ bool ED_toolbar_is_bar_ios(const ARegion *region)
          ELEM(RGN_ALIGN_ENUM_FROM_MASK(region->alignment), RGN_ALIGN_LEFT, RGN_ALIGN_RIGHT);
 }
 
-int ED_toolbar_width_ios(const ARegion *region, const int prefsizex)
+int ED_toolbar_width_ios(const ScrArea *area, const ARegion *region, const int prefsizex)
 {
-  if (region->regiontype != RGN_TYPE_TOOLS) {
+  /* The folder list of the File Browser and the data sets of the spreadsheet are lists. */
+  if (region->regiontype != RGN_TYPE_TOOLS ||
+      ELEM(area->spacetype, SPACE_FILE, SPACE_SPREADSHEET))
+  {
     return prefsizex;
   }
   const int width = region->sizex > 1 ? shown_width(region->sizex, region->sizey) : WIDTH;

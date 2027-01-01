@@ -100,6 +100,8 @@ enum { LINE_TITLE = 10001, LINE_MARK, LINE_RULE };
   UIScrollView *scroll;
   UIDocumentPickerViewController *picker;
   CGFloat keyboard_top;
+  /* A field was left: it shows what Blender has again. */
+  BOOL stale;
 }
 - (void)apply:(const GHOST_IOSFileScreenState &)next;
 @end
@@ -349,6 +351,8 @@ enum { LINE_TITLE = 10001, LINE_MARK, LINE_RULE };
                   forState:UIControlStateNormal];
   execute_button.backgroundColor = color(state.exists ? REPLACE : ghost_ios_colors::ACTIVE);
   execute_button.layer.borderColor = execute_button.backgroundColor.CGColor;
+  execute_button.enabled = state.execute_enabled;
+  execute_button.alpha = execute_button.enabled ? 1.0 : 0.4;
 
   if (menu != GHOSTIOSMenu::None && menu_changed) {
     [self buildMenu];
@@ -643,6 +647,7 @@ enum { LINE_TITLE = 10001, LINE_MARK, LINE_RULE };
 }
 - (void)textFieldDidEndEditing:(UITextField *)field
 {
+  stale = YES;
   [self setNeedsLayout];
 }
 
@@ -662,6 +667,11 @@ enum { LINE_TITLE = 10001, LINE_MARK, LINE_RULE };
 - (void)documentPicker:(UIDocumentPickerViewController *)controller
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls
 {
+  for (NSURL *url in urls) {
+    if (url.isFileURL && url.path) {
+      [self send:GHOST_IOSFileScreenAction::Added value:url.path.UTF8String];
+    }
+  }
   GHOST_IOSFileAccess_grant(urls);
 }
 
@@ -723,7 +733,11 @@ static std::vector<GHOST_IOSFileScreenResult> update_canvas(UIView *canvas,
   if (!CGRectEqualToRect(screen.frame, frame)) {
     screen.frame = frame;
   }
-  [screen apply:*state];
+  /* Called on each pass of the main loop: nothing is laid out again for what hasn't changed. */
+  if (screen->stale || !(screen->state == *state)) {
+    screen->stale = NO;
+    [screen apply:*state];
+  }
   std::vector<GHOST_IOSFileScreenResult> results;
   results.swap(screen->results);
   return results;

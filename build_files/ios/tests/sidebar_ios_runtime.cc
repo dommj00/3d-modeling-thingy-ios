@@ -296,6 +296,29 @@ static void case_width()
   CHECK(sidebar->winx > int(U.scale_factor * 250.0f));
 }
 
+static void case_lists_are_not_toolbars()
+{
+  /* The folder list of a File Browser and the data sets of the spreadsheet are lists, as wide as
+   * they were made, not as a toolbar. */
+  for (const int spacetype : {SPACE_FILE, SPACE_SPREADSHEET}) {
+    build(1.0f);
+    area->spacetype = spacetype;
+    tools->overlap = false;
+    tools->sizex = 240;
+    layout();
+    print_rect("list", tools);
+    CHECK(tools->winx >= 240);
+  }
+  /* The toolbars keep theirs. */
+  for (const int spacetype : {SPACE_VIEW3D, SPACE_IMAGE, SPACE_NODE, SPACE_SEQ, SPACE_CLIP}) {
+    build(1.0f);
+    area->spacetype = spacetype;
+    tools->sizex = 240;
+    layout();
+    CHECK(tools->winx < 200);
+  }
+}
+
 static void category_add(const char *name)
 {
   PanelCategoryDyn *pc_dyn = static_cast<PanelCategoryDyn *>(calloc(1, sizeof(PanelCategoryDyn)));
@@ -396,6 +419,7 @@ int main(int argc, char **argv)
       {"keys", case_keys},
       {"scales", case_scales},
       {"width", case_width},
+      {"lists_are_not_toolbars", case_lists_are_not_toolbars},
       {"character_mode", case_character_mode},
       {"hidden_and_arrow", case_hidden_and_arrow},
       {"file_load", case_file_load},

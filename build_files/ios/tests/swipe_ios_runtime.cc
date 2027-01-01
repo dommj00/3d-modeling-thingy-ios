@@ -127,6 +127,21 @@ bool ED_file_screen_area_ios(const ScrArea * /*area*/)
 {
   return file_screen;
 }
+/* What is under the finger in the list, and whether the screen saves. */
+static std::string file_row = "folder/Old versions";
+static bool file_saves = false;
+bool ED_file_screen_row_ios(const wmWindow * /*win*/,
+                            const int /*xy*/[2],
+                            std::string &r_row,
+                            bool &r_saves)
+{
+  if (!file_screen || region->regiontype != RGN_TYPE_WINDOW) {
+    return false;
+  }
+  r_row = file_row;
+  r_saves = file_saves;
+  return true;
+}
 bool ED_toolbar_is_bar_ios(const ARegion *region_test)
 {
   return region_test->regiontype == RGN_TYPE_TOOLS;
@@ -228,6 +243,9 @@ static std::string describe(const wmEvent *event)
     return event->val == KM_PRESS     ? "press" :
            event->val == KM_DBL_CLICK ? "double" :
                                         "release";
+  }
+  if (event->type == RIGHTMOUSE) {
+    return event->val == KM_PRESS ? "menu-press" : "menu-release";
   }
   return "other";
 }
@@ -651,6 +669,22 @@ static void case_pencil()
   CHECK(got() == "press release");
 }
 
+/** The second of two quick taps. */
+static void again(const float kind = GHOST_IOS_FINGER)
+{
+  finger_count++;
+  send(LEFTMOUSE, KM_DBL_CLICK, kind);
+  handle_events();
+  lift(kind);
+}
+
+static void tap(const float kind = GHOST_IOS_FINGER)
+{
+  delivered.clear();
+  press(200, 300, kind);
+  lift(kind);
+}
+
 static void case_file_screen()
 {
   file_screen = true;
@@ -670,13 +704,98 @@ static void case_file_screen()
   while (g_wm->runtime->timers.first()) {
     tick();
   }
-  /* A double tap still opens: it arrives as it was, as the finger lifts. */
+  /* A double tap on one file in one folder opens it. */
+  file_row = "folder/Cat.blend";
+  tap();
   delivered.clear();
+  again();
+  CHECK(got() == "double release");
+}
+
+static void case_file_folder_opened()
+{
+  /* The first tap opened a folder: something else is under the finger for the second, and it does
+   * nothing. With a mouse too. */
+  file_screen = true;
+  under = nullptr;
+  for (const float kind : {GHOST_IOS_FINGER, 1.0f}) {
+    file_row = "folder/Old versions";
+    tap(kind);
+    CHECK(got() == "press release");
+    file_row = "folder/Old versions/Cat.stl";
+    delivered.clear();
+    again(kind);
+    CHECK(got() == "");
+    /* The tap after that is an ordinary one. */
+    tap(kind);
+    CHECK(got() == "press release");
+  }
+}
+
+static void case_file_saving()
+{
+  /* While saving, a double tap only picks the name, as one tap does. */
+  file_screen = true;
+  file_saves = true;
+  under = nullptr;
+  file_row = "folder/Cat.stl";
+  for (const float kind : {GHOST_IOS_FINGER, 1.0f}) {
+    tap(kind);
+    delivered.clear();
+    again(kind);
+    CHECK(got() == "press release");
+  }
+}
+
+static void case_double()
+{
+  /* In the settings and the object list too, a quick second flick only scrolls. */
+  under = button(ui::ButtonType::But);
   finger_count++;
+  finger_xy[0] = 200;
+  finger_xy[1] = 300;
   send(LEFTMOUSE, KM_DBL_CLICK, GHOST_IOS_FINGER);
   handle_events();
+  CHECK(got() == "");
+  move(0, 100);
   lift();
+  CHECK(got() == "");
+  CHECK(view_top() == -100.0f);
+  while (g_wm->runtime->timers.first()) {
+    tick();
+  }
+  /* A real double tap is still one, which renames in the object list. */
+  delivered.clear();
+  again();
   CHECK(got() == "double release");
+}
+
+static void case_file_long_press()
+{
+  /* A finger that rests on a row opens its menu: a right click. */
+  file_screen = true;
+  under = nullptr;
+  hold();
+  delivered.clear();
+  send(LEFTMOUSE, KM_PRESS, GHOST_IOS_FINGER);
+  handle_events();
+  lift();
+  CHECK(got() == "menu-press menu-release");
+  /* The next tap is an ordinary one, and a Pencil or mouse never does this. */
+  tap();
+  CHECK(got() == "press release");
+}
+
+static void case_file_settings()
+{
+  /* The operator's settings scroll by finger, they are longer than a landscape window. */
+  file_screen = true;
+  under = button(ui::ButtonType::But);
+  press();
+  move(0, 100);
+  lift();
+  CHECK(got() == "");
+  CHECK(view_top() == -100.0f);
 }
 
 static void case_mouse()
@@ -820,11 +939,19 @@ int main(int argc, char **argv)
   test_name = argv[1];
   const bool toolbar = test_name == "toolbar";
   const bool in_view = toolbar || test_name == "sidebar";
-  build(test_name == "file_screen" ? SPACE_FILE : (in_view ? SPACE_VIEW3D : SPACE_PROPERTIES),
-        toolbar ? RGN_TYPE_TOOLS : (in_view ? RGN_TYPE_UI : RGN_TYPE_WINDOW));
+  const bool files = test_name.rfind("file_", 0) == 0;
+  build(files ? SPACE_FILE : (in_view ? SPACE_VIEW3D : SPACE_PROPERTIES),
+        toolbar ? RGN_TYPE_TOOLS :
+        test_name == "file_settings" ? RGN_TYPE_TOOL_PROPS :
+                                       (in_view ? RGN_TYPE_UI : RGN_TYPE_WINDOW));
   const std::pair<const char *, void (*)()> cases[] = {
       {"tap", case_tap},
       {"file_screen", case_file_screen},
+      {"file_folder_opened", case_file_folder_opened},
+      {"file_saving", case_file_saving},
+      {"file_long_press", case_file_long_press},
+      {"file_settings", case_file_settings},
+      {"double", case_double},
       {"swipe", case_swipe},
       {"sideways", case_sideways},
       {"hold", case_hold},

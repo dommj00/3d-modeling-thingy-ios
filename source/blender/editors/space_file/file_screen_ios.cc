@@ -34,6 +34,7 @@
 #  include "BKE_appdir.hh"
 #  include "BKE_context.hh"
 #  include "BKE_global.hh"
+#  include "BKE_report.hh"
 #  include "BKE_screen.hh"
 
 #  include "BLT_date_string.hh"
@@ -50,6 +51,7 @@
 #  include "UI_interface_c.hh"
 #  include "UI_interface_icons.hh"
 #  include "UI_resources.hh"
+#  include "UI_view2d.hh"
 
 #  include "RNA_access.hh"
 #  include "RNA_prototypes.hh"
@@ -86,6 +88,36 @@ static float pixels(const float points)
 /** \name Regions
  * \{ */
 
+static const wmOperator *settings_wanted = nullptr;
+
+void ED_file_screen_settings_next_ios(const wmOperator *op)
+{
+  settings_wanted = op;
+}
+
+bool ED_file_screen_settings_start_closed_ios(const SpaceFile *sfile)
+{
+  return ED_file_screen_ios(sfile) && sfile->op != settings_wanted;
+}
+
+void ED_file_screen_popup_room_ios(const wmWindow *window, float *r_low, float *r_high)
+{
+  const bScreen *screen = WM_window_get_active_screen(window);
+  for (const ScrArea &area : screen->areabase) {
+    if (ED_file_screen_area_ios(&area)) {
+      *r_low = std::max(*r_low, area.totrct.ymin + pixels(GHOST_IOS_FILE_SCREEN_BOTTOM));
+      *r_high = std::min(*r_high, area.totrct.ymax - pixels(GHOST_IOS_FILE_SCREEN_TOP));
+    }
+  }
+}
+
+void ED_file_screen_message_top_ios(const ScrArea *area, int *r_top)
+{
+  if (ED_file_screen_area_ios(area)) {
+    *r_top = area->totrct.ymax - int(lroundf(pixels(GHOST_IOS_FILE_SCREEN_TOP)));
+  }
+}
+
 void ED_file_screen_region_size_ios(const ScrArea *area,
                                     const ARegion *region,
                                     int *r_prefsizex,
@@ -108,8 +140,8 @@ void ED_file_screen_region_size_ios(const ScrArea *area,
       *r_prefsizey = int(lroundf(pixels(GHOST_IOS_FILE_SCREEN_BOTTOM)));
       break;
     case RGN_TYPE_TOOL_PROPS:
-      /* A strip of the list stays in sight beside the panel. */
-      *r_prefsizex = std::min(*r_prefsizex,
+      /* As in the picture. A strip of the list stays in sight beside the panel. */
+      *r_prefsizex = std::min(int(pixels(400.0f)),
                               BLI_rcti_size_x(&area->totrct) - int(pixels(44.0f)));
       break;
     default:
@@ -310,6 +342,75 @@ bool ED_file_screen_draw_row_ios(const SpaceFile *sfile,
             18.0f,
             0xf2f3f5,
             false);
+  return true;
+}
+
+bool ED_file_screen_row_ios(const wmWindow *win,
+                            const int xy[2],
+                            std::string &r_row,
+                            bool &r_saves)
+{
+  const bScreen *screen = WM_window_get_active_screen(win);
+  ScrArea *area = BKE_screen_find_area_xy(screen, SPACE_TYPE_ANY, xy);
+  if (!ED_file_screen_area_ios(area)) {
+    return false;
+  }
+  const ARegion *region = BKE_area_find_region_xy(area, RGN_TYPE_ANY, xy);
+  SpaceFile *sfile = area->spacedata.first_as<SpaceFile>();
+  const FileSelectParams *params = ED_fileselect_get_active_params(sfile);
+  if (!region || region->regiontype != RGN_TYPE_WINDOW || !params || !sfile->files ||
+      !sfile->layout)
+  {
+    return false;
+  }
+  r_row = params->dir;
+  r_saves = (params->flag & FILE_CHECK_EXISTING) != 0;
+
+  float x, y;
+  ui::view2d_region_to_view(
+      &region->v2d, xy[0] - region->winrct.xmin, xy[1] - region->winrct.ymin, &x, &y);
+  const int index = ED_fileselect_layout_offset(
+      sfile->layout, int(region->v2d.tot.xmin + x), int(region->v2d.tot.ymax - y));
+  if (index >= 0 && index < filelist_files_ensure(sfile->files)) {
+    if (const FileDirEntry *file = filelist_file(sfile->files, index)) {
+      r_row += std::string("/") + file->relpath;
+    }
+  }
+  return true;
+}
+
+/** \} */
+
+bool ED_file_screen_draw_settings_ios(const bContext *C, ARegion *region)
+{
+  if (region->regiontype != RGN_TYPE_TOOL_PROPS || !ED_file_screen_ios(CTX_wm_space_file(C))) {
+    return false;
+  }
+  /* The settings are Blender's own, for every operator. Only while this panel is laid out and
+   * drawn are the rows 44 points high with 8 between and the text 17, at least. */
+  uiStyle *style = const_cast<uiStyle *>(ui::style_get());
+  const uiStyle before = *style;
+  const short unit_before = U.widget_unit;
+  const float unit = row_scale();
+  U.widget_unit = short(lroundf(44.0f * unit));
+  style->widget.points = 17.0f * unit / UI_SCALE_FAC;
+  style->buttonspacex = style->buttonspacey = short(lroundf(8.0f * unit / UI_SCALE_FAC));
+  /* 16 points at the sides. The picture has no box around the settings or their sections, which
+   * Blender draws around the panel of a region that floats. */
+  style->panelspace = short(lroundf(pixels(16.0f) / UI_SCALE_FAC));
+  bTheme *theme = const_cast<bTheme *>(ui::theme::theme_get());
+  const uchar sections_before = theme->tui.panel_sub_back[3];
+  theme->tui.panel_sub_back[3] = 0;
+  const bool overlap_before = region->overlap;
+  region->overlap = false;
+  ED_region_panels(C, region);
+  region->overlap = overlap_before;
+  theme->tui.panel_sub_back[3] = sections_before;
+  U.widget_unit = unit_before;
+  *style = before;
+
+  /* The line between the panel and the list. */
+  fill(0.0f, 0.0f, std::max(1.0f, pixels(1.0f)), region->winy, 0x5a5e68);
   return true;
 }
 
@@ -537,7 +638,7 @@ static GHOST_IOSFileScreenState state_of(bContext *C, ScrArea *area, SpaceFile *
   state.can_back = sfile->folders_prev &&
                    BLI_listbase_count_at_most(sfile->folders_prev, 2) > 1;
   state.can_up = !ED_file_place_is_top_ios(params->dir);
-  state.can_new = !in_blend && ED_file_place_writable_ios(params->dir);
+  state.can_new = !in_blend && ED_file_place_writable_once_ios(params->dir);
   state.folder = folder_label(params->dir);
   state.folder_cloud = in_cloud(params->dir);
   add_folders(state, params->dir);
@@ -547,20 +648,27 @@ static GHOST_IOSFileScreenState state_of(bContext *C, ScrArea *area, SpaceFile *
   state.file_name = params->file;
   state.name_editable = (params->flag & FILE_CHECK_EXISTING) != 0 &&
                         !(params->flag & FILE_DIRSEL_ONLY);
-  if (state.name_editable && params->file[0]) {
+  bool is_file = false;
+  if (params->file[0] && !(params->flag & FILE_DIRSEL_ONLY)) {
     /* Looked for once a second, a folder of a cloud provider can be slow to answer. */
     static std::string last_path;
     static double last_time = 0.0;
-    static bool last_exists = false;
-    char path[FILE_MAX_LIBEXTRA];
-    BLI_path_join(path, sizeof(path), params->dir, params->file);
+    static bool last_is_file = false;
+    const std::string path = std::string(params->dir) + "/" + params->file;
     if (path != last_path || BLI_time_now_seconds() - last_time > 1.0) {
       last_path = path;
       last_time = BLI_time_now_seconds();
-      last_exists = BLI_is_file(path);
+      last_is_file = ED_file_place_has_file_ios(params->dir, params->file);
     }
-    state.exists = last_exists;
+    is_file = last_is_file;
   }
+  state.exists = state.name_editable && is_file;
+  /* Saving needs a name, opening a file that is there. A folder is always chosen. */
+  PropertyRNA *filemode = RNA_struct_find_property(sfile->op->ptr, "filemode");
+  const bool saves = state.name_editable ||
+                     (filemode && RNA_property_int_get(sfile->op->ptr, filemode) == FILE_SAVE);
+  state.execute_enabled = (params->flag & FILE_DIRSEL_ONLY) ||
+                          (saves ? params->file[0] != '\0' : is_file);
   return state;
 }
 
@@ -617,17 +725,60 @@ static void run(bContext *C, const char *idname)
   WM_operator_name_call(C, idname, wm::OpCallContext::ExecDefault, nullptr, nullptr);
 }
 
+static void go_to(bContext *C, ScrArea *area, SpaceFile *sfile, const std::string &folder)
+{
+  FileSelectParams *params = ED_fileselect_get_active_params(sfile);
+  STRNCPY(params->dir, folder.c_str());
+  BLI_path_slash_ensure(params->dir, sizeof(params->dir));
+  ED_file_change_dir(C);
+  changed(C, area, sfile);
+}
+
+/** The folder picked with "Add a folder", gone to once it is claimed. */
+static std::string added_folder;
+static double added_time = 0.0;
+
+static void go_to_added(bContext *C, ScrArea *area, SpaceFile *sfile)
+{
+  if (added_folder.empty()) {
+    return;
+  }
+  const IOSClaim claim = ED_file_place_claim_ios(added_folder.c_str());
+  if (claim == IOSClaim::Ready) {
+    ED_file_place_writable_again_ios();
+    go_to(C, area, sfile, added_folder);
+  }
+  else if (claim == IOSClaim::Waiting && BLI_time_now_seconds() - added_time < 15.0) {
+    return;
+  }
+  else {
+    WM_global_report(RPT_ERROR, RPT_("Blender can't open that folder. Try another one."));
+  }
+  added_folder.clear();
+}
+
 static void tapped(bContext *C,
                    ScrArea *area,
                    SpaceFile *sfile,
                    const GHOST_IOSFileScreenResult &result)
 {
   FileSelectParams *params = ED_fileselect_get_active_params(sfile);
+  if (!ELEM(result.action,
+            GHOST_IOSFileScreenAction::Name,
+            GHOST_IOSFileScreenAction::Search,
+            GHOST_IOSFileScreenAction::View))
+  {
+    ED_file_place_writable_again_ios();
+  }
   switch (result.action) {
     case GHOST_IOSFileScreenAction::Cancel:
+      settings_wanted = nullptr;
+      added_folder.clear();
       run(C, "FILE_OT_cancel");
       break;
     case GHOST_IOSFileScreenAction::Execute:
+      settings_wanted = nullptr;
+      added_folder.clear();
       run(C, "FILE_OT_execute");
       break;
     case GHOST_IOSFileScreenAction::Back:
@@ -638,6 +789,9 @@ static void tapped(bContext *C,
       break;
     case GHOST_IOSFileScreenAction::NewFolder:
       run(C, "FILE_OT_directory_new");
+      /* The list is read again now. Run outside the event loop, Blender's scroll timer would come
+       * first, not find the folder in the old list, and drop the field for its name. */
+      ED_area_do_refresh(C, area);
       break;
     case GHOST_IOSFileScreenAction::Settings: {
       ARegion *props = BKE_area_find_region_type(area, RGN_TYPE_TOOL_PROPS);
@@ -647,10 +801,12 @@ static void tapped(bContext *C,
       break;
     }
     case GHOST_IOSFileScreenAction::Folder:
-      STRNCPY(params->dir, result.value.c_str());
-      BLI_path_slash_ensure(params->dir, sizeof(params->dir));
-      ED_file_change_dir(C);
-      changed(C, area, sfile);
+      added_folder.clear();
+      go_to(C, area, sfile, result.value);
+      break;
+    case GHOST_IOSFileScreenAction::Added:
+      added_folder = result.value;
+      added_time = BLI_time_now_seconds();
       break;
     case GHOST_IOSFileScreenAction::Search:
       STRNCPY(params->filter_search, result.value.c_str());
@@ -698,6 +854,14 @@ void ED_file_screen_update_ios(bContext *C)
     CTX_wm_window_set(C, &win);
     CTX_wm_area_set(C, area);
     CTX_wm_region_set(C, BKE_area_find_region_type(area, RGN_TYPE_WINDOW));
+    go_to_added(C, area, sfile);
+    /* Open is what was asked for once. */
+    const ARegion *props = BKE_area_find_region_type(area, RGN_TYPE_TOOL_PROPS);
+    if (sfile->op == settings_wanted && props && !(props->flag & RGN_FLAG_HIDDEN) &&
+        (props->v2d.flag & V2D_IS_INIT))
+    {
+      settings_wanted = nullptr;
+    }
     const GHOST_IOSFileScreenState state = state_of(C, area, sfile);
     const std::vector<GHOST_IOSFileScreenResult> results = GHOST_IOSFileScreen_update(
         win.runtime->ghostwin, &state);

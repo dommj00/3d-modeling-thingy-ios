@@ -13,6 +13,7 @@
 #if OS_IOS
 
 #  include <cstdio>
+#  include <dirent.h>
 #  include <cstring>
 #  include <string_view>
 #  include <sys/stat.h>
@@ -94,6 +95,55 @@ bool ED_file_place_writable_ios(const char *dir)
     }
   }
   return ED_file_place_probe_ios(dir);
+}
+
+static std::string once_dir;
+static bool once_writable = false;
+
+bool ED_file_place_writable_once_ios(const char *dir)
+{
+  if (once_dir != dir) {
+    once_dir = dir;
+    once_writable = ED_file_place_writable_ios(dir);
+  }
+  return once_writable;
+}
+
+void ED_file_place_writable_again_ios()
+{
+  once_dir.clear();
+}
+
+IOSClaim ED_file_place_claim_ios(const char *picked)
+{
+  const std::string path = GHOST_IOS_plainPath(picked);
+  for (const IOSGrantedFolder &folder : ED_fsmenu_ios_granted_folders()) {
+    if (GHOST_IOS_plainPath(folder.path) == path) {
+      DIR *listing = opendir(folder.path.c_str());
+      if (listing == nullptr) {
+        return IOSClaim::Unreadable;
+      }
+      closedir(listing);
+      return IOSClaim::Ready;
+    }
+  }
+  return IOSClaim::Waiting;
+}
+
+bool ED_file_place_has_file_ios(const char *dir, const char *file)
+{
+  if (file[0] == '\0') {
+    return false;
+  }
+  std::string path = dir;
+  if (path.find(".blend/") != std::string::npos) {
+    return true;
+  }
+  if (!path.empty() && path.back() != '/') {
+    path += '/';
+  }
+  struct stat info;
+  return stat((path + file).c_str(), &info) == 0 && !S_ISDIR(info.st_mode);
 }
 
 void ED_file_place_start_ios(char *dir, const size_t dir_maxncpy)

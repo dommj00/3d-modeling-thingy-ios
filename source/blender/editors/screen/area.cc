@@ -1831,7 +1831,7 @@ static void region_rect_recursive(
   if (icon_bar_height > 0) {
     prefsizey = icon_bar_height;
   }
-  prefsizex = ED_toolbar_width_ios(region, prefsizex);
+  prefsizex = ED_toolbar_width_ios(area, region, prefsizex);
   prefsizex = ED_sidebar_width_ios(area, region, prefsizex);
   ED_file_screen_region_size_ios(area, region, &prefsizex, &prefsizey);
   if (ED_file_screen_region_overlap_ios(area, region)) {

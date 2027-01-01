@@ -913,3 +913,41 @@ Changed files compile for iPad; no iPad build was made. The `file-access` case w
 menu but **not run** (Maestro is not installed). The two file pictures of `docs-site` still show the old
 browser (the add-folder clip was taken off the page).
 
+
+### Step 12: fixes after the review of the file screen (2026-12-31, not confirmed on iPad)
+
+**Can lose a file** (`interface_swipe_ios.cc`):
+- A double tap counts only if both taps were on the same file in the same folder. After a folder opened,
+  the second tap does nothing.
+- While saving, a double tap only picks the name. Writing over a file takes "Replace".
+- The second quick press is held like the first in every list, not only on the file screen.
+
+**Does what it says:** "More options" opens with the settings open; a folder picked with "Add a folder..."
+is opened once claimed (or a message says it can't be); the write test and the native rows are only
+redone when something changed; "Open" is dim until there is something to open.
+
+**Looks:** the settings panel is Blender's own controls scaled as in `mockups/settings-panel` (400 wide,
+44-point rows, 17 text). This replaces the "about 26 points high" item above. Messages show below the top
+rows. A File Browser used as an editor keeps its folder list width; no toolbar changed width.
+
+**Found while checking, fixed:**
+- The "New Folder" button made the folder without a field for its name.
+- A finger that rested on a file opened no menu. It is now a right click there.
+- In landscape, lists and menus opened on the file screen ran under the native rows and could not be
+  reached. They now stay between the rows and scroll if too long.
+
+**Different from the settings picture:** section titles are not bold and sit about 30 points further in;
+Blender's label column is wider than drawn; the preset "+" and "-" buttons have no gap; the first row is
+about 2 points lower; Blender's icons and font. When the panel scrolls, the scroll bar fills the right
+margin and touches the fields.
+
+**Seen, not changed:**
+- Enter on a hardware keyboard still writes over an existing file without "Replace".
+- In the simulator, after turning the device the file screen's middle stays empty until the first touch.
+  Not checked without these changes.
+- The rename field in a row is Blender's small one.
+
+**Checked:** `file-screen` (12 steps) and `save-sheet` (8 steps) pass in portrait and landscape. By hand in
+touch mode: double tap on a folder and on an existing file while exporting (the file did not change), long
+press and Rename, double tap rename in the object list, lists in the panel, panel scrolling. 811 tests
+pass. Changed files compile for iPad; no iPad build was made.

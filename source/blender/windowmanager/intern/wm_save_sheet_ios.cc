@@ -38,6 +38,7 @@
 #  include "RNA_access.hh"
 
 #  include "ED_file_places_ios.hh"
+#  include "ED_file_screen_ios.hh"
 
 #  include "WM_api.hh"
 #  include "WM_types.hh"
@@ -517,6 +518,7 @@ static void sheet_update(bContext *C, wmWindowManager *wm)
     if (hide) {
       RNA_property_boolean_set(op->ptr, hide, false);
     }
+    ED_file_screen_settings_next_ios(op);
     sheet.by_sheet = false;
     sheet.more = true;
     WM_event_fileselect_event(wm, op, EVT_FILESELECT_FULL_OPEN);

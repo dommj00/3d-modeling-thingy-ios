@@ -109,7 +109,7 @@ void ED_toolbar_regiontype_ios(ARegionType *art);
 /** Whether a region is a toolbar that floats over the editor. */
 bool ED_toolbar_is_bar_ios(const ARegion *region);
 /** In pixels, from what is saved. */
-int ED_toolbar_width_ios(const ARegion *region, int prefsizex);
+int ED_toolbar_width_ios(const ScrArea *area, const ARegion *region, int prefsizex);
 /** Before the user drags its edge: start with the width that is shown, and keep the result. */
 void ED_toolbar_resize_begin_ios(ARegion *region);
 /** Makes the space that the toolbar got smaller, and takes the gap from the space for others. */

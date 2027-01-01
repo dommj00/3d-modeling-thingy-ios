@@ -66,6 +66,15 @@ bool ED_file_place_remap_ios(char *path, size_t path_maxncpy);
 bool ED_file_place_is_top_ios(const char *dir);
 /** Without touching a granted folder, which can be slow. */
 bool ED_file_place_writable_ios(const char *dir);
+/** The same, tried once for a folder and not again: it is asked on every pass of the main loop. */
+bool ED_file_place_writable_once_ios(const char *dir);
+/** After an action that can have changed the answer. */
+void ED_file_place_writable_again_ios();
+/** How far the claim of a folder from Apple's picker is. */
+enum class IOSClaim { Waiting, Ready, Unreadable };
+IOSClaim ED_file_place_claim_ios(const char *picked);
+/** Whether `file` in `dir` is something to open. Also a name inside a `.blend` file. */
+bool ED_file_place_has_file_ios(const char *dir, const char *file);
 /** Where saving starts: `dir` if it can be written, else Documents. */
 void ED_file_place_start_ios(char *dir, size_t dir_maxncpy);
 

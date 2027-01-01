@@ -86,6 +86,47 @@ extern "C" void blender_test_grant(const char *path)
                                                     object:url];
 }
 
+/** "Add a folder" on the file screen, as when a folder is picked in Apple's picker. */
+extern "C" void blender_test_pick(const char *path)
+{
+  /* The close button is in the top row, which is in the screen's view. */
+  UIView *screen = control("blender_child_window_close").superview.superview;
+  NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path] isDirectory:YES];
+  [(id<UIDocumentPickerDelegate>)screen documentPicker:(UIDocumentPickerViewController *)nil
+                                didPickDocumentsAtURLs:@[ url ]];
+}
+
+/** What the field with the keyboard holds, or nothing. */
+static UIView *typing(UIView *view)
+{
+  if (view.isFirstResponder && [view conformsToProtocol:@protocol(UITextInput)] &&
+      [view respondsToSelector:@selector(text)])
+  {
+    return view;
+  }
+  for (UIView *child in view.subviews) {
+    if (UIView *found = typing(child)) {
+      return found;
+    }
+  }
+  return nil;
+}
+
+extern "C" const char *blender_test_typing(void)
+{
+  for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+    if (![scene isKindOfClass:UIWindowScene.class]) {
+      continue;
+    }
+    for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+      if (UIView *found = typing(window)) {
+        return [[(UITextField *)found text] UTF8String] ?: "";
+      }
+    }
+  }
+  return "";
+}
+
 extern "C" void blender_test_type(const char *identifier, const char *text)
 {
   UITextField *field = (UITextField *)control(identifier);

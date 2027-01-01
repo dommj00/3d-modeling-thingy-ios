@@ -28,6 +28,7 @@ documents = Path.home() / "Documents"
 ui = ctypes.CDLL(FIXTURE)
 ui.blender_test_title.restype = ctypes.c_char_p
 ui.blender_test_frame.restype = ctypes.c_char_p
+ui.blender_test_typing.restype = ctypes.c_char_p
 done = []
 sizes = {}
 
@@ -71,7 +72,7 @@ def region(kind):
     return next(r for r in file_area()[1].regions if r.type == kind)
 
 def opened():
-    yield from until(lambda: control("file_execute") == 3 and file_area()[1], "the file screen")
+    yield from until(lambda: control("file_execute") and file_area()[1], "the file screen")
     yield from wait()
 
 def closed():
@@ -93,6 +94,12 @@ def measured(name):
     # The list has all the width, and the height between the rows.
     assert region('WINDOW').width >= area.width - 2, sizes[name]
     assert region('TOOLS').width <= 1 and region('HEADER').height <= 1, sizes[name]
+
+def panel_width():
+    """400 points, or the window less 44."""
+    window, area = file_area()
+    wanted = min(800, area.width - 88)
+    assert abs(region('TOOL_PROPS').width - wanted) <= 2, (region('TOOL_PROPS').width, wanted)
 
 def click(row):
     """One click on a row of the list, counted from the top. Rows are 60 points."""
@@ -127,6 +134,8 @@ def steps():
     yield from click(0)
     yield from until(lambda: params.directory.endswith(b"Old versions/"), "one tap to open a folder")
     yield from wait()
+    # The folder is empty: nothing to open.
+    yield from until(lambda: control("file_execute") == 1, "Open to be dimmed")
     tap("file_back")
     yield from until(lambda: params.directory.endswith(b"Documents/"), "back")
     yield from wait(40)
@@ -134,6 +143,7 @@ def steps():
     yield from until(lambda: params.filename == "Cat ears test.blend", "a tap to select a file")
     yield from wait(40)
     assert file_area()[1], "one tap on a file opened it"
+    yield from until(lambda: control("file_execute") == 3, "Open to be ready")
     done.append("taps")
 
     main = region('WINDOW').width
@@ -142,6 +152,7 @@ def steps():
     tap("file_settings")
     yield from until(lambda: region('TOOL_PROPS').width > 1, "the settings")
     yield from wait()
+    panel_width()
     assert region('WINDOW').width == main, "the settings squeeze the list"
     yield from picture("settings")
     tap("file_settings")
@@ -154,6 +165,16 @@ def steps():
     tap("file_menu_close")
     yield from until(lambda: not control("file_browser_add_location"), "the folders to close")
     done.append("folders")
+
+    picked = Path.home() / "tmp" / "Picked folder"
+    picked.mkdir(parents=True, exist_ok=True)
+    back = params.directory
+    ui.blender_test_pick(str(picked).encode())
+    yield from until(lambda: params.directory.endswith(b"Picked folder/"), "the added folder")
+    yield from wait()
+    tap("file_back")
+    yield from until(lambda: params.directory == back, "back from the added folder")
+    done.append("add-folder")
 
     tap("file_view")
     yield from until(lambda: control("file_menu_close"), "View and sort")
@@ -171,9 +192,10 @@ def steps():
     before = set(p.name for p in documents.iterdir())
     tap("file_new_folder")
     yield from until(lambda: set(p.name for p in documents.iterdir()) - before, "a new folder")
-    for name in set(p.name for p in documents.iterdir()) - before:
-        yield from wait()
-        done.append("new-folder")
+    # Its name can be typed.
+    name = (set(p.name for p in documents.iterdir()) - before).pop()
+    yield from until(lambda: ui.blender_test_typing().decode() == name, "a field with the new name")
+    done.append("new-folder")
     tap("file_cancel")
     yield from closed()
     done.append("cancel")
@@ -183,6 +205,9 @@ def steps():
     tap("save_more")
     yield from opened()
     assert control("file_name"), "no field for the name"
+    # The options were asked for.
+    assert region('TOOL_PROPS').width > 1, "the settings are closed"
+    panel_width()
     type_into("file_name", "From the file screen.stl")
     yield from wait()
     measured("more-options")
@@ -191,6 +216,18 @@ def steps():
     yield from closed()
     yield from until(lambda: (documents / "From the file screen.stl").exists(), "the export")
     done.append("more-options")
+
+    run(bpy.ops.wm.obj_import)
+    yield from opened()
+    assert region('TOOL_PROPS').width <= 1, "the settings of an import start open"
+    yield from picture("message")
+    tap("file_settings")
+    yield from until(lambda: region('TOOL_PROPS').width > 1, "the settings of the import")
+    yield from wait()
+    yield from picture("settings-import-obj")
+    tap("file_cancel")
+    yield from closed()
+    done.append("import-settings")
 
     bpy.context.preferences.view.ui_scale *= 1.5
     yield from wait()
@@ -219,8 +256,8 @@ def tick():
 bpy.app.timers.register(tick, first_interval=3.0, persistent=True)
 '''
 
-EXPECTED = ["open", "taps", "settings", "folders", "view-and-sort", "search", "new-folder", "cancel",
-            "more-options", "large-scale"]
+EXPECTED = ["open", "taps", "settings", "folders", "add-folder", "view-and-sort", "search",
+            "new-folder", "cancel", "more-options", "import-settings", "large-scale"]
 
 
 def probe_source(directory: Path, fixture: Path) -> str:

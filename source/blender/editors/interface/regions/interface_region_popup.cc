@@ -31,6 +31,7 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
+#include "ED_file_screen_ios.hh"
 #include "ED_screen.hh"
 
 #include "interface_dropdown_button_ios.hh"
@@ -519,8 +520,14 @@ static void popup_block_clip(wmWindow *window, Block *block)
     block->rect.xmax += xofs;
   }
 
-  block->rect.ymin = std::max<float>(block->rect.ymin, margin);
-  block->rect.ymax = std::min<float>(block->rect.ymax, win_size[1] - UI_POPUP_MENU_TOP);
+  float low = margin, high = win_size[1] - UI_POPUP_MENU_TOP;
+#if OS_IOS
+  ED_file_screen_popup_room_ios(window, &low, &high);
+  block_translate(
+      block, 0, popup_fit_offset_ios(block->rect.ymin, block->rect.ymax, low, high));
+#endif
+  block->rect.ymin = std::max<float>(block->rect.ymin, low);
+  block->rect.ymax = std::min<float>(block->rect.ymax, high);
 
   /* ensure menu items draw inside left/right boundary */
   const float xofs = block->rect.xmin - xmin_orig;
