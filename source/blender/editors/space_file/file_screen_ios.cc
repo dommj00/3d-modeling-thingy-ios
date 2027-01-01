@@ -89,6 +89,11 @@ static float pixels(const float points)
  * \{ */
 
 static const wmOperator *settings_wanted = nullptr;
+/** The button that says what it does was tapped, which may write over a file. */
+static bool button_tapped = false;
+/** The file window's size when last seen, and until when to keep drawing after it changed. */
+static int shape_seen[2] = {0, 0};
+static double shape_draw_until = 0.0;
 
 void ED_file_screen_settings_next_ios(const wmOperator *op)
 {
@@ -109,6 +114,30 @@ void ED_file_screen_popup_room_ios(const wmWindow *window, float *r_low, float *
       *r_high = std::min(*r_high, area.totrct.ymax - pixels(GHOST_IOS_FILE_SCREEN_TOP));
     }
   }
+}
+
+/** Saving or exporting, not opening or choosing a folder. */
+static bool saves_file(const SpaceFile *sfile, const FileSelectParams *params)
+{
+  if (params->flag & FILE_DIRSEL_ONLY) {
+    return false;
+  }
+  if (params->flag & FILE_CHECK_EXISTING) {
+    return true;
+  }
+  PropertyRNA *filemode = sfile->op ? RNA_struct_find_property(sfile->op->ptr, "filemode") :
+                                      nullptr;
+  return filemode && RNA_property_int_get(sfile->op->ptr, filemode) == FILE_SAVE;
+}
+
+bool ED_file_screen_keeps_file_ios(const SpaceFile *sfile)
+{
+  if (button_tapped || !ED_file_screen_ios(sfile)) {
+    return false;
+  }
+  const FileSelectParams *params = ED_fileselect_get_active_params(sfile);
+  return params && params->file[0] && saves_file(sfile, params) &&
+         ED_file_place_has_file_ios(params->dir, params->file);
 }
 
 void ED_file_screen_message_top_ios(const ScrArea *area, int *r_top)
@@ -364,7 +393,7 @@ bool ED_file_screen_row_ios(const wmWindow *win,
     return false;
   }
   r_row = params->dir;
-  r_saves = (params->flag & FILE_CHECK_EXISTING) != 0;
+  r_saves = saves_file(sfile, params);
 
   float x, y;
   ui::view2d_region_to_view(
@@ -662,11 +691,9 @@ static GHOST_IOSFileScreenState state_of(bContext *C, ScrArea *area, SpaceFile *
     }
     is_file = last_is_file;
   }
-  state.exists = state.name_editable && is_file;
+  const bool saves = saves_file(sfile, params);
+  state.exists = saves && is_file;
   /* Saving needs a name, opening a file that is there. A folder is always chosen. */
-  PropertyRNA *filemode = RNA_struct_find_property(sfile->op->ptr, "filemode");
-  const bool saves = state.name_editable ||
-                     (filemode && RNA_property_int_get(sfile->op->ptr, filemode) == FILE_SAVE);
   state.execute_enabled = (params->flag & FILE_DIRSEL_ONLY) ||
                           (saves ? params->file[0] != '\0' : is_file);
   return state;
@@ -779,7 +806,9 @@ static void tapped(bContext *C,
     case GHOST_IOSFileScreenAction::Execute:
       settings_wanted = nullptr;
       added_folder.clear();
+      button_tapped = true;
       run(C, "FILE_OT_execute");
+      button_tapped = false;
       break;
     case GHOST_IOSFileScreenAction::Back:
       run(C, "FILE_OT_previous");
@@ -855,6 +884,16 @@ void ED_file_screen_update_ios(bContext *C)
     CTX_wm_area_set(C, area);
     CTX_wm_region_set(C, BKE_area_find_region_type(area, RGN_TYPE_WINDOW));
     go_to_added(C, area, sfile);
+    /* After a turn of the iPad the middle stayed empty until touched: what Blender draws as the
+     * window changes shape does not reach the screen. Draw again for a moment. */
+    if (win.sizex != shape_seen[0] || win.sizey != shape_seen[1]) {
+      shape_seen[0] = win.sizex;
+      shape_seen[1] = win.sizey;
+      shape_draw_until = BLI_time_now_seconds() + 0.5;
+    }
+    if (BLI_time_now_seconds() < shape_draw_until) {
+      ED_area_tag_redraw(area);
+    }
     /* Open is what was asked for once. */
     const ARegion *props = BKE_area_find_region_type(area, RGN_TYPE_TOOL_PROPS);
     if (sfile->op == settings_wanted && props && !(props->flag & RGN_FLAG_HIDDEN) &&

@@ -14,6 +14,7 @@ import argparse
 import json
 from pathlib import Path
 import plistlib
+import struct
 import tempfile
 import time
 
@@ -36,6 +37,7 @@ def control(name): return ui.blender_test_control(("blender_" + name).encode())
 def title(name): return ui.blender_test_title(("blender_" + name).encode()).decode()
 def tap(name): ui.blender_test_tap(("blender_" + name).encode())
 def frame(name): return [float(v) for v in ui.blender_test_frame(("blender_" + name).encode()).split()]
+def turn(): ui.blender_test_turn(int(file_area()[0].width < file_area()[0].height))
 def type_into(name, text): ui.blender_test_type(("blender_" + name).encode(), text.encode())
 
 def run(operator, **arguments):
@@ -111,6 +113,17 @@ def click(row):
         yield
     window.event_simulate(type='LEFTMOUSE', value='PRESS', x=x, y=y)
     window.event_simulate(type='LEFTMOUSE', value='RELEASE', x=x, y=y)
+
+def key(name):
+    """A key press over the list, as from a hardware keyboard."""
+    window = file_area()[0]
+    main = region('WINDOW')
+    x, y = main.x + main.width // 3, main.y + main.height // 2
+    window.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
+    for _ in range(3):
+        yield
+    window.event_simulate(type=name, value='PRESS', x=x, y=y)
+    window.event_simulate(type=name, value='RELEASE', x=x, y=y)
 
 def steps():
     second = Path.home() / "tmp" / "3D characters"
@@ -217,6 +230,55 @@ def steps():
     yield from until(lambda: (documents / "From the file screen.stl").exists(), "the export")
     done.append("more-options")
 
+    # Enter never writes over a file: only the red "Replace" button does.
+    existing = documents / "From the file screen.stl"
+    existing.write_bytes(b"keep me")
+    run(bpy.ops.wm.stl_export)
+    yield from until(lambda: control("save_confirm") == 3, "the sheet")
+    tap("save_more")
+    yield from opened()
+    type_into("file_name", existing.name)
+    yield from until(lambda: title("file_execute") == "Replace", "the Replace button")
+    for name in ('RET', 'NUMPAD_ENTER'):
+        yield from key(name)
+        yield from wait(20)
+        assert existing.read_bytes() == b"keep me", name + " wrote over the file"
+        assert file_area()[1] and control("file_execute"), name + " closed the screen"
+    with bpy.context.temp_override(window=file_area()[0], area=file_area()[1], region=region('WINDOW')):
+        assert bpy.ops.file.execute() == {'CANCELLED'}, "the operator wrote over the file"
+    assert existing.read_bytes() == b"keep me"
+    # Under a new name Enter saves.
+    type_into("file_name", "Saved by Enter.stl")
+    yield from until(lambda: title("file_execute") != "Replace", "a name that is free")
+    yield from key('RET')
+    yield from closed()
+    yield from until(lambda: (documents / "Saved by Enter.stl").exists(), "the export by Enter")
+    # And the button still overwrites.
+    run(bpy.ops.wm.stl_export)
+    yield from until(lambda: control("save_confirm") == 3, "the sheet")
+    tap("save_more")
+    yield from opened()
+    type_into("file_name", existing.name)
+    yield from until(lambda: title("file_execute") == "Replace", "the Replace button")
+    tap("file_execute")
+    yield from closed()
+    yield from until(lambda: existing.read_bytes() != b"keep me", "Replace to overwrite")
+    done.append("enter-saving")
+
+    # Enter opens a picked file.
+    run(bpy.ops.wm.open_mainfile, filepath=str(documents / "Round character.blend"),
+        display_type='DEFAULT')
+    yield from opened()
+    yield from wait(40)
+    entries = sorted(p.name for p in documents.iterdir() if p.is_dir())
+    yield from click(len(entries))
+    yield from until(lambda: control("file_execute") == 3, "a picked file")
+    picked_name = file_area()[1].spaces.active.params.filename
+    yield from key('RET')
+    yield from closed()
+    yield from until(lambda: bpy.data.filepath.endswith(picked_name), "Enter to open the file")
+    done.append("enter-opens")
+
     run(bpy.ops.wm.obj_import)
     yield from opened()
     assert region('TOOL_PROPS').width <= 1, "the settings of an import start open"
@@ -239,7 +301,23 @@ def steps():
     yield from closed()
     done.append("large-scale")
 
-waiting = steps()
+def turn_steps():
+    # A turn changes the window's shape. The list is drawn again without being touched.
+    run(bpy.ops.wm.stl_export)
+    yield from until(lambda: control("save_confirm") == 3, "the sheet")
+    tap("save_more")
+    yield from opened()
+    yield from wait(30)
+    for name in ("turned", "turned-back"):
+        shape = file_area()[0].width < file_area()[0].height
+        turn()
+        yield from until(lambda: (file_area()[0].width < file_area()[0].height) != shape,
+                         "the window to change shape")
+        yield from wait(30)
+        yield from picture(name)
+    done.append("turn")
+
+waiting = STEPS()
 def tick():
     state = {"done": done, "finished": False, "error": ""}
     again = 0.1
@@ -257,11 +335,27 @@ bpy.app.timers.register(tick, first_interval=3.0, persistent=True)
 '''
 
 EXPECTED = ["open", "taps", "settings", "folders", "add-folder", "view-and-sort", "search",
-            "new-folder", "cancel", "more-options", "import-settings", "large-scale"]
+            "new-folder", "cancel", "more-options", "enter-saving", "enter-opens", "import-settings",
+            "large-scale"]
 
 
-def probe_source(directory: Path, fixture: Path) -> str:
-    return PROBE.replace("ROOT", repr(str(directory))).replace("FIXTURE", repr(str(fixture)))
+UNDRAWN = 75
+
+
+def undrawn_fraction(bmp: bytes) -> float:
+    """How much of a screenshot (BMP) is the flat grey of a window that nothing has drawn into."""
+    start = struct.unpack_from("<I", bmp, 10)[0]
+    width, height = struct.unpack_from("<ii", bmp, 18)
+    step = struct.unpack_from("<H", bmp, 28)[0] // 8
+    row = (width * step + 3) // 4 * 4
+    samples = [bmp[start + y * row + x * step:start + y * row + x * step + 3]
+               for y in range(0, abs(height), 8) for x in range(0, width, 8)]
+    return sum(all(abs(value - UNDRAWN) <= 1 for value in pixel) for pixel in samples) / len(samples)
+
+
+def probe_source(directory: Path, fixture: Path, steps: str) -> str:
+    return (PROBE.replace("ROOT", repr(str(directory))).replace("FIXTURE", repr(str(fixture)))
+            .replace("STEPS", steps))
 
 
 def exercise(app: Path, udid: str, output: Path) -> None:
@@ -278,10 +372,19 @@ def exercise(app: Path, udid: str, output: Path) -> None:
         "-target", "arm64-apple-ios18.0-simulator", "-framework", "Foundation",
         "-framework", "UIKit", str(FIXTURE_SOURCE), "-o", str(fixture))
     run("codesign", "-s", "-", str(fixture))
-    source = probe_source(directory, fixture)
+    check(udid, bundle_id, directory, fixture, output, "steps", EXPECTED, "--enable-event-simulate")
+    # Simulated events keep the window drawing, so a turn is looked at without them.
+    check(udid, bundle_id, directory, fixture, output, "turn_steps", ["turn"])
+
+
+def check(udid: str, bundle_id: str, directory: Path, fixture: Path, output: Path, steps: str,
+          expected: list[str], *switches: str) -> None:
+    """One launch of the app, running `steps` of the probe."""
+    (directory / "state.json").unlink(missing_ok=True)
+    source = probe_source(directory, fixture, steps)
     run("xcrun", "simctl", "launch", "--terminate-running-process",
-        f"--stdout={output / 'app-stdout.txt'}", f"--stderr={output / 'app-stderr.txt'}",
-        udid, bundle_id, "--factory-startup", "--enable-event-simulate", "--python-exit-code", "7",
+        f"--stdout={output / f'{steps}-stdout.txt'}", f"--stderr={output / f'{steps}-stderr.txt'}",
+        udid, bundle_id, "--factory-startup", *switches, "--python-exit-code", "7",
         "--python-expr", f"exec({source!r}, {{}})")
     state: dict = {}
     try:
@@ -292,18 +395,24 @@ def exercise(app: Path, udid: str, output: Path) -> None:
             if (directory / "picture").exists():
                 name = (directory / "picture").read_text()
                 run("xcrun", "simctl", "io", udid, "screenshot", str(output / f"{name}.png"))
+                if name.startswith("turned"):
+                    bmp = directory / f"{name}.bmp"
+                    run("sips", "-s", "format", "bmp", str(output / f"{name}.png"), "--out", str(bmp))
+                    share = undrawn_fraction(bmp.read_bytes())
+                    if share > 0.05:
+                        raise SaveSheetFailure(f"{name}: {share:.0%} of the screen was not drawn")
                 (directory / "picture").unlink()
             if (directory / "state.json").exists():
                 state = json.loads((directory / "state.json").read_text())
             time.sleep(0.2)
-        if state.get("error") or state.get("done") != EXPECTED:
+        if state.get("error") or state.get("done") != expected:
             raise SaveSheetFailure(f"done {state.get('done')}\n{state.get('error')}")
         print(f"PASS: {', '.join(state['done'])}")
     except SaveSheetFailure:
         run("xcrun", "simctl", "io", udid, "screenshot", str(output / "failure.png"), check=False)
         raise
     finally:
-        (output / "state.json").write_text(json.dumps(state, indent=2))
+        (output / f"state-{steps}.json").write_text(json.dumps(state, indent=2))
         if (directory / "sizes.json").exists():
             (output / "sizes.json").write_text((directory / "sizes.json").read_text())
         run("xcrun", "simctl", "terminate", udid, bundle_id, check=False)

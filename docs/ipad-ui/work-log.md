@@ -942,12 +942,31 @@ about 2 points lower; Blender's icons and font. When the panel scrolls, the scro
 margin and touches the fields.
 
 **Seen, not changed:**
-- Enter on a hardware keyboard still writes over an existing file without "Replace".
-- In the simulator, after turning the device the file screen's middle stays empty until the first touch.
-  Not checked without these changes.
 - The rename field in a row is Blender's small one.
 
 **Checked:** `file-screen` (12 steps) and `save-sheet` (8 steps) pass in portrait and landscape. By hand in
 touch mode: double tap on a folder and on an existing file while exporting (the file did not change), long
 press and Rename, double tap rename in the object list, lists in the panel, panel scrolling. 811 tests
 pass. Changed files compile for iPad; no iPad build was made.
+
+### Step 12: Enter and turning the iPad (2027-01-01, not confirmed on iPad)
+
+The two items left under "Seen, not changed" above (Enter, and the empty middle after a turn).
+
+- **Enter** writes over no file while saving or exporting. The check is in `file_execute()`, which every
+  route uses (Enter, numpad Enter, Return in a field, double click, the operator); only the red
+  "Replace" button gets past it. Enter still saves under a new name and opens a picked file.
+- **Turning** left the middle empty on the export screen with its settings open (the Open screen redrew).
+  Region sizes were right and one redraw request filled it, so the file screen now redraws for half a
+  second after its window changes size (`file_screen_ios.cc`). Why that first drawing is lost is not
+  known. The 3D view and the Preferences window redraw by themselves. There was no build from before
+  step 12 to compare with (no git; no older simulator app on disk).
+- **Test:** the case `file-screen` has three new steps. The turn step asks iPadOS for the turn from
+  inside the app, in a second launch without simulated events, and needs a simulator whose app is full
+  screen at the start (a new one is).
+
+**Seen, not changed:**
+- In the simulator, typing on a hardware keyboard does not reach the name field (or the save sheet's):
+  the letters run Blender's shortcuts instead. Safari takes the same typing. Likely cause: the window's
+  key handler in `GHOST_WindowIOS.mm` passes nothing on to the field.
+- Return with the cursor in Search saves or exports, if the name is new.

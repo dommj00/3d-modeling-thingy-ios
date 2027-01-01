@@ -6,6 +6,7 @@
  * \ingroup spfile
  */
 
+#include "BLI_build_config.hh"
 #include "BLI_fileops.hh"
 #include "BLI_linklist.hh"
 #include "BLI_listbase.hh"
@@ -2164,6 +2165,12 @@ static bool file_execute(bContext *C, SpaceFile *sfile)
   }
   /* Opening file, sends events now, so things get handled on window-queue level. */
   else if (sfile->op) {
+#if OS_IOS
+    /* Only the file screen's "Replace" button writes over a file. */
+    if (ED_file_screen_keeps_file_ios(sfile)) {
+      return false;
+    }
+#endif
     ScrArea *area = CTX_wm_area(C);
     FSMenu *fsmenu = ED_fsmenu_get();
     wmOperator *op = sfile->op;

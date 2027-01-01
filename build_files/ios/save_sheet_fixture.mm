@@ -112,6 +112,21 @@ static UIView *typing(UIView *view)
   return nil;
 }
 
+/** Turns the iPad, as the person holding it does. */
+extern "C" void blender_test_turn(int landscape)
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    UIWindowScene *scene = (UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject;
+    UIWindowSceneGeometryPreferencesIOS *wanted = [[UIWindowSceneGeometryPreferencesIOS alloc]
+        initWithInterfaceOrientations:landscape ? UIInterfaceOrientationMaskLandscapeRight :
+                                                  UIInterfaceOrientationMaskPortrait];
+    [scene requestGeometryUpdateWithPreferences:wanted
+                                   errorHandler:^(NSError *error) {
+                                     NSLog(@"turn refused: %@", error);
+                                   }];
+  });
+}
+
 extern "C" const char *blender_test_typing(void)
 {
   for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {

@@ -36,6 +36,8 @@ bool ED_file_screen_area_ios(const ScrArea *area);
 void ED_file_screen_settings_next_ios(const wmOperator *op);
 /** Otherwise they start closed. */
 bool ED_file_screen_settings_start_closed_ios(const SpaceFile *sfile);
+/** True if running the file screen now would write over a file, without "Replace". */
+bool ED_file_screen_keeps_file_ios(const SpaceFile *sfile);
 /** Menus and lists stay out from under the native rows, which are drawn over the window. */
 void ED_file_screen_popup_room_ios(const wmWindow *window, float *r_low, float *r_high);
 /** Messages go below the top rows, not over the title. `r_top` is in the window's pixels. */
