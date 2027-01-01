@@ -122,6 +122,11 @@ AZone *ED_area_actionzone_find_xy(ScrArea * /*area*/, const int[2])
 {
   return in_edge_zone ? reinterpret_cast<AZone *>(1) : nullptr;
 }
+static bool file_screen = false;
+bool ED_file_screen_area_ios(const ScrArea * /*area*/)
+{
+  return file_screen;
+}
 bool ED_toolbar_is_bar_ios(const ARegion *region_test)
 {
   return region_test->regiontype == RGN_TYPE_TOOLS;
@@ -220,7 +225,9 @@ static std::string describe(const wmEvent *event)
     return "escape";
   }
   if (event->type == LEFTMOUSE) {
-    return event->val == KM_PRESS ? "press" : "release";
+    return event->val == KM_PRESS     ? "press" :
+           event->val == KM_DBL_CLICK ? "double" :
+                                        "release";
   }
   return "other";
 }
@@ -644,6 +651,34 @@ static void case_pencil()
   CHECK(got() == "press release");
 }
 
+static void case_file_screen()
+{
+  file_screen = true;
+  under = nullptr;
+  /* A second flick right after the first arrives as a double click. It scrolls too, and does not
+   * reach the row under the finger. */
+  finger_count++;
+  finger_xy[0] = 200;
+  finger_xy[1] = 300;
+  send(LEFTMOUSE, KM_DBL_CLICK, GHOST_IOS_FINGER);
+  handle_events();
+  CHECK(got() == "");
+  move(0, 100);
+  lift();
+  CHECK(got() == "");
+  CHECK(view_top() == -100.0f);
+  while (g_wm->runtime->timers.first()) {
+    tick();
+  }
+  /* A double tap still opens: it arrives as it was, as the finger lifts. */
+  delivered.clear();
+  finger_count++;
+  send(LEFTMOUSE, KM_DBL_CLICK, GHOST_IOS_FINGER);
+  handle_events();
+  lift();
+  CHECK(got() == "double release");
+}
+
 static void case_mouse()
 {
   /* A mouse, a trackpad and the finger that moves the cursor have no mark. */
@@ -785,10 +820,11 @@ int main(int argc, char **argv)
   test_name = argv[1];
   const bool toolbar = test_name == "toolbar";
   const bool in_view = toolbar || test_name == "sidebar";
-  build(in_view ? SPACE_VIEW3D : SPACE_PROPERTIES,
+  build(test_name == "file_screen" ? SPACE_FILE : (in_view ? SPACE_VIEW3D : SPACE_PROPERTIES),
         toolbar ? RGN_TYPE_TOOLS : (in_view ? RGN_TYPE_UI : RGN_TYPE_WINDOW));
   const std::pair<const char *, void (*)()> cases[] = {
       {"tap", case_tap},
+      {"file_screen", case_file_screen},
       {"swipe", case_swipe},
       {"sideways", case_sideways},
       {"hold", case_hold},

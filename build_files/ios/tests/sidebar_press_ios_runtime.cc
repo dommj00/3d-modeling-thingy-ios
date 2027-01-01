@@ -48,6 +48,10 @@ bool BKE_regiontype_uses_category_tabs(const ARegionType *type) { return type->r
 bool BKE_regiontype_uses_categories(const ARegionType *type) { return type->regionid == RGN_TYPE_UI; }
 
 int ED_buttons_tabs_grid_height_ios(const ScrArea *, const ARegion *) { return 0; }
+/* No file screen in these cases. */
+void ED_file_screen_region_size_ios(const ScrArea *, const ARegion *, int *, int *) {}
+bool ED_file_screen_region_overlap_ios(const ScrArea *, const ARegion *) { return false; }
+bool ED_file_screen_area_ios(const ScrArea *) { return false; }
 int ED_outliner_header_height_ios(const ScrArea *, const ARegion *) { return 0; }
 int ED_icon_bar_region_height_ios(const ScrArea *) { return 0; }
 static bool character_mode;

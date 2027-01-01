@@ -25,6 +25,7 @@ set(SRC
   file_ops.cc
   file_places_ios.cc
   file_recent_ios.cc
+  file_screen_ios.cc
   file_panels.cc
   file_utils.cc
   filelist/filelist.cc

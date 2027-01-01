@@ -20,6 +20,8 @@ import time
 
 ADD_LOCATION_BUTTON_ID = "blender_file_browser_add_location"
 CLOSE_BUTTON_ID = "blender_child_window_close"
+# "Add a folder..." is a line of the list that the file screen's folder button opens.
+FOLDER_BUTTON_ID = "blender_file_folder"
 FIXTURE_SOURCE = Path(__file__).with_name("file_access_provider_fixture.mm")
 
 
@@ -79,12 +81,14 @@ def maestro_flow(phone: bool = False, probe_url: str = "http://127.0.0.1:0/after
     timeout: 120000
 - extendedWaitUntil:
     visible:
-      id: {ADD_LOCATION_BUTTON_ID}
+      id: {FOLDER_BUTTON_ID}
     timeout: 30000
 - startRecording: blender-ios-file-access
 '''
     for _ in range(3):
         flow += f'''- tapOn:
+    id: {FOLDER_BUTTON_ID}
+- tapOn:
     id: {ADD_LOCATION_BUTTON_ID}
 - extendedWaitUntil:
     visible: Cancel
@@ -95,7 +99,7 @@ def maestro_flow(phone: bool = False, probe_url: str = "http://127.0.0.1:0/after
     point: {open_point}
 - extendedWaitUntil:
     visible:
-      id: {ADD_LOCATION_BUTTON_ID}
+      id: {FOLDER_BUTTON_ID}
     timeout: 30000
 '''
     flow += f'''- tapOn:

@@ -12,6 +12,7 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "BLI_build_config.hh"
 #include "BLI_listbase.hh"
 #include "BLI_path_utils.hh"
 #include "BLI_string_utf8.hh"
@@ -37,6 +38,7 @@
 
 #include "ED_asset.hh"
 #include "ED_asset_indexer.hh"
+#include "ED_file_screen_ios.hh"
 #include "ED_fileselect.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
@@ -341,7 +343,13 @@ static void file_refresh(const bContext *C, ScrArea *area)
         region_props->flag |= RGN_FLAG_HIDDEN;
       }
       else {
-        if (params->flag & FILE_HIDE_TOOL_PROPS) {
+        if ((params->flag & FILE_HIDE_TOOL_PROPS)
+#if OS_IOS
+            /* The operator's settings open over the list when asked for. */
+            || ED_file_screen_ios(sfile)
+#endif
+        )
+        {
           region_props->flag |= RGN_FLAG_HIDDEN;
         }
         else {
@@ -652,6 +660,12 @@ static void file_main_region_draw(const bContext *C, ARegion *region)
       v2d->cur.ymax = 0;
     }
   }
+#if OS_IOS
+  /* A finger drags the rows, there is no bar beside them. */
+  if (ED_file_screen_ios(sfile) && params->display == FILE_VERTICALDISPLAY) {
+    v2d->scroll = eView2D_Scroll(0);
+  }
+#endif
   /* v2d has initialized flag, so this call will only set the mask correct */
   view2d_region_reinit(v2d, ui::V2D_COMMONVIEW_LIST, region->winx, region->winy);
 
@@ -838,6 +852,11 @@ static void file_region_init(wmWindowManager *wm, ARegion *region)
 
 static void file_region_draw(const bContext *C, ARegion *region)
 {
+#if OS_IOS
+  if (ED_file_screen_draw_covered_ios(C)) {
+    return;
+  }
+#endif
   ED_region_panels(C, region);
 }
 
@@ -855,6 +874,11 @@ static void file_execution_region_init(wmWindowManager *wm, ARegion *region)
 
 static void file_execution_region_draw(const bContext *C, ARegion *region)
 {
+#if OS_IOS
+  if (ED_file_screen_draw_covered_ios(C)) {
+    return;
+  }
+#endif
   ED_region_panels(C, region);
 }
 

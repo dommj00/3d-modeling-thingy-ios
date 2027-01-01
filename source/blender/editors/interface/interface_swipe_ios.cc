@@ -5,7 +5,8 @@
 /** \file
  * \ingroup edinterface
  *
- * iPad: one finger scrolls the object list, the setting tabs, the settings and the toolbar.
+ * iPad: one finger scrolls the object list, the setting tabs, the settings, the toolbar and the
+ * rows of the file screen.
  *
  * The press of a finger (and of a Pencil on empty space) is held back here until it is clear what
  * it is. A tap gets it back at once, as it lifts. A swipe scrolls, and the press never reaches a
@@ -36,6 +37,7 @@
 #  include "DNA_userdef_types.h"
 #  include "DNA_windowmanager_types.h"
 
+#  include "ED_file_screen_ios.hh"
 #  include "ED_outliner.hh"
 #  include "ED_screen.hh"
 #  include "ED_sidebar_ios.hh"
@@ -143,10 +145,21 @@ bool region_scrolls_by_finger(const ScrArea *area, const ARegion *region)
   if (area->spacetype == SPACE_OUTLINER) {
     return region->regiontype == RGN_TYPE_WINDOW;
   }
+  /* The rows of the file screen. */
+  if (ED_file_screen_area_ios(area)) {
+    return region->regiontype == RGN_TYPE_WINDOW;
+  }
   if (area->spacetype == SPACE_PROPERTIES) {
     return ELEM(region->regiontype, RGN_TYPE_WINDOW, RGN_TYPE_NAV_BAR);
   }
   return false;
+}
+
+bool on_file_screen(const wmWindow *win, const int xy[2])
+{
+  const bScreen *screen = WM_window_get_active_screen(win);
+  const ScrArea *area = BKE_screen_find_area_xy(screen, SPACE_TYPE_ANY, xy);
+  return area != nullptr && ED_file_screen_area_ios(area);
 }
 
 /** The region under the finger, or nothing if something else has the say there. */
@@ -594,7 +607,11 @@ bool swipe_event_ios(bContext *C, wmWindow *win, wmEvent *event)
     return motion_event(C, win, event);
   }
   if (event->type == LEFTMOUSE) {
-    if (event->val == KM_PRESS) {
+    /* A second press right after the first arrives as a double click. On the file screen it is a
+     * press like any other, or a quick second flick would open the folder under the finger. */
+    if (event->val == KM_PRESS ||
+        (event->val == KM_DBL_CLICK && on_file_screen(win, event->xy)))
+    {
       /* A press without the release of the one before: start over. */
       if (state.phase != Phase::Idle) {
         reset(win);

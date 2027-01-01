@@ -12,6 +12,8 @@ list(APPEND SRC
   intern/GHOST_IOSFileDrop.mm
   intern/GHOST_IOSFileDropLoad.mm
   intern/GHOST_IOSInputTuning.hh
+  GHOST_IOSFileScreen.hh
+  intern/GHOST_IOSFileScreen.mm
   GHOST_IOSSaveSheet.hh
   intern/GHOST_IOSSaveSheet.mm
   intern/GHOST_IOSEventHold.hh

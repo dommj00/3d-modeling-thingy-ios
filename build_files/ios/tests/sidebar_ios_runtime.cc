@@ -64,6 +64,10 @@ int ED_buttons_tabs_grid_height_ios(const ScrArea *, const ARegion *)
 {
   return 0;
 }
+/* No file screen in these cases. */
+void ED_file_screen_region_size_ios(const ScrArea *, const ARegion *, int *, int *) {}
+bool ED_file_screen_region_overlap_ios(const ScrArea *, const ARegion *) { return false; }
+bool ED_file_screen_area_ios(const ScrArea *) { return false; }
 int ED_outliner_header_height_ios(const ScrArea *, const ARegion *)
 {
   return 0;

@@ -192,6 +192,7 @@ class StripTouchTests(unittest.TestCase):
 
     def test_a_touch_on_the_strip_keeps_the_buttons_and_one_in_the_view_hides_them(self):
         self.run_program(PRELUDE + cut(STRIP, 'bool GHOST_IOSStrip_containsView(') + finger_counters() + r'''
+static bool GHOST_IOSFileScreen_containsView(id, UIView *) { return false; }
 /* The add-shape tool, as `wm_strip_ios.cc` sees it. */
 struct wmOperatorType { const char *idname; void (*modal)(); };
 struct wmOperator { wmOperatorType *type; wmOperator *opm; };
@@ -275,6 +276,7 @@ int main()
 
     def test_a_finger_holding_a_key_is_no_finger_on_blender(self):
         self.run_program(PRELUDE + finger_counters() + r'''
+static bool GHOST_IOSFileScreen_containsView(id, UIView *) { return false; }
 static bool GHOST_IOSStrip_containsView(UIView *, UIView *) { return false; }
 @interface Window : NSObject {
  @public
@@ -309,6 +311,7 @@ int main()
 
     def test_blender_does_not_get_a_touch_on_the_strip(self):
         self.run_program(PRELUDE + cut(STRIP, 'bool GHOST_IOSStrip_containsView(') + finger_counters() + r'''
+static bool GHOST_IOSFileScreen_containsView(id, UIView *) { return false; }
 static bool GHOST_IOSFileAccess_containsView(id, UIView *) { return false; }
 enum class GHOST_IOSPointerSource { Hardware };
 struct Pointer {

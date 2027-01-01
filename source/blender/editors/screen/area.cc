@@ -38,6 +38,7 @@
 #include "ED_asset_shelf.hh"
 #include "ED_buttons.hh"
 #include "ED_buttons_ios.hh"
+#include "ED_file_screen_ios.hh"
 #include "ED_icon_bar_ios.hh"
 #include "ED_image.hh"
 #include "ED_ime.hh"
@@ -1530,6 +1531,12 @@ static void region_azones_add_edge(ScrArea *area,
 
 static void region_azones_add(const bScreen *screen, ScrArea *area, ARegion *region)
 {
+#if OS_IOS
+  if (ED_file_screen_area_ios(area)) {
+    return;
+  }
+#endif
+
   const bool is_fullscreen = screen->state == SCREENFULL;
 
   /* Only display tab or icons when the header region is hidden
@@ -1826,6 +1833,10 @@ static void region_rect_recursive(
   }
   prefsizex = ED_toolbar_width_ios(region, prefsizex);
   prefsizex = ED_sidebar_width_ios(area, region, prefsizex);
+  ED_file_screen_region_size_ios(area, region, &prefsizex, &prefsizey);
+  if (ED_file_screen_region_overlap_ios(area, region)) {
+    region->overlap = true;
+  }
 #endif
 
   if (is_hidden || (region->flag & RGN_FLAG_POLL_FAILED)) {
@@ -2106,6 +2117,11 @@ static void region_rect_recursive(
     region->sizey = saved_size[1];
   }
   if (icon_bar_height > 0) {
+    region->sizey = saved_size[1];
+  }
+  if (ED_file_screen_area_ios(area)) {
+    /* The file screen places its regions itself, what is saved stays. */
+    region->sizex = saved_size[0];
     region->sizey = saved_size[1];
   }
 #endif

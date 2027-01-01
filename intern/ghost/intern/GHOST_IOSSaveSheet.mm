@@ -97,6 +97,55 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
 }
 @end
 
+/* The mockup's switch, 52 x 31 with a round knob. The system's has another size and shape. */
+@interface GHOSTIOSSaveSwitch : UIControl {
+  UIView *knob;
+}
+@property(nonatomic, getter=isOn) BOOL on;
+@end
+
+@implementation GHOSTIOSSaveSwitch
+- (instancetype)init
+{
+  self = [super initWithFrame:CGRectZero];
+  if (!self) {
+    return nil;
+  }
+  knob = [[[UIView alloc] initWithFrame:CGRectMake(2.0, 2.0, 27.0, 27.0)] autorelease];
+  knob.backgroundColor = UIColor.whiteColor;
+  knob.layer.cornerRadius = 13.5;
+  knob.userInteractionEnabled = NO;
+  [self addSubview:knob];
+  self.layer.cornerRadius = 15.5;
+  [self.widthAnchor constraintEqualToConstant:52.0].active = YES;
+  [self.heightAnchor constraintEqualToConstant:31.0].active = YES;
+  [self addTarget:self action:@selector(turn) forControlEvents:UIControlEventTouchUpInside];
+  self.isAccessibilityElement = YES;
+  self.accessibilityTraits = UIAccessibilityTraitButton | UIAccessibilityTraitToggleButton;
+  self.on = NO;
+  return self;
+}
+- (void)setOn:(BOOL)on
+{
+  _on = on;
+  /* Off is not in the picture: the card's border color. */
+  self.backgroundColor = color(on ? ghost_ios_colors::ACTIVE : 0x5a5e68);
+  knob.frame = CGRectMake(on ? 23.0 : 2.0, 2.0, 27.0, 27.0);
+  self.accessibilityValue = on ? @"1" : @"0";
+}
+- (void)turn
+{
+  [UIView animateWithDuration:0.15 animations:^{
+    self.on = !self.on;
+  }];
+}
+/* A finger gets 44 points of height. */
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event
+{
+  return CGRectContainsPoint(CGRectInset(self.bounds, 0.0, -6.5), point);
+}
+@end
+
 @interface GHOSTIOSSaveSheetController : UIViewController <UITextFieldDelegate,
                                                            UIDocumentPickerDelegate,
                                                            UIGestureRecognizerDelegate> {
@@ -128,7 +177,7 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
   UILabel *extension_label;
   UILabel *exists_label;
   UIStackView *folder_group;
-  UISwitch *smaller_switch;
+  GHOSTIOSSaveSwitch *smaller_switch;
   CGFloat keyboard_top;
   NSUInteger generation;
 }
@@ -241,7 +290,7 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
     [line addArrangedSubview:trailing];
   }
   /* The row takes the touch, only a switch takes its own. */
-  line.userInteractionEnabled = [trailing isKindOfClass:UISwitch.class];
+  line.userInteractionEnabled = [trailing isKindOfClass:GHOSTIOSSaveSwitch.class];
   [row addSubview:line];
   [NSLayoutConstraint activateConstraints:@[
     [line.leadingAnchor constraintEqualToAnchor:row.leadingAnchor constant:16.0],
@@ -261,7 +310,7 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
       [rule.bottomAnchor constraintEqualToAnchor:row.bottomAnchor],
     ]];
   }
-  row.isAccessibilityElement = ![trailing isKindOfClass:UISwitch.class];
+  row.isAccessibilityElement = ![trailing isKindOfClass:GHOSTIOSSaveSwitch.class];
   row.accessibilityLabel = detail.empty() ? text(title) :
                                             [NSString stringWithFormat:@"%@, %@",
                                                                        text(title),
@@ -377,9 +426,8 @@ UIImageView *symbol(NSString *name, uint32_t rgb)
                                      bottom:8.0]];
   UIStackView *options = [self group];
   if (state.has_smaller) {
-    smaller_switch = [[[UISwitch alloc] init] autorelease];
+    smaller_switch = [[[GHOSTIOSSaveSwitch alloc] init] autorelease];
     smaller_switch.on = state.smaller;
-    smaller_switch.onTintColor = color(ghost_ios_colors::ACTIVE);
     smaller_switch.accessibilityLabel = text(state.labels.smaller);
     smaller_switch.accessibilityIdentifier = @"blender_save_smaller";
     [options addArrangedSubview:[self rowIcon:nil

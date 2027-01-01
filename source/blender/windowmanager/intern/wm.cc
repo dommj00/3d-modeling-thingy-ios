@@ -58,6 +58,7 @@
 #endif
 
 #include "BKE_undo_system.hh"
+#include "ED_file_screen_ios.hh"
 #include "ED_screen.hh"
 
 #ifdef WITH_PYTHON
@@ -652,6 +653,7 @@ void WM_main_loop_body(bContext *C)
   wm_save_sheet_update_ios(C);
   wm_keys_update_ios(C);
   wm_strip_update_ios(C);
+  ED_file_screen_update_ios(C);
 #endif
 
   /* Execute cached changes draw. */

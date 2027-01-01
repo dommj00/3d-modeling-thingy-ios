@@ -29,6 +29,7 @@
 #endif
 
 #include "ED_file_places_ios.hh"
+#include "ED_file_screen_ios.hh"
 #include "ED_fileselect.hh"
 #include "ED_screen.hh"
 #include "ED_select_utils.hh"
@@ -582,7 +583,7 @@ static wmOperatorStatus file_select_exec(bContext *C, wmOperator *op)
   rcti rect;
   const bool extend = RNA_boolean_get(op->ptr, "extend");
   const bool fill = RNA_boolean_get(op->ptr, "fill");
-  const bool do_diropen = RNA_boolean_get(op->ptr, "open");
+  bool do_diropen = RNA_boolean_get(op->ptr, "open");
   const bool deselect_all = RNA_boolean_get(op->ptr, "deselect_all");
   const bool only_activate_if_selected = RNA_boolean_get(op->ptr, "only_activate_if_selected");
   /* Used so right mouse clicks can do both, activate and spawn the context menu. */
@@ -593,6 +594,11 @@ static wmOperatorStatus file_select_exec(bContext *C, wmOperator *op)
   mval[0] = RNA_int_get(op->ptr, "mouse_x");
   mval[1] = RNA_int_get(op->ptr, "mouse_y");
   rect = file_select_mval_to_select_rect(mval);
+
+#if OS_IOS
+  /* On the file screen a folder opens with one tap. Not for the menu of a long press. */
+  do_diropen |= ED_file_screen_ios(sfile) && !extend && !fill && !only_activate_if_selected;
+#endif
 
   if (sfile->files == nullptr || sfile->layout == nullptr) {
     return OPERATOR_CANCELLED;

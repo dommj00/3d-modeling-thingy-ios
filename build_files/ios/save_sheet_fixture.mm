@@ -5,9 +5,13 @@
 /* Simulator-only: lets `simulator_save_sheet.py` see and press the controls of the save sheet.
  * Called from Blender's Python on the main thread. No production code loads this library. */
 #import <UIKit/UIKit.h>
+#include <cstdio>
 
 static UIView *find(UIView *view, NSString *identifier)
 {
+  if (view.hidden) {
+    return nil;
+  }
   if ([view.accessibilityIdentifier isEqualToString:identifier]) {
     return view;
   }
@@ -51,6 +55,22 @@ extern "C" const char *blender_test_title(const char *identifier)
   return [view isKindOfClass:UIButton.class] ?
              ((UIButton *)view).currentTitle.UTF8String :
              "";
+}
+
+/** "x y width height" in the window, in points. */
+extern "C" const char *blender_test_frame(const char *identifier)
+{
+  static char text[128];
+  UIView *view = control(identifier);
+  const CGRect frame = view ? [view convertRect:view.bounds toView:nil] : CGRectMake(0, 0, 0, 0);
+  snprintf(text,
+           sizeof(text),
+           "%g %g %g %g",
+           frame.origin.x,
+           frame.origin.y,
+           frame.size.width,
+           frame.size.height);
+  return text;
 }
 
 extern "C" void blender_test_tap(const char *identifier)

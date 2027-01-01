@@ -55,6 +55,7 @@ CASES = (
     Case("file-access-ipad", "simulator_file_access.py", ("--slow-provider",), device=IPAD),
     Case("file-drop", "simulator_file_drop.py", device=IPAD),
     Case("save-sheet", "simulator_save_sheet.py", device=IPAD),
+    Case("file-screen", "simulator_file_screen.py", device=IPAD),
     # EEVEE F12 holds the main loop until the render finishes, as in desktop Blender, so the
     # render check runs Cycles. EEVEE output is covered by `local_build.sh smoke`.
     Case("feedback-files", "simulator_feedback_files.py", ("--render-engine", "CYCLES"),

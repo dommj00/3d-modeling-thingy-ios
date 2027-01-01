@@ -851,7 +851,7 @@ file saved before; a file in a folder inside Documents or a granted folder gets 
 view with stand-ins for Blender's operators. Apple's folder picker was not opened.
 
 ### D. File screen
-Not started.
+Built later the same day, see "Step 12 D" below.
 
 ### Tests
 791 tests; the full run had one failure, an older strip test that lacked stand-ins for the new code, fixed
@@ -876,3 +876,40 @@ Each was reproduced by a failing test first, with stand-ins (not inside the app)
 
 792 tests pass. Changed files compile for iPad; nothing was linked. The simulator save case has not run:
 the app is not built yet.
+
+### Step 12 D: the file screen, and what came after the four fixes (2026-12-31, not confirmed on iPad)
+
+**Two fixes before D** (failing test first):
+- A folder that could be written again stayed "unwritable" for Blender, so the next quick save opened the
+  sheet and the sheet kept writing test files. Blender's flag is now updated and the test writes stop.
+- The switch in the save sheet was the system's 63 x 28. It is now 52 x 31, as drawn.
+
+**D. File screen** (`mockups/file-browser`): `intern/ghost/intern/GHOST_IOSFileScreen.mm` (native rows and
+menus), `editors/space_file/file_screen_ios.cc` (regions, drawn rows, actions). It applies to the file
+window of an operator; the Asset Browser and a File Browser used as an editor are not changed.
+- A folder opens with one tap. A finger swipe scrolls the list (it joined `interface_swipe_ios.cc`), and
+  there is no scroll bar.
+- A second quick flick arrived as `KM_DBL_CLICK` and opened the folder under the finger. On the file screen
+  it is now held like a press. Failing test first.
+- In landscape the folder list does not stay at the side (the step file allows it, it does not require it).
+
+**Widths, portrait, points (iPad Air 11-inch simulator, interface scale 1.65).** Before: folder list 72,
+too narrow to read, settings closed, files 748. The step file's "two 240 panels, about 340 left" did not
+reproduce. The cause of the 72 is older than this work: `ED_toolbar_width_ios()` applies to every tools
+region, also the File Browser's folder list. After: files 820, settings open over them.
+
+**Not met or different from the mockup:**
+- The settings panel is Blender's own controls, about 26 points high. "No button under 44 points" is not
+  met there. The mockup does not draw the panel open.
+- Times follow Blender's "Time Format" setting (24-hour unless changed); the mockup shows "5:10 PM".
+- File and folder icons are Blender's own (filled), the mockup's are outlines. System font.
+- "Recent folders" is listed only when there are recent folders.
+- The save sheet: the name is selected (as the step says), and the test folder is local, so it shows the
+  iPad icon and "On My iPad", not iCloud. The off color of the switch is not in the mockup.
+
+**Checked:** simulator cases `save-sheet` (8 steps) and `file-screen` (10 steps) pass in portrait and
+landscape. Taps, swipes, double tap and "Add a folder..." tried by hand in the simulator. 796 tests pass.
+Changed files compile for iPad; no iPad build was made. The `file-access` case was updated for the folder
+menu but **not run** (Maestro is not installed). The two file pictures of `docs-site` still show the old
+browser (the add-folder clip was taken off the page).
+

@@ -13,6 +13,7 @@
 #include "GHOST_IOSFileDrop.hh"
 #include "GHOST_IOSInputTuning.hh"
 #include "GHOST_IOSKeyLayout.hh"
+#include "GHOST_IOSFileScreen.hh"
 #include "GHOST_IOSModifierBelt.hh"
 #include "GHOST_IOSModifierLatch.hh"
 #include "GHOST_IOSStrip.hh"
@@ -1627,7 +1628,9 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
   if (GHOST_IOSModifierBelt_containsView(modifier_belt, touch.view)) {
     return NO;
   }
-  if (GHOST_IOSStrip_containsView(window ? window->getView() : nil, touch.view)) {
+  if (GHOST_IOSStrip_containsView(window ? window->getView() : nil, touch.view) ||
+      GHOST_IOSFileScreen_containsView(window ? window->getView() : nil, touch.view))
+  {
     return NO;
   }
   return YES;
@@ -1680,6 +1683,7 @@ static GHOST_TModifierKey IOS_belt_modifier_key(const GHOST_IOSModifier modifier
   if (touch.phase == UITouchPhaseBegan) {
     /* A finger holding a key is no finger on Blender either. */
     if (GHOST_IOSStrip_containsView(window->getView(), touch.view) ||
+        GHOST_IOSFileScreen_containsView(window->getView(), touch.view) ||
         GHOST_IOSModifierBelt_containsView(modifier_belt, touch.view))
     {
       g_strip_touches.insert(touch);

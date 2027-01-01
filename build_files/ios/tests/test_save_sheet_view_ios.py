@@ -107,6 +107,19 @@ int main()
     CHECK([rows(sheet)[0].accessibilityLabel isEqual:@"Blender folder, On My iPad"]);
     CHECK([rows(sheet)[2].accessibilityLabel hasPrefix:@"Choose another folder"]);
     CHECK(sheet->smaller_switch.on && sheet->save_button.enabled);
+    /* The switch as drawn: 52 x 31, not the system's. A tap turns it. */
+    const CGRect sw = sheet->smaller_switch.frame;
+    CHECK(sw.size.width == 52 && sw.size.height == 31);
+    CHECK(rgb(sheet->smaller_switch.backgroundColor, 0x3563c9));
+    CHECK([sheet->smaller_switch.accessibilityValue isEqual:@"1"]);
+    /* No running app here to send the touch, so check the wiring and call it. */
+    CHECK([[sheet->smaller_switch actionsForTarget:sheet->smaller_switch
+                                  forControlEvent:UIControlEventTouchUpInside] containsObject:@"turn"]);
+    [sheet->smaller_switch turn];
+    CHECK(!sheet->smaller_switch.on && [sheet->smaller_switch.accessibilityValue isEqual:@"0"]);
+    CHECK([sheet->smaller_switch pointInside:CGPointMake(26, -6) withEvent:nil]);
+    [sheet->smaller_switch turn];
+    CHECK(sheet->smaller_switch.on);
 
     /* Names that can't be saved. */
     for (NSString *bad in @[ @"", @"   ", @"a/b", @".hidden", @".blend" ]) {

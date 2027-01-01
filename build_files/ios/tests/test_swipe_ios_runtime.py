@@ -129,6 +129,9 @@ class SwipeTests(unittest.TestCase):
     def test_the_pencil_scrolls_only_from_empty_space(self):
         self.run_case('pencil')
 
+    def test_a_quick_second_flick_on_the_file_screen_scrolls_too(self):
+        self.run_case('file_screen')
+
     def test_a_mouse_is_as_before(self):
         self.run_case('mouse')
 
